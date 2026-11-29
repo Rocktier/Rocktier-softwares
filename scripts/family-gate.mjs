@@ -156,6 +156,12 @@ const GATES = [
      ocr 失败分类、pdf 合并/拆分回执。判据自带 --self-test（每条的必需符号
      各删一次必须报红），不做正反对照的判据不敢接进 CI。 */
   { id: "batch-result", file: "batch-result.mjs", args: [FARM], crossProduct: true },
+  /* elevation（2026-11-29，R4）：档位契约（浅色三层淡影 / 深色全 none）只有
+     compressor 自己在守，其余 7 款把模态阴影写死成 0 12px 40px rgba(0,0,0,.38)
+     —— 浅色档等于压在纸上的一块黑板。三道判据：选中态不得只有阴影、
+     ≥20px 字面量阴影必须走令牌、母版深浅两档的档位不得反过来。
+     自带 --self-test（三类违规各造一份合成样本必须报红）。 */
+  { id: "elevation", file: "elevation-gate.mjs", args: [FARM], crossProduct: true },
 ];
 
 const selected = onlyGates.length ? GATES.filter((g) => onlyGates.includes(g.id)) : GATES;

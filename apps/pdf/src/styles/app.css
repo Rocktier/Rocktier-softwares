@@ -476,7 +476,9 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg-elevated);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  /* 浮在页面之上的一层：浅色档用 elev-floating 的柔和三层，深色档归零，
+     靠上面那条 1px --border 分界（R4：阴影不是唯一的边界通道）。 */
+  box-shadow: var(--elev-floating);
 }
 
 .findbar-input {
@@ -525,6 +527,9 @@
 .empty.dragover .dropzone {
   border-color: var(--accent);
   background: var(--bg-card-hover);
+  /* 拖放悬停是本产品唯一「浮起来」的非玻璃面：浅色档加一层 Raised，
+     深色档该令牌为 none，改由虚线边变实色承担（R4）。 */
+  box-shadow: var(--elev-raised);
 }
 
 .dropzone {
@@ -721,7 +726,7 @@
   background: linear-gradient(180deg, var(--glass-panel-a) 0%, var(--glass-panel-b) 100%);
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  box-shadow: inset 0 0 0 0.5px var(--glass-hairline), 0 12px 40px rgba(0, 0, 0, 0.38);
+  box-shadow: inset 0 0 0 0.5px var(--glass-hairline), var(--glass-shadow);
   border-radius: var(--radius-lg);
   overflow: hidden;
 }
