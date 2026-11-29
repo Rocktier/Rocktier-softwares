@@ -103,7 +103,7 @@ jobs:
             echo "::error::期望 2 个 .msix（x64 + arm64），实际 $msix_count"; exit 1; }
           bundle_count=$(find artifacts -name '*.msixbundle' | wc -l | tr -d ' ')
           test "$bundle_count" -eq 1 || {
-            echo "::error::期望 1 个 .msixbundle，实际 $bundle_count（--arch 是否漏了 arm64？）"; exit 1; }
+            echo "::error::期望 1 个 .msixbundle，实际 ${bundle_count}（--arch 是否漏了 arm64？）"; exit 1; }
 
           VERSION=$(node -p "require('./apps/pic2webp/src-tauri/tauri.conf.json').version")
 

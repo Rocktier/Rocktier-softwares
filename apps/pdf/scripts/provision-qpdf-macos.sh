@@ -29,7 +29,7 @@ QPDF_REAL="$(readlink -f "$(command -v qpdf)")"
 VER="$(qpdf --version | head -1 | awk '{print $3}')"
 MAJOR="${VER%%.*}"
 if [[ "${MAJOR:-0}" -lt "$MIN_MAJOR" ]]; then
-  echo "qpdf $VER 过旧，需要 >= $MIN_MAJOR（--optimize-images / --recompress-flate 等）" >&2
+  echo "qpdf $VER 过旧，需要 >= ${MIN_MAJOR}（--optimize-images / --recompress-flate 等）" >&2
   exit 1
 fi
 

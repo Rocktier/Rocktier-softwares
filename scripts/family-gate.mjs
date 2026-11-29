@@ -170,15 +170,16 @@ const GATES = [
      脚本还在读 app.css，当场读到 0 个令牌、报 30 项失败 —— 十四道闸门全绿。
      这道闸门只负责「真的把它们跑一遍」。 */
   { id: "glass-contrast", file: "glass-contrast.mjs", args: [FARM], crossProduct: true },
-  /* signing-args（2026-11-30）：PDF / OCR / Compressor 三款的 macOS 腿 11-27 全红，
-     症状是 `APPLE_CERT_P12 ... no Developer ID Application identity` 之后的
-     `status: Invalid` → `staple failed, Error 65`，看着像证书失效。
-     真相是那三款的 codesign 少了 `--timestamp`（公证要求每个签名带安全时间戳，
-     缺了照样上传成功，只在审核阶段判 Invalid）。同一天带了这个参数的
-     Write / Journal / Markdown 一次过。
-     根因是**同一段签名命令被抄了 6 份**，改一份不同步 —— 这道闸门盯的就是抄漏。
+  /* ci-shell（2026-11-30）：两类「看着没事、上了 CI 才炸」的写法。
+     ① Developer ID 签名缺 `--timestamp` —— PDF / OCR / Compressor 三款的 macOS 腿
+        11-27 全红，症状是 `status: Invalid` → `staple failed, Error 65`，看着像证书失效。
+        真相是那三款的 codesign 少了时间戳，同一天带了这个参数的 Write / Journal /
+        Markdown 一次过。根因是同一段签名命令被抄了 6 份，改一份不同步。
+     ② 变量后面直接贴全角标点（`$identity（`）—— UTF-8 locale 下 bash 把它算进变量名，
+        set -u 直接 unbound variable。pic2webp 第 163 行一直这么写着，因为更早一步
+        先死，从来没被执行到，前面修好后立刻变成新的拦路虎。
      它扫的是仓根（`.github` 下的 workflows 与各款 scripts 目录），不吃农场。 */
-  { id: "signing-args", file: "signing-args.mjs", args: [], crossProduct: true },
+  { id: "ci-shell", file: "ci-shell-check.mjs", args: [], crossProduct: true },
 ];
 
 const selected = onlyGates.length ? GATES.filter((g) => onlyGates.includes(g.id)) : GATES;

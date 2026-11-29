@@ -160,7 +160,7 @@ echo "  输入:   $DMG_IN"
 echo "  签名后: $DMG_OUT"
 echo ""
 if [ -n "$identity" ]; then
-    echo "  签名方式: Developer ID + 公证（$identity）"
+    echo "  签名方式: Developer ID + 公证（${identity}）"
     echo "  效果: 从浏览器下载的副本可直接打开，不再被 Gatekeeper 拦"
 else
     echo "  签名方式: ad-hoc (codesign -s -)"
