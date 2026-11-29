@@ -840,4 +840,84 @@ export default {
   "changelog.h2.8": "Rocktier Pic2WebP",
   "changelog.h2.9": "Rocktier Compressor",
   "pr.trialName": "免费试用",
+
+  /* ── Deeplog 隐私政策（/privacy/deeplog，2026-11-30 接入）── */
+  "deeplog.title": "Deeplog 隐私政策",
+  "deeplog.lead":
+    "你的练习记录只存在你的设备和你自己的私有 iCloud 里。我们不运行任何能读到它的服务器，也不收集你的任何信息。",
+  "deeplog.updated": "最后更新：2026 年 11 月 29 日。",
+  "deeplog.intro":
+    "Deeplog（练习计时器）是 Rocktier 出品的一款 iOS 应用。这份政策逐条说明你用这款应用时数据到底发生了什么。一句话版本：你的练习记录只存在你的设备和你自己的私有 iCloud 里。我们不运行任何能读到它的服务器，也不收集你的任何信息。",
+  "deeplog.storeT": "Deeplog 存了什么，存在哪",
+  "deeplog.storeP":
+    "Deeplog 在你的设备上只保留两类记录：你的项目（名称、目标、目标小时数）和你的练习时段（开始与结束时间、累计分钟数，以及你选择填写的专注备注）。整个数据集就这些。",
+  "deeplog.storeL1":
+    "<strong>不开 iCloud</strong> 时，一切留在你 iPhone 上应用的本地存储里。删掉应用，数据就没了。别处没有副本。",
+  "deeplog.storeL2":
+    "<strong>开启 iCloud</strong> 时，这些记录会通过<strong>你自己的私有 iCloud 数据库</strong>（Apple CloudKit）同步。那是留给你自己的、在你 Apple 账号里的一块存储：我们读不到、搜不到，也无从知道它存在。存储由 Apple 提供，Rocktier 拿不到其中任何内容，也拿不到关于它的任何元数据。同步在后台自动进行；这是应用唯一会自行发起的网络活动，而且只跟 Apple 通信，永远不跟我们。",
+  "deeplog.collectP":
+    "什么都不收集。没有账号、姓名、邮箱、电话、位置、设备标识，没有使用统计、广告、崩溃上报，也没有任何第三方 SDK。Deeplog 里没有一行代码会跟 Rocktier 通信。",
+  "deeplog.purchaseT": "购买",
+  "deeplog.purchaseP":
+    "可选的 Deeplog Pro 升级是一次性买断，全程由 Apple 的 App Store（StoreKit）处理。你购买、恢复购买或使用免费试用时，这笔交易由 Apple 按其隐私政策处理。一张签名收据留在你的设备上，用来解锁 Pro 功能。Rocktier 永远不会知道是谁买了什么，也没有任何授权服务器。",
+  "deeplog.csvT": "CSV 导出",
+  "deeplog.csvP":
+    "导出历史会在你的设备上生成一个文件。除非你自己选择分享或保存到别处，它不会离开你的设备，跟你处理其他任何文件一样。",
+  "deeplog.notifyT": "通知",
+  "deeplog.notifyP": "1.0 版本的 Deeplog 不发送任何通知，也不申请通知权限。",
+  "deeplog.kidsP":
+    "Deeplog 不面向 13 岁以下儿童，也不会在知情的情况下收集任何人（包括儿童）的数据。你的、或者孩子的数据，我们手上一样都没有。",
+  "deeplog.rightsP":
+    "依据 GDPR（欧盟/英国）、CCPA/CPRA（加州）与中国的《个人信息保护法》，你有权访问、更正、删除和导出你的个人数据。由于 Rocktier 不收集任何个人数据，这些权利由设计本身满足：你的记录在你的设备和你自己的 iCloud 里，由你掌控。删掉应用会清掉本地副本；删掉应用的 iCloud 数据（或你的 iCloud 账号）会清掉同步副本。",
+  "deeplog.webP":
+    "如果你是经由 rocktier.com 来到这一页：网站本身不使用 Cookie、统计或广告，托管在 Vercel 上，Vercel 会按其自身的隐私政策保留标准服务器日志。",
+  "deeplog.changesP":
+    "变更会体现在上方的「最后更新」日期里。若改动重大，也会写进 App Store 的版本说明。",
+  "deeplog.contactP1":
+    "Deeplog 由 Rocktier 发布，运营方为武汉汉阳 Rock 网络科技工作室，即上述处理活动（实际上：没有）的数据控制者。",
+  "deeplog.contactP2": "隐私问题、App Store 审核查询，或其他任何事：",
+  "deeplog.back": "查看 Rocktier 家族其余产品的隐私政策 →",
+
+  /* ── 自己验证页（/verify，2026-11-30 新增）── */
+  "verify.title": "自己验一遍",
+  "verify.lead":
+    "我们说这些应用离线工作、不收集你任何信息。这话不用你信：把这一页上每句承诺变成命令，两分钟能跑完。",
+  "verify.updated": "适用于 Rocktier 全部应用，macOS 与 Windows。更新于 2026 年 11 月 30 日。",
+  "verify.fileT": "1. 你下载的那个文件",
+  "verify.fileP1":
+    "我们发布的每个安装包都有 SHA-256 摘要，两处可查：GitHub 发布页上文件旁边，以及我们的下载页。你手上这份算出来的摘要只要和任一处不同，删掉重下，不要运行，并且告诉我们。",
+  "verify.fileCmd1": "macOS，在终端里对你下载的文件执行：",
+  "verify.fileCmd2": "Windows，在 PowerShell 里：",
+  "verify.fileP2":
+    "两个摘要必须逐字符相同。摘要对得上，只说明字节完整地从我们这边到了你这边；它不说明是谁构建的——那正是下面两节要查的。",
+  "verify.macT": "2. macOS 版是谁构建的",
+  "verify.macP1":
+    "macOS 包用 Apple 的 Developer ID 签名，并通过 Apple 公证。三条命令可以确认，严格程度逐条递增。第一条，查应用本身的签名：",
+  "verify.macP2":
+    "你要看到「valid on disk」与「satisfies its Designated Requirement」，除此之外不该有别的输出。第二条，查证书属于谁：",
+  "verify.macP3":
+    "找「Authority」那一行，应当是「Developer ID Application」，后面跟着团队标识 7384875SK5。如果团队号不是这个，值得先停下来。",
+  "verify.macP4": "第三条，查 Apple 的公证服务有没有见过这一个具体的构建：",
+  "verify.macP5":
+    "公证过的应用会答「accepted」，并注明「source=Notarized Developer ID」。答「rejected」意味着「Gatekeeper」会拒绝启动，这种情况不要想办法绕过。对磁盘映像本身，还可以查公证票据：",
+  "verify.winT": "3. Windows：哪些签了，哪些没签",
+  "verify.winP1":
+    "Windows 包目前没有代码签名，首次运行会出现 SmartScreen 的「无法识别的应用」。这是预期的，我们宁可把话说在前面，也不想让你自己撞上。你能查的仍然是摘要（方法同上），以及文件从哪来：下载页上的链接直接指向本仓库的 GitHub 发布页，不指向别处。",
+  "verify.winP2":
+    "微软商店版是另一回事。它随商店提交流程由微软签名，所以从商店安装的那一份，签名可以用 Get-AuthenticodeSignature 查，卸载路径也是你早就信得过的那个。",
+  "verify.netT": "4. 关于联网的那句承诺",
+  "verify.netP1":
+    "这些应用里没有统计、没有崩溃上报、没有广告，也没有任何第三方 SDK。它们唯一会发出的外部请求，是你在菜单里亲手点的「检查更新」——只向 GitHub 问一次发布列表，别的没有。授权校验在你自己的机器上对着签名回执完成，不在我们的服务器上，因为我们没有那样的服务器。",
+  "verify.netP2":
+    "这句也不用信。装一个能按应用记录连接的防火墙，挂一周就知道了。macOS 上可以用 Little Snitch 的试用模式，或者用系统自带的下面这条，它会列出该进程在你使用期间开过的每一条连接：",
+  "verify.netP3":
+    "Windows 上用资源监视器（resmon），「网络」选项卡按进程看活动。正常用一周，应该只看到一条连接：你自己点的那个检查更新。",
+  "verify.srcT": "5. 源码",
+  "verify.srcP1":
+    "八款应用都从公开仓库构建，你下载的那个「release」由「GitHub Actions」按仓库里的「tag」打出来。想在运行二进制之前先读代码，从应用自己的目录和共享的设计令牌看起，没有东西被压成看不懂的一坨。",
+  "verify.badT": "如果某一项没通过",
+  "verify.badP":
+    "先别运行，写信给我们。摘要对不上、或者签名来自一个不该出现的团队，说明你手里这份不是我们发布的那份——这种情况我们希望当天就收到消息。",
+  "verify.back": "回到下载页 →",
+  "dlp.verifyLink": "自己核对摘要、签名与联网承诺 →",
 };

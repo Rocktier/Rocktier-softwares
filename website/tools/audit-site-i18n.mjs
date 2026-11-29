@@ -78,7 +78,7 @@ const CONF = (() => {
 
 /* 语言集单一真源：从生成器的 LOCALES 推导（en 恒在 + LANGS）。
    不再手写 —— 手写时收敛/加门必漏改一处，本仓已漏过两次。 */
-const { LOCALES } = await import("./gen-site-i18n.mjs");
+const { LOCALES } = await import("./i18n/locales.mjs");
 const LANGS = LOCALES.filter((l) => l.code !== "en").map((l) => l.code);
 
 /* ── 参数 ── */
@@ -115,37 +115,6 @@ function loadLocale(lang) {
 
 const base = loadLocale("en");
 
-/* ── 选源 ──
- * --source baidu | mymemory | all（默认 all = 所有就绪的源）
- *
- * 「就绪」的判据不只看配置在不在，还要看它自己声称的 ready()。
- * MyMemory 零配置可用；百度需要 key + appid 两个都在。
- */
-const wantSource = arg("--source", "all");
-const readySources = Object.entries(SOURCES).filter(([, s]) => s.ready());
-const chosen =
-  wantSource === "all"
-    ? readySources
-    : wantSource.split(",").map((n) => {
-        const e = Object.entries(SOURCES).find(([k]) => k === n.trim());
-        if (!e) throw new Error(`未知源 "${n}"，可选: ${Object.keys(SOURCES).join(", ")}`);
-        if (!e[1].ready()) {
-          throw new Error(`源 "${n}" 未就绪 —— 需要 ${e[1].needs.join(" + ") || "无配置"}`);
-        }
-        return e;
-      });
-
-if (!chosen.length) {
-  console.error("\n  ❌ 没有可用的审校源。");
-  console.error("     MyMemory 零配置可用；百度需 BAIDU_API_KEY + BAIDU_APPID。\n");
-  process.exit(2);
-}
-console.log(
-  `\n  审校源：${chosen.map(([k, s]) => `${s.label}(${k})`).join(" + ")}` +
-    (readySources.length < Object.keys(SOURCES).length
-      ? `   跳过：${Object.entries(SOURCES).filter(([, s]) => !s.ready()).map(([k, s]) => s.label).join(", ")}`
-      : ""),
-);
 const EN = base.keys;
 
 /* ══════════════════════════════════════════════════════════
@@ -447,6 +416,40 @@ const SOURCES = {
     },
   },
 };
+
+/* ── 选源（原在文件开头，读 SOURCES 于声明之前 —— 直接 TDZ：
+   `Cannot access 'SOURCES' before initialization`。整块搬到定义之后。──
+ * --source baidu | mymemory | all（默认 all = 所有就绪的源）
+ *
+ * 「就绪」的判据不只看配置在不在，还要看它自己声称的 ready()。
+ * MyMemory 零配置可用；百度需要 key + appid 两个都在。
+ */
+const wantSource = arg("--source", "all");
+const readySources = Object.entries(SOURCES).filter(([, s]) => s.ready());
+const chosen =
+  wantSource === "all"
+    ? readySources
+    : wantSource.split(",").map((n) => {
+        const e = Object.entries(SOURCES).find(([k]) => k === n.trim());
+        if (!e) throw new Error(`未知源 "${n}"，可选: ${Object.keys(SOURCES).join(", ")}`);
+        if (!e[1].ready()) {
+          throw new Error(`源 "${n}" 未就绪 —— 需要 ${e[1].needs.join(" + ") || "无配置"}`);
+        }
+        return e;
+      });
+
+if (!chosen.length) {
+  console.error("\n  ❌ 没有可用的审校源。");
+  console.error("     MyMemory 零配置可用；百度需 BAIDU_API_KEY + BAIDU_APPID。\n");
+  process.exit(2);
+}
+console.log(
+  `\n  审校源：${chosen.map(([k, s]) => `${s.label}(${k})`).join(" + ")}` +
+    (readySources.length < Object.keys(SOURCES).length
+      ? `   跳过：${Object.entries(SOURCES).filter(([, s]) => !s.ready()).map(([k, s]) => s.label).join(", ")}`
+      : ""),
+);
+
 
 /* 限流 / 超限 —— 两源都要退避（百度 qps limit、MyMemory 500 字符上限） */
 const LIMIT_RE = /^59\d{3}|limit/i;

@@ -2,6 +2,16 @@ name: Checks
 
 # 分应用检查：push / PR 时按改动路径只跑受影响应用的「Tests & Lints」。
 # 配方逐字取自各旧仓的 ci.yml（2026-11-19 迁移），仅把工作目录改到 apps/<slug>。
+#
+# ── 为什么每个 cargo 都带 --locked（2026-11-30）──
+#
+# 不带 --locked 时，若某个 Cargo.toml 的新约束锁文件满足不了，cargo 会**就地
+# 重解析并改写 Cargo.lock**，构建照样往下走。这一步的代价在 Release 日才显现：
+# 2026-11-27 的 Write Windows 腿就是这样把 tauri 从 2.11.5 拉到 2.12.7，
+# 连带 windows-core 出现 0.61 与 0.62 两份，报的错误是一句毫不相干的
+# `cast: method not found in ICoreWebView2Settings`（E0599）。
+# 带 --locked 之后，同样的漂移在 checks 阶段就红，报的是
+# 「lock file needs to be updated」，一眼能看懂。
 
 on:
   push:
@@ -90,10 +100,10 @@ jobs:
         run: npm run verify:glass
       - name: Rust tests
         working-directory: apps/pdf/src-tauri
-        run: cargo test --all-targets
+        run: cargo test --all-targets --locked
       - name: Rust lints
         working-directory: apps/pdf/src-tauri
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --all-targets --locked -- -D warnings
 
   markdown:
     name: Tests & Lints (Markdown)
@@ -142,8 +152,8 @@ jobs:
       - name: Rust tests + clippy
         working-directory: apps/markdown/src-tauri
         run: |
-          cargo test --all-targets
-          cargo clippy --all-targets -- -D warnings
+          cargo test --all-targets --locked
+          cargo clippy --all-targets --locked -- -D warnings
 
   ocr:
     name: Tests & Lints (OCR)
@@ -175,10 +185,10 @@ jobs:
         run: npm run verify:glass
       - name: Rust tests
         working-directory: apps/ocr/src-tauri
-        run: cargo test --all-targets
+        run: cargo test --all-targets --locked
       - name: Rust lints
         working-directory: apps/ocr/src-tauri
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --all-targets --locked -- -D warnings
 
   write:
     name: Tests & Lints (Write)
@@ -221,8 +231,8 @@ jobs:
       - name: Rust tests + clippy
         working-directory: apps/write/src-tauri
         run: |
-          cargo test --all-targets
-          cargo clippy --all-targets -- -D warnings
+          cargo test --all-targets --locked
+          cargo clippy --all-targets --locked -- -D warnings
 
   pic2webp:
     name: Tests & Lints (Pic2WebP)
@@ -263,8 +273,8 @@ jobs:
       - name: Rust tests + clippy
         working-directory: apps/pic2webp/src-tauri
         run: |
-          cargo test --all-targets
-          cargo clippy --all-targets -- -D warnings
+          cargo test --all-targets --locked
+          cargo clippy --all-targets --locked -- -D warnings
 
   cad-viewer:
     name: Tests & Lints (CAD Viewer)
@@ -305,8 +315,8 @@ jobs:
       - name: Rust tests + clippy
         working-directory: apps/cad-viewer/src-tauri
         run: |
-          cargo test --all-targets
-          cargo clippy --all-targets -- -D warnings
+          cargo test --all-targets --locked
+          cargo clippy --all-targets --locked -- -D warnings
 
   compressor:
     name: Tests & Lints (Compressor)
@@ -348,7 +358,7 @@ jobs:
           CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -o ../src-tauri/compress-engine-macos .
       - name: Rust clippy
         working-directory: apps/compressor/src-tauri
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --all-targets --locked -- -D warnings
 
   journal:
     name: Tests & Lints (Journal)
@@ -377,7 +387,7 @@ jobs:
         run: npm run verify:glass
       - name: Rust tests
         working-directory: apps/journal/src-tauri
-        run: cargo test --all-targets
+        run: cargo test --all-targets --locked
       - name: Rust lints
         working-directory: apps/journal/src-tauri
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --all-targets --locked -- -D warnings

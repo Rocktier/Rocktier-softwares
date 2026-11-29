@@ -29,7 +29,7 @@ const ROOT = join(HERE, "..");
 const CACHE = join(HERE, ".cache");
 /* 语言集单一真源：从生成器的 LOCALES 推导（en 恒在 + LANGS）。
    不再手写 —— 手写时收敛/加门必漏改一处，本仓已漏过两次。 */
-const { LOCALES } = await import("./gen-site-i18n.mjs");
+const { LOCALES } = await import("./i18n/locales.mjs");
 const LANGS = LOCALES.filter((l) => l.code !== "en").map((l) => l.code);
 
 const argv = process.argv.slice(2);

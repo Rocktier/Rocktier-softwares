@@ -232,9 +232,21 @@ jobs:
             found=1
           done
           if [ "$found" -eq 0 ]; then
-            echo "::error::no *_en-US.msi found - Tauri naming changed, this step needs updating"
-            ls -1 apps/journal/src-tauri/target/release/bundle/msi/ 2>/dev/null || true
-            exit 1
+            # 「没有 _en-US 后缀」本身不是错误，有两种正常情况：
+            #   ① Tauri 改名了，MSI 本来就不带语言码；
+            #   ② 这一轮没产出 MSI（那种情况后面的产物断言会报）。
+            # 真正该红的只有「一个 .msi 都没产」。
+            # 2026-11-30：原断言写死 *_en-US.msi，一旦上游改名就红在
+            # 「重命名」这一步，看着像打包失败，实际是断言过期。
+            shopt -s nullglob
+            anymsi=(apps/journal/src-tauri/target/release/bundle/msi/*.msi \
+                    apps/journal/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi)
+            if [ "${#anymsi[@]}" -eq 0 ]; then
+              echo "::error::没有产出任何 .msi —— 检查 tauri.conf.json 的 bundle.targets 是否含 msi"
+              exit 1
+            fi
+            echo "::notice::MSI 文件名不带 _en-US 后缀，无需重命名："
+            printf '  %s\n' "${anymsi[@]}"
           fi
 
       - name: Upload artifacts (branch)

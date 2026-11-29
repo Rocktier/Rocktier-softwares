@@ -37,19 +37,11 @@ import { JS_ONLY_KEYS } from "./i18n/js-only-keys.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SITE = join(HERE, "..");
 
-const LANGS = ["zh"];
+/* 语言表搬到 tools/i18n/locales.mjs —— 见那里的头注释：本文件是脚本，
+   import 即执行，别的工具不能从这里取数据。 */
+import { LANGS, LOCALES } from "./i18n/locales.mjs";
 
-/* 家族标准语言表。2026-10-13 用户拍板全家族收敛为 en/zh 两种：
-   非中英语种原为未审校机翻基线，家族准则既禁机翻直出上库，继续分发等于把
-   违反自家规则的产物卖给付费用户。架构保留，后续有审校能力再逐门加回。 */
-/* 由 LANGS 推导，**不手写第二份** —— 手写时 LANGS 缩了而这里没缩，
-   4 个工具 import 这个 LOCALES 推导自己的语言集，于是它们仍是 7 门、
-   闸门对已删的 6 个 json 报「缺文件」却仍给结论「全部一致」（假绿）。 */
-const ENDONYM = { zh: "中文" };
-export const LOCALES = [
-  { code: "en", endonym: "English" },
-  ...LANGS.map((c) => ({ code: c, endonym: ENDONYM[c] || c })),
-];
+export { LOCALES };
 
 const only = process.argv.includes("--lang")
   ? process.argv[process.argv.indexOf("--lang") + 1]

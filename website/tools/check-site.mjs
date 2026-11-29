@@ -23,7 +23,10 @@ import { tmpdir } from "node:os";
 import { JS_ONLY_KEYS } from "./i18n/js-only-keys.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const htmlFiles = readdirSync(root).filter((f) => f.endsWith(".html")).sort();
+/* 递归 + data-page：与 tools/extract-site-i18n.mjs 共用一份实现。
+   子目录页面（privacy/deeplog）此前两边都扫不到。 */
+import { listHtml, pageOf as sitePageOf } from "./site-pages.mjs";
+const htmlFiles = listHtml(root).sort();
 const mainJs = readFileSync(join(root, "js", "main.js"), "utf8");
 
 // ── 资产存在性（<img> / <link> / <script> / og:image）───────────────────
@@ -169,7 +172,7 @@ for (const f of htmlFiles) {
      两类键的展示都是正确的，不能算漏译。 */
   for (const m of s.matchAll(/data-i18n="([^"]+)"[^>]*>([\s\S]*?)<\/[a-zA-Z][^>]*>/g)) {
     keyCount++;
-    const page = f.replace(/\.html$/, "");
+    const page = sitePageOf(root, f);
     const resolved = pageLookup[`${page}::${m[1]}`] || m[1];
     used.add(resolved);
     used.add(m[1]);

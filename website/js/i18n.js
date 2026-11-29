@@ -25,6 +25,14 @@
  * 运行时按序用 prices[字典键] 里的实际值回填。调价只需改 HTML 并重跑抽取器，
  * 7 门译文都不用动。
  *
+ * ── 为什么字典用绝对路径 ──
+ *
+ * 2026-11-30：`/privacy/deeplog` 上线后中文不生效。字典原来用相对路径
+ * `fetch("i18n/zh.json")`：在子目录页面里会按「相对当前文档」解析成
+ * `/privacy/i18n/zh.json`，404，控制台只报一句载入失败，页面照显示英文。
+ * 顶层 23 个页面都正常，所以这个洞一直没露出来。
+ * 站点部署在域名根（vercel.json 的 rewrites 也都在根），一律写 `/i18n/…`。
+ *
  * 用法：在 </body> 前 <script src="js/i18n.js"></script>
  */
 (function () {
@@ -216,7 +224,7 @@
        首次就是 en、或上一次加载的是别的语言时它是空对象，
        于是 applyEn 什么都不做，页面停在上一种语言（实测切回 en 显示中文）。
        所以英文也走一次 fetch：en.json 本身就带 en_text。 */
-    return fetch("i18n/en.json")
+    return fetch("/i18n/en.json")
       .then(function (r) {
         if (!r.ok) throw new Error(r.status);
         return r.json();
@@ -336,7 +344,7 @@
       applyEn(seq);
       return Promise.resolve();
     }
-    return fetch("i18n/" + code + ".json")
+    return fetch("/i18n/" + code + ".json")
       .then(function (r) {
         if (!r.ok) throw new Error(r.status);
         return r.json();

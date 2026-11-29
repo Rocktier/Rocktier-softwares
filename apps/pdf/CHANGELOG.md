@@ -22,7 +22,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   original pixels. Encodings we cannot decode safely are counted in the toast
   rather than written out wrong.
 
+### Changed
+
+- **New visual system (palette v2)** — the whole interface was rebuilt on one
+  token set instead of per-screen colours: neutral greys with a single red
+  accent, three soft elevation steps in light mode, and layered 1 px hairlines
+  in dark mode where the old build used drop shadows. Toolbars, popovers and
+  the sidebar share one glass recipe on macOS and fall back to a solid surface
+  on Windows.
+- **Window size and position are remembered** between launches, per document
+  window, and restored only if the saved frame still lands on a connected
+  display.
+- Text contrast was re-measured against the actual window backdrop (a light
+  grey canvas, not white) and raised wherever it fell below WCAG AA. The red
+  used for destructive actions and the green used for success messages both
+  moved a step darker for this reason.
+
 ## [Unreleased]
+
+### Changed
+
+- Focus is drawn from a single ring token, so keyboard focus looks the same in
+  every panel instead of inheriting the accent colour of whatever was hovered.
+- Switching between light and dark fades the background, borders and text over
+  200 ms instead of snapping; the sidebar and rail keep their width animation
+  untouched.
+- Buttons and list rows give a short press-scale, and popovers run a full
+  enter/exit lifecycle rather than disappearing on the next frame. Both
+  collapse to nothing when the system asks for reduced motion.
+- The toolbar's More menu is grouped into three labelled sections (pages /
+  document / export and convert); Merge and Split are icon-only, since their
+  labels were the two longest entries in it.
+
+### Fixed
+
+- A batch that fails on some files now lists every failed path, not only the
+  ones that came in through the file picker. Dropping a folder could report
+  "37 failed" while the details named three.
 
 ## [1.2.2] — 2026-11-21
 

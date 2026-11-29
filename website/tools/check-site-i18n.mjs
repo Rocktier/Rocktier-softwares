@@ -25,7 +25,7 @@ const SITE = join(HERE, "..");
 const EN = JSON.parse(readFileSync(join(HERE, "site-i18n.en.json"), "utf8"));
 /* 语言集单一真源：从生成器的 LOCALES 推导（en 恒在 + LANGS）。
    不再手写 —— 手写时收敛/加门必漏改一处，本仓已漏过两次。 */
-const { LOCALES } = await import("./gen-site-i18n.mjs");
+const { LOCALES } = await import("./i18n/locales.mjs");
 const LANGS = LOCALES.filter((l) => l.code !== "en").map((l) => l.code);
 
 /* 每种文字的判定区间。用码点范围而不是 Unicode 属性脚本 ——
@@ -61,6 +61,16 @@ const ALLOWED_FOREIGN = [
      `inside.cmp` / `reel.compressor.1b` 一条句子里连排七个格式名，
      缺一个就整句被判成「拉丁碎片」—— 报出来的只是恰好第一个未登记的。 */
   "Word", "Excel", "PPT", "TIFF", "BMP",
+  /* 2026-11-30 Deeplog 隐私页接入字典时新增：两个产品名（Deeplog / StoreKit）、
+     两个平台设施名（iCloud / CloudKit）、两个系统名（iOS / iPhone）。
+     它们与 rocktier.com 上的写法一致，一律不译。 */
+  "Deeplog", "StoreKit", "CloudKit", "iCloud", "iOS", "iPhone",
+  /* Pro 是买断档位名（Deeplog Pro / Rocktier Pro），CSV 是导出格式 —— 
+     与 DOCX / HTML 同一类，不译。 */
+  "Pro", "CSV",
+  /* 2026-11-30 /verify 页新增：验证流程里出现的工具名与签名术语。 */
+  "PowerShell", "Get-AuthenticodeSignature", "resmon", "nettop",
+  "Little Snitch", "Developer ID",
   /* 白名单是**穷举**的：站点固定，词集固定，所以可以穷举。
      它抓到的写飞的东西长得完全不一样 —— 实测样本：
      hausen / Supporting / adanet / Hypone / ortion / Shipping。
@@ -132,7 +142,20 @@ for (const lang of LANGS) {
     const v = dict[key];
     if (typeof v !== "string" || !v.trim()) continue; // 缺键由生成器管
 
-    const rest = stripForeign(v);
+    /* 译文是允许带内联标签的 —— 抽取器把 <strong>/<br> 剥成纯文本入库，
+       运行时 setText() 用 innerHTML 写回，所以标签是**设计内的形状**。
+       本闸门原来直接扫原串，把 <strong> 当成「未登记的拉丁片段」报红
+       （2026-11-30 接 Deeplog 隐私页时踩到）。判文字种类前先剥标签，
+       长度比也按纯文本算，否则标签会把比例顶过上限。 */
+    const plain = v.replace(/<[^>]+>/g, " ");
+
+    const rest = stripForeign(plain);
+
+    /* 引号里的内容是**逐字引用**（命令输出、选项名、原文引用），
+       按设计就该是拉丁字母：`答「accepted」，并注明 source=Notarized Developer ID`。
+       2026-11-30 接 /verify 页时，这类引用一次报了 9 处。
+       判拉丁片段前先把引号内整段拿掉；汉字判定仍用 rest，不受影响。 */
+    const restLatin = rest.replace(/「[^」]*」|『[^』]*』|“[^”]*”|‘[^’]*’|"[^"]*"|`[^`]*`/g, " ");
     const need = REQUIRED_SCRIPT[lang];
 
     /* ① 混用他种文字 —— 最该抓的一类。
@@ -150,7 +173,7 @@ for (const lang of LANGS) {
       /* 与 latin-fragment 同理：≤2 字符的拉丁片段是单位与按键，不是混用。 */
       if (name === "latin") {
         if (LATIN_SCRIPT_LANGS.has(lang)) continue;      // 整门是拉丁
-        if (!rest.match(/[A-Za-z][A-Za-z'-]{2,}/)) continue;  // 单位/按键
+        if (!restLatin.match(/[A-Za-z][A-Za-z'-]{2,}/)) continue;  // 单位/按键
       }
       note(
         lang,
@@ -171,7 +194,7 @@ for (const lang of LANGS) {
        adanet / Hypone / ortion）。用长度把它们分开，比维护长白名单可靠。 */
     for (const m of LATIN_SCRIPT_LANGS.has(lang)
       ? []
-      : rest.match(/[A-Za-z][A-Za-z'-]{2,}/g) || []) {
+      : restLatin.match(/[A-Za-z][A-Za-z'-]{2,}/g) || []) {
       note(lang, "latin-fragment", key, `${m} : ${JSON.stringify(v.slice(0, 54))}`);
       break;
     }
@@ -189,7 +212,7 @@ for (const lang of LANGS) {
 
     /* ④ 长度比。阈值按语言分，见 RATIO。 */
     const [lo, hi] = RATIO[lang];
-    const ratio = v.length / Math.max(1, en.length);
+    const ratio = plain.length / Math.max(1, en.length);
     if (ratio > hi) {
       note(lang, "too-long", key, `${ratio.toFixed(1)}× : ${JSON.stringify(v.slice(0, 54))}`);
     }

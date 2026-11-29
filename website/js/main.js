@@ -81,7 +81,7 @@
        它既决定 Intel 子链接是否露出（资产名与 hash 存在才算有货），
        也在 GitHub API 不可用时给主按钮兜底：用已验证的版本和
        文件名拼出直链，而不是退回 /releases/latest。 */
-    var checksumsReady = fetch("checksums.json")
+    var checksumsReady = fetch("/checksums.json")
       .then(function(r){
         if (!r.ok) throw new Error("checksums " + r.status);
         return r.json();
@@ -303,7 +303,7 @@
   (function(){
     var host = document.getElementById("checksums");
     if (!host) return;
-    fetch("checksums.json").then(function(r){
+    fetch("/checksums.json").then(function(r){
       if (!r.ok) throw new Error("checksums.json " + r.status);
       return r.json();
     }).then(function(data){
