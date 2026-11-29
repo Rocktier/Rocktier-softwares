@@ -36,6 +36,10 @@ export const en = {
     toolsLabel: 'Tools',
     find: 'Find',
     more: 'More',
+    // 更多菜单的三组标题（R5）：只做分区，不是可点项。
+    groupPages: 'Pages',
+    groupDoc: 'Document',
+    groupExport: 'Export',
   },
 
   // 主题按钮两态文案（2026-11-15 取消「跟随系统」）。title = 「Theme · Light」

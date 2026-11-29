@@ -1317,6 +1317,22 @@
   flex: none;
 }
 
+/* 菜单分组（R5）：12 项平铺读起来就是「雾里一排点」，分三组后每组不超过 6 项。
+   分隔线 1px --border、标题用与检查器分组标题同号的 11px 三级字色 ——
+   同一套层级语言，不新造样式。 */
+.menu-section + .menu-section {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.menu-section-title {
+  padding: 4px 10px 2px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-tertiary);
+}
+
 /* 缩放组：靠右，等宽数字防跳动 */
 .zoom {
   margin-left: auto;

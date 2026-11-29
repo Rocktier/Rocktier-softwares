@@ -354,6 +354,9 @@ export function Toolbar({
 
         <span className="tool-sep" />
 
+        {/* 合并 / 拆分（R5）：图标本身可读（箭头汇入 / 剪切分离），降为纯图标。
+            降权不是藏起来 —— 它们仍在常显位，只是不再和标注工具抢同一档视觉权重；
+            带文字的常显位留给五个易混的标注工具。 */}
         <button
           className="tool"
           onClick={onMerge}
@@ -362,7 +365,6 @@ export function Toolbar({
           aria-label={t('toolbar.merge')}
         >
           <IconMerge />
-          <span className="tool-label">{t('toolbar.merge')}</span>
         </button>
         <button
           className="tool"
@@ -372,7 +374,6 @@ export function Toolbar({
           aria-label={t('toolbar.split')}
         >
           <IconSplit />
-          <span className="tool-label">{t('toolbar.split')}</span>
         </button>
         <button
           className="tool"
@@ -408,118 +409,132 @@ export function Toolbar({
             <IconMore />
           </button>
           {moreOpen ? (
+            /* 12 项平铺 = 「雾里一排点」（R5）。分三组：改页面 / 改文档 / 导出转换。
+               组标题只做视觉分区与 a11y 归组，不是可点项 —— 菜单项一件没少，
+               menu-click 闸门数的还是原来那些入口。 */
             <div className="menu" role="menu">
-              <button
-                className="menu-item"
-                role="menuitem"
-                onClick={pick(onStamp)}
-                disabled={!doc || busy}
-              >
-                <IconStamp />
-                {t('toolbar.stamp')}
-              </button>
-              <button
-                className="menu-item"
-                role="menuitem"
-                onClick={pick(onCompress)}
-                disabled={!doc || busy}
-              >
-                <IconCompress />
-                {t('toolbar.compress')}
-              </button>
-              <button
-                className="menu-item"
-                role="menuitem"
-                onClick={pick(onSecurity)}
-                disabled={!doc || busy}
-              >
-                <IconLock />
-                {t('toolbar.security')}
-              </button>
-              <button
-                className="menu-item"
-                role="menuitem"
-                onClick={pick(onForm)}
-                disabled={!doc || busy}
-              >
-                <IconForm />
-                {t('toolbar.fillForm')}
-              </button>
-              <button
-                className="menu-item"
-                role="menuitem"
-                onClick={pick(onMarkdown)}
-                disabled={!doc || busy}
-              >
-                <IconMarkdown />
-                {t('toolbar.markdown')}
-              </button>
-              <button
-                className="menu-item"
-                role="menuitem"
-                onClick={pick(onExportImages)}
-                disabled={!doc || busy}
-              >
-                <IconExportImages />
-                {t('toolbar.exportImages')}
-              </button>
-              <button
-                className="menu-item"
-                role="menuitem"
-                onClick={pick(onExportLongImage)}
-                disabled={!doc || busy}
-              >
-                <IconLongImage />
-                {t('toolbar.exportLongImage')}
-              </button>
-              {/* 「导出图片」把页面渲染成图，「提取内嵌图片」取的是原图像素 —— 
-                  名字必须能一眼分开，否则用户会以为同一件事有两个入口。 */}
-              <button
-                className="menu-item"
-                role="menuitem"
-                onClick={pick(onExtractImages)}
-                disabled={!doc || busy}
-              >
-                <IconExtractImage />
-                {t('toolbar.extractImages')}
-              </button>
-              <button
-                className="menu-item"
-                role="menuitem"
-                onClick={pick(onImageify)}
-                disabled={!doc || busy}
-              >
-                <IconImagesToPdf />
-                {t('toolbar.imageify')}
-              </button>
-              <button
-                className="menu-item"
-                role="menuitem"
-                onClick={pick(onImagesToPdf)}
-                disabled={busy}
-              >
-                <IconImagesToPdf />
-                {t('toolbar.imagesToPdf')}
-              </button>
-              {/* 两项都是"整份文档的属性"，与上面的逐页操作不是一类，放末尾。 */}
-              <button
-                className="menu-item"
-                role="menuitem"
-                onClick={pick(onCrop)}
-                disabled={!doc || busy}
-              >
-                <IconCrop />
-                {t('toolbar.crop')}
-              </button>
-              <button
-                className="menu-item"
-                role="menuitem"
-                onClick={pick(onMetadata)}
-                disabled={!doc || busy}
-              >
-                <IconInfo />
-                {t('toolbar.metadata')}
-              </button>
+              <div className="menu-section" role="group" aria-label={t('toolbar.groupPages')}>
+                <div className="menu-section-title">{t('toolbar.groupPages')}</div>
+                <button
+                  className="menu-item"
+                  role="menuitem"
+                  onClick={pick(onStamp)}
+                  disabled={!doc || busy}
+                >
+                  <IconStamp />
+                  {t('toolbar.stamp')}
+                </button>
+                <button
+                  className="menu-item"
+                  role="menuitem"
+                  onClick={pick(onCrop)}
+                  disabled={!doc || busy}
+                >
+                  <IconCrop />
+                  {t('toolbar.crop')}
+                </button>
+                <button
+                  className="menu-item"
+                  role="menuitem"
+                  onClick={pick(onCompress)}
+                  disabled={!doc || busy}
+                >
+                  <IconCompress />
+                  {t('toolbar.compress')}
+                </button>
+              </div>
+
+              <div className="menu-section" role="group" aria-label={t('toolbar.groupDoc')}>
+                <div className="menu-section-title">{t('toolbar.groupDoc')}</div>
+                <button
+                  className="menu-item"
+                  role="menuitem"
+                  onClick={pick(onSecurity)}
+                  disabled={!doc || busy}
+                >
+                  <IconLock />
+                  {t('toolbar.security')}
+                </button>
+                <button
+                  className="menu-item"
+                  role="menuitem"
+                  onClick={pick(onForm)}
+                  disabled={!doc || busy}
+                >
+                  <IconForm />
+                  {t('toolbar.fillForm')}
+                </button>
+                {/* 文档属性与上面的逐页操作不是一类，放本组末位。 */}
+                <button
+                  className="menu-item"
+                  role="menuitem"
+                  onClick={pick(onMetadata)}
+                  disabled={!doc || busy}
+                >
+                  <IconInfo />
+                  {t('toolbar.metadata')}
+                </button>
+              </div>
+
+              <div className="menu-section" role="group" aria-label={t('toolbar.groupExport')}>
+                <div className="menu-section-title">{t('toolbar.groupExport')}</div>
+                <button
+                  className="menu-item"
+                  role="menuitem"
+                  onClick={pick(onExportImages)}
+                  disabled={!doc || busy}
+                >
+                  <IconExportImages />
+                  {t('toolbar.exportImages')}
+                </button>
+                <button
+                  className="menu-item"
+                  role="menuitem"
+                  onClick={pick(onExportLongImage)}
+                  disabled={!doc || busy}
+                >
+                  <IconLongImage />
+                  {t('toolbar.exportLongImage')}
+                </button>
+                {/* 「导出图片」把页面渲染成图，「提取内嵌图片」取的是原图像素 —— 
+                    名字必须能一眼分开，否则用户会以为同一件事有两个入口。 */}
+                <button
+                  className="menu-item"
+                  role="menuitem"
+                  onClick={pick(onExtractImages)}
+                  disabled={!doc || busy}
+                >
+                  <IconExtractImage />
+                  {t('toolbar.extractImages')}
+                </button>
+                <button
+                  className="menu-item"
+                  role="menuitem"
+                  onClick={pick(onMarkdown)}
+                  disabled={!doc || busy}
+                >
+                  <IconMarkdown />
+                  {t('toolbar.markdown')}
+                </button>
+                <button
+                  className="menu-item"
+                  role="menuitem"
+                  onClick={pick(onImageify)}
+                  disabled={!doc || busy}
+                >
+                  <IconImagesToPdf />
+                  {t('toolbar.imageify')}
+                </button>
+                <button
+                  className="menu-item"
+                  role="menuitem"
+                  onClick={pick(onImagesToPdf)}
+                  disabled={busy}
+                >
+                  <IconImagesToPdf />
+                  {t('toolbar.imagesToPdf')}
+                </button>
+              </div>
             </div>
           ) : null}
         </div>

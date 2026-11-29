@@ -38,6 +38,9 @@ export const zh: Strings = {
     toolsLabel: '工具',
     find: '查找',
     more: '更多',
+    groupPages: '页面',
+    groupDoc: '文档',
+    groupExport: '导出与转换',
   },
 
   // 主题按钮两态文案（2026-11-15 取消「跟随系统」）
