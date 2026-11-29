@@ -308,6 +308,27 @@ async function shoot(browser, app, theme, outDir, scale) {
     await page.evaluate(() => document.fonts?.ready).catch(() => {});
     await new Promise((r) => setTimeout(r, 700));
 
+    // 界面上露出 i18n key（形如 status.unsaved）是最容易被漏掉的一类 bug：
+    // 字典缺键时代码直接回退到 key 本身，编译过、闸门绿、只有肉眼能看见。
+    // 这里扫一遍可见文本，命中就像「白屏」一样报出来。
+    const leaked = await page.evaluate(() => {
+      const FILEISH = /\.(pdf|md|markdown|docx?|txt|rtf|png|jpe?g|gif|webp|avif|tiff?|bmp|svg|json|csv|xlsx?|pptx?|html?|css|js|ts|tsx|app|dmg|exe|zip|webp)$/i;
+      const HOSTISH = /\.(com|cn|org|net|io|dev|app|local|co|me|tv|xyz)$/i;
+      const hits = [];
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const text = (n.nodeValue || "").trim();
+        if (!text || text.length > 60) continue;
+        for (const m of text.matchAll(/\b[a-z][A-Za-z0-9]*(?:\.[a-z][A-Za-z0-9]*)+\b/g)) {
+          const v = m[0];
+          if (FILEISH.test(v) || HOSTISH.test(v)) continue;
+          hits.push(v);
+        }
+      }
+      return [...new Set(hits)].slice(0, 8);
+    });
+    if (leaked.length) problems.push(`界面露出 i18n key：${leaked.join("、")}`);
+
     const info = await page.evaluate(() => {
       const de = document.documentElement;
       const cs = getComputedStyle(de);
@@ -354,10 +375,20 @@ async function main() {
 
   // args 保持最小集：--force-device-scale-factor 会和 setViewport 的
   // deviceScaleFactor 打架（Chrome 159 实测直接断连），缩放统一交给 setViewport。
+  //
+  // 不能带 --disable-gpu：CAD Viewer 用 WebGL 画面，禁掉 GPU 后它会弹
+  // 「WebGL 初始化失败」，截到的是降级弹窗而不是界面。CI 的 runner 没有显卡，
+  // 靠 ANGLE 的 SwiftShader 软件渲染顶上（--enable-unsafe-swiftshader 是
+  // Chrome 137 之后开启软渲染 WebGL 的开关）。
   const browser = await puppeteer.launch({
     executablePath: chrome,
     headless: true,
-    args: ["--no-sandbox", "--disable-gpu", "--hide-scrollbars"],
+    args: [
+      "--no-sandbox",
+      "--hide-scrollbars",
+      "--enable-unsafe-swiftshader",
+      "--use-angle=swiftshader",
+    ],
   });
 
   const results = [];
