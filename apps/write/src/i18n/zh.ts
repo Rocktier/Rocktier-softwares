@@ -186,6 +186,11 @@ export const zh: Strings = {
       focusParagraph: '专注：段落',
       focusSentence: '专注：句子',
       focusToggle: '切换专注模式',
+      // 2026-11-29（UI 截图抓出）：这三个键代码在用、字典里从来没有，
+      // 于是顶栏与状态栏直接显示 `status.unsaved` 这个路径。
+      unsaved: '未保存',
+      unsavedTitle: '有未保存的修改',
+      draftTitle: '草稿已自动保存',
     },
     statusBar: {
       lang: '切换语言',

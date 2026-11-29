@@ -185,6 +185,11 @@ export const en = {
       focusParagraph: 'Focus: Paragraph',
       focusSentence: 'Focus: Sentence',
       focusToggle: 'Toggle focus mode',
+      // 2026-11-29（UI 截图抓出）：这三个键代码在用、字典里从来没有，
+      // 于是顶栏与状态栏直接显示 `status.unsaved` 这个路径。
+      unsaved: 'Unsaved',
+      unsavedTitle: 'You have unsaved changes',
+      draftTitle: 'Draft saved automatically',
     },
     statusBar: {
       lang: 'Cycle language',
