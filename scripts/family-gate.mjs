@@ -165,6 +165,11 @@ const GATES = [
   /* empty-state（2026-11-29，R6）：空态三件套。判据只看三件在不在，不管文案与排版；
      markdown / write 没有空态（永远有一份未命名文档），显式记 N/A 而不是假装通过。 */
   { id: "empty-state", file: "empty-state.mjs", args: [FARM], crossProduct: true },
+  /* glass-contrast（2026-11-29，R8）：8 款各有一份 verify-glass-contrast.mjs，
+     但从来没有工作流调用过。R0 把 markdown 的玻璃令牌抽到 glass.css，那份
+     脚本还在读 app.css，当场读到 0 个令牌、报 30 项失败 —— 十四道闸门全绿。
+     这道闸门只负责「真的把它们跑一遍」。 */
+  { id: "glass-contrast", file: "glass-contrast.mjs", args: [FARM], crossProduct: true },
 ];
 
 const selected = onlyGates.length ? GATES.filter((g) => onlyGates.includes(g.id)) : GATES;

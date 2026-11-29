@@ -420,9 +420,37 @@ body {
   place-items: center;
   border-radius: 50%;
   background: var(--bg-card-hover);
-  color: var(--success);
-  font-size: 9px;
+  color: var(--success);  font-size: 9px;
 }
+
+/* ── 完成态短入场（R8）──────────────────────────────────────────────
+   每个文件落定只做一次 140ms 的「淡入 + 抬 4px」。累计延迟只给前 8 行，
+   第 9 行起不排队 —— 500 个文件的批次按行号延迟，末尾要等好几分钟。
+   translate 用单独属性，不动 .row 自己的过渡。 */
+@keyframes rt-done-in {
+  from { opacity: 0; translate: 0 4px; }
+  to { opacity: 1; translate: 0 0; }
+}
+.done-mark,
+.state-msg {
+  animation: rt-done-in 140ms var(--ease) both;
+}
+.row:nth-child(1) .done-mark,
+.row:nth-child(1) .state-msg { animation-delay: 0ms; }
+.row:nth-child(2) .done-mark,
+.row:nth-child(2) .state-msg { animation-delay: 10ms; }
+.row:nth-child(3) .done-mark,
+.row:nth-child(3) .state-msg { animation-delay: 20ms; }
+.row:nth-child(4) .done-mark,
+.row:nth-child(4) .state-msg { animation-delay: 30ms; }
+.row:nth-child(5) .done-mark,
+.row:nth-child(5) .state-msg { animation-delay: 40ms; }
+.row:nth-child(6) .done-mark,
+.row:nth-child(6) .state-msg { animation-delay: 50ms; }
+.row:nth-child(7) .done-mark,
+.row:nth-child(7) .state-msg { animation-delay: 60ms; }
+.row:nth-child(8) .done-mark,
+.row:nth-child(8) .state-msg { animation-delay: 70ms; }
 .row-actions {
   display: flex;
   align-items: center;

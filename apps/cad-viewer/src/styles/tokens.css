@@ -988,3 +988,23 @@ body,
   transition: background-color 200ms var(--ease), border-color 200ms var(--ease),
     color 200ms var(--ease);
 }
+
+/* ── 低端机降级（R8，2026-11-29）──────────────────────────────────────
+   模糊是滚动掉帧的主因（Intel 核显 + 高分屏尤甚）。拿系统「减少动态效果」
+   当降级信号：低配机器上它常被打开，好机器上不会误触发，也不需要采 FPS。
+   这里压的是 backdrop-filter 的模糊半径本身，**不改 --glass-blur 令牌** ——
+   玻璃令牌只允许在 glass.css 里定义（scan-glass-revert 判据③）。 */
+@media (prefers-reduced-motion: reduce) {
+  .topbar,
+  .toolstrip,
+  .statusbar,
+  .rail,
+  .inspector,
+  .panel,
+  .modal,
+  .sheet,
+  .sidebar {
+    backdrop-filter: blur(8px) saturate(var(--glass-saturate));
+    -webkit-backdrop-filter: blur(8px) saturate(var(--glass-saturate));
+  }
+}

@@ -773,6 +773,29 @@ button:focus-visible, select:focus-visible, input:focus-visible,
 }
 .btn-secondary:hover { background: var(--bg-card-hover); }
 
+/* ───────── 完成态短入场（R8）─────────
+   行在批次里落定那一刻只做一次 140ms「淡入 + 抬 4px 归位」。用 translate
+   单独属性，不碰 .file-item 自己的 transform 过渡。
+   累计延迟只给前 8 行：第 9 行起不再延迟 —— 1000 张的批次若按行号排队，
+   末尾那几行要等几分钟才出现，而它们本来就已经在屏幕外了。 */
+@keyframes rt-done-in {
+  from { opacity: 0; translate: 0 4px; }
+  to { opacity: 1; translate: 0 0; }
+}
+.file-status.status-done,
+.file-status.status-skipped,
+.file-status.status-failed {
+  animation: rt-done-in 140ms var(--ease) both;
+}
+.file-item:nth-child(1) .file-status { animation-delay: 0ms; }
+.file-item:nth-child(2) .file-status { animation-delay: 10ms; }
+.file-item:nth-child(3) .file-status { animation-delay: 20ms; }
+.file-item:nth-child(4) .file-status { animation-delay: 30ms; }
+.file-item:nth-child(5) .file-status { animation-delay: 40ms; }
+.file-item:nth-child(6) .file-status { animation-delay: 50ms; }
+.file-item:nth-child(7) .file-status { animation-delay: 60ms; }
+.file-item:nth-child(8) .file-status { animation-delay: 70ms; }
+
 /* ───────── 失败明细（R3）─────────
    检查器里最窄的一列（约 200pt），所以不用表格：每项两行 —— 文件名一行、
    原因一行。文件名单行省略、完整路径走 title；原因允许折行，因为「为什么

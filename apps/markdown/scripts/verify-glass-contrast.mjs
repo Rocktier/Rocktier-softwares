@@ -34,6 +34,9 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const APP_CSS = join(here, "..", "src", "styles", "app.css");
+/* 2026-11-29（R0）：玻璃令牌从 app.css 抽到了独立的 glass.css。
+   这里两个文件都读并拼起来 —— 令牌以后放哪边都不会静默读空。 */
+const GLASS_CSS = join(here, "..", "src", "styles", "glass.css");
 const TOKENS_CSS = join(here, "..", "src", "styles", "tokens.css");
 
 /* ---------- 颜色解析与 WCAG ---------- */
@@ -98,7 +101,9 @@ function themeTokens(css) {
   return out;
 }
 
-const appTokens = themeTokens(stripComments(readFileSync(APP_CSS, "utf8")));
+const appTokens = themeTokens(
+  [GLASS_CSS, APP_CSS].map((p) => stripComments(readFileSync(p, "utf8"))).join("\n"),
+);
 const masterTokens = themeTokens(stripComments(readFileSync(TOKENS_CSS, "utf8")));
 
 /* 浅色档缺的令牌按母版规则回落深色档（与浏览器实际行为一致） */
