@@ -26,7 +26,9 @@ on:
       - "docs/rocktier/**"
       - "apps/**"
       - "scripts/family-gate.mjs"
-      - ".github/workflows/family-contract.yml"
+      # 签名参数闸门扫的是 workflows 自己，所以改任何一个 workflow 都要重跑一遍，
+      # 否则「删掉了 --timestamp」这类改动不会触发检查。
+      - ".github/workflows/**"
   workflow_dispatch:
 
 permissions:
@@ -42,18 +44,11 @@ jobs:
         with:
           node-version: "20"
 
-      # 八道闸门依次跑，第一道红就停：
-      #   family         22 条判据（tokens 字节一致 / i18n 键对账 / 菜单可达 / Windows 陷阱…）
-      #   token-revert   产品样式里重定义 L0 令牌（登记在案的覆盖只报 ℹ）
-      #   contrast       对比度与浅色档屏蔽、字面色登记
-      #   locale-parity  语言集合四边对账（注册表 = 字典 = 联合 = 生成器）
-      #   macos-hig      窗口/图标/Info.plist/原生命令的静态合规
-      #   dangling-import 悬空 import（扫 0 个文件直接判失败，不许空转绿）
-      #   release-i18n   发版命名 + 语言数 + 默认 en
-      #   menu-click     菜单项逐项有响应路径
-      #   file-associations 文件关联 name 唯一 / 扩展名不抢 / tiff 必带 tif
+      # 闸门依次跑，第一道红就停。**清单在 scripts/family-gate.mjs 的 GATES 里，
+      # 这里不重复** —— 这段注释曾逐条列了 9 道，而实际早已是 16 道，
+      # 谁也没同步过。要看有哪些：grep -A2 'id:' scripts/family-gate.mjs
       # 脚本自己建 .family-root 软链农场，跑完即删（见 .gitignore）。
-      - name: Run family gate (9 checks)
+      - name: Run family gate
         run: node scripts/family-gate.mjs
 
   # 渲染态布局判据（2026-11-25 接，D-185）：八道 family gate 都是纯文本静态分析，
