@@ -1890,3 +1890,106 @@ body {
   color: var(--on-accent, #fff);
   font-weight: 600;
 }
+
+
+/* ═══ 浮层生命周期（家族通用 v1 · 2026-11-29 · family-motion-v1）═══════════════════════════
+   母版与完整口径：docs/rocktier/motion.css。三条不变量：
+   · 进入用 animation（浮层条件渲染，挂载帧 transition 不触发）；
+   · 退出用 transition，基态 --dur-exit、打开态 --dur-enter；
+   · reduced-motion 压时长到 .01ms，**不写 animation: none**（会断
+     animationend / transitionend，依赖它们的收尾逻辑会卡住）。
+   位移用 translate / scale 单独属性，不碰 transform（.toast 靠
+   transform: translateX(-50%) 居中，动画写 transform 会把它甩到右边）。
+   ═══════════════════════════════════════════════════════════════════════ */
+
+@keyframes rt-scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes rt-panel-in {
+  from { opacity: 0; scale: 0.98; }
+  to { opacity: 1; scale: 1; }
+}
+@keyframes rt-pill-in {
+  from { opacity: 0; translate: 0 6px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes rt-drawer-in {
+  from { opacity: 0; translate: -10px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+/* 遮罩 / 抽屉底：只淡入，不位移 */
+.overlay,
+.modal-mask,
+.sidebar-overlay,
+.license-overlay,
+.update-overlay,
+.recovery-overlay {
+  animation: rt-scrim-in var(--dur-enter) var(--ease) both;
+}
+
+/* 面板本体：淡入 + 微缩回弹到 1（scale 0.98 → 1，桌面尺度足够） */
+.modal,
+.export-modal,
+.license-modal,
+.license-dialog,
+.update-dialog,
+.recent-popover,
+.sheet {
+  animation: rt-panel-in var(--dur-enter) var(--ease) both;
+}
+
+/* toast / 状态胶囊：淡入 + 抬 6px 归位（用 translate 单独属性，不动居中） */
+.toast {
+  animation: rt-pill-in var(--dur-enter) var(--ease) both;
+}
+
+/* 抽屉：短位移 10px，不做整块滑入 */
+.drawer,
+.sidebar-edge {
+  animation: rt-drawer-in var(--dur-enter) var(--ease) both;
+}
+
+/* 有状态类的浮层：退出走 transition（基态 exit，打开态 enter）。
+   没有状态类的产品里这些选择器不匹配，等价于不存在。 */
+.ql-overlay,
+.drawer {
+  transition: opacity var(--dur-exit) var(--ease);
+}
+.ql-overlay.open,
+.drawer.open {
+  transition-duration: var(--dur-enter);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay,
+  .modal-mask,
+  .sidebar-overlay,
+  .license-overlay,
+  .update-overlay,
+  .recovery-overlay,
+  .modal,
+  .export-modal,
+  .license-modal,
+  .license-dialog,
+  .update-dialog,
+  .recent-popover,
+  .sheet,
+  .toast,
+  .drawer,
+  .sidebar-edge,
+  .ql-overlay {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* toast 离场（配合 JS 的 .rt-leaving 两段式关闭） */
+@keyframes rt-pill-out {
+  from { opacity: 1; translate: 0 0; }
+  to { opacity: 0; translate: 0 4px; }
+}
+.toast.rt-leaving {
+  animation: rt-pill-out var(--dur-exit) var(--ease) both;
+}

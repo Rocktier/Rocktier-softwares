@@ -1,0 +1,143 @@
+/* ═══════════════════════════════════════════════════════════════════
+   浮层生命周期 · **家族母版**（2026-11-29 立）
+   ═══════════════════════════════════════════════════════════════════
+   规格依据：`~/Downloads/rocktier-ui-ux-motion-recommendations.md` §1.1，
+   由 `docs/rocktier/UI动效收敛排期-2026-11-29.md` 的 R1 落地。
+
+   ── 为什么需要这一层 ──
+   2026-11-29 全仓实测：`--dur-enter` 全家族只用过 1 处、`--dur-exit`
+   **0 处**。也就是说时长令牌摆在那儿，浮层却是「直接出现、直接消失」。
+   这不是审美问题：对话框突然压上来会让人不知道焦点去了哪，toast 突然
+   消失会让人不确定操作到底成没成。
+
+   ── 三条口径（改之前先读）──
+   ① **进入用 `animation`，不用 `transition`。**
+      浮层是条件渲染的（`{open && <Dialog/>}`），挂载那一帧元素从
+      「不存在」到「存在」，`transition` 没有起始值可比，不会触发。
+      `animation` 在挂载时自动播，这是唯一不需要改 JS 的进入方案。
+   ② **退出用 `transition` + 状态类。**
+      元素被卸载就没有下一帧，任何动画都不会播。所以只有「留在 DOM 里
+      切类」的浮层（如 pic2webp 的 `.ql-overlay.open`、侧栏的 `.closed`）
+      能吃到退出。条件渲染的浮层要退出动画，必须保留挂载 —— 那属于组件
+      状态机改造，与 R7 的焦点归还一起做，不在本轮硬塞。
+      写法：**基态给 `--dur-exit`，打开态给 `--dur-enter`**。
+      CSS 取的是「变化后状态」的 transition-duration，所以开走 enter、
+      关走 exit，一行不用 JS。
+   ③ **reduced-motion 下压时长，不写 `animation: none`。**
+      `animation: none` 会让 `animationend` 永不触发、`transitionend` 也
+      跟着丢，依赖它们的收尾逻辑会卡住。压到 .01ms 既能「瞬间完成」，
+      又保证事件照常派发。这是本项目已经踩过的坑，不是理论风险。
+      另：2026-11-29 实测 pdf / write / markdown **三款原本没有**
+      `prefers-reduced-motion` 兜底块，本轮一并补上。
+
+   ── 位移用 `translate` / `scale` 单独属性，不碰 `transform` ──
+   `.toast` 用 `transform: translateX(-50%)` 做水平居中；若动画里写
+   `transform: translateY(6px)`，动画期间居中会失效、toast 会甩到右边。
+   所以位移一律用独立的 `translate` / `scale` 属性，与 `transform` 叠加
+   而不覆盖。老系统（Safari < 14.1）不认这两枚属性时，`opacity` 仍然
+   会动 —— 降级成纯淡入，不会坏。
+
+   ── 不做什么 ──
+   弹性 bounce / spring（桌面工具显轻浮）、整页滑入（文档类应是内容替换）、
+   正文区与 CAD 视口的装饰性位移。这三条由 `motion-lifecycle.mjs` 的
+   ②③④ 三条判据硬拦。
+
+   ── 同步 ──
+   本块以**逐字复制**的方式内联进 8 款的主样式表（各仓构建方式不同：vite
+   组件、单 HTML、Svelte，引一个共享文件要改 5 套构建）。唯一的验收判据是
+   `motion-lifecycle.mjs` 的 ①「每款至少用到一次 --dur-enter 与 --dur-exit」，
+   块被删掉就会红，不需要额外比对 md5。
+   ═══════════════════════════════════════════════════════════════════ */
+
+@keyframes rt-scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes rt-panel-in {
+  from { opacity: 0; scale: 0.98; }
+  to { opacity: 1; scale: 1; }
+}
+@keyframes rt-pill-in {
+  from { opacity: 0; translate: 0 6px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes rt-drawer-in {
+  from { opacity: 0; translate: -10px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+/* 遮罩 / 抽屉底：只淡入，不位移 */
+.overlay,
+.modal-mask,
+.sidebar-overlay,
+.license-overlay,
+.update-overlay,
+.recovery-overlay {
+  animation: rt-scrim-in var(--dur-enter) var(--ease) both;
+}
+
+/* 面板本体：淡入 + 微缩回弹到 1（scale 0.98 → 1，桌面尺度足够） */
+.modal,
+.export-modal,
+.license-modal,
+.license-dialog,
+.update-dialog,
+.recent-popover,
+.sheet {
+  animation: rt-panel-in var(--dur-enter) var(--ease) both;
+}
+
+/* toast / 状态胶囊：淡入 + 抬 6px 归位（用 translate 单独属性，不动居中） */
+.toast {
+  animation: rt-pill-in var(--dur-enter) var(--ease) both;
+}
+
+/* 抽屉：短位移 10px，不做整块滑入 */
+.drawer,
+.sidebar-edge {
+  animation: rt-drawer-in var(--dur-enter) var(--ease) both;
+}
+
+/* 有状态类的浮层：退出走 transition（基态 exit，打开态 enter）。
+   没有状态类的产品里这些选择器不匹配，等价于不存在。 */
+.ql-overlay,
+.drawer {
+  transition: opacity var(--dur-exit) var(--ease);
+}
+.ql-overlay.open,
+.drawer.open {
+  transition-duration: var(--dur-enter);
+}
+
+/* toast 离场：只在「先挂 .rt-leaving、再卸载」的路径上生效（见 pdf App.tsx）。
+   条件渲染的浮层没有退出动画，唯一例外就是这一类 —— 因为它卸载前会先加类。 */
+@keyframes rt-pill-out {
+  from { opacity: 1; translate: 0 0; }
+  to { opacity: 0; translate: 0 4px; }
+}
+.toast.rt-leaving {
+  animation: rt-pill-out var(--dur-exit) var(--ease) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay,
+  .modal-mask,
+  .sidebar-overlay,
+  .license-overlay,
+  .update-overlay,
+  .recovery-overlay,
+  .modal,
+  .export-modal,
+  .license-modal,
+  .license-dialog,
+  .update-dialog,
+  .recent-popover,
+  .sheet,
+  .toast,
+  .drawer,
+  .sidebar-edge,
+  .ql-overlay {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

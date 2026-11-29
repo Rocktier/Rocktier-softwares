@@ -128,6 +128,10 @@ const GATES = [
   /* 2026-11-29 新增：玻璃令牌也有母版了（docs/rocktier/glass.css）。
      在此之前玻璃只有「8 份副本逐字节一致」的口头纪律，没有脚本。 */
   { id: "glass-revert", file: "scan-glass-revert.mjs", args: [FARM], crossProduct: true },
+  /* 2026-11-29 新增：浮层生命周期。全仓实测 --dur-enter 只用过 1 处、
+     --dur-exit 0 处 —— 时长令牌摆着没人用。这道闸门守「进入/退出真的存在」，
+     并拦 transition:all / 弹性曲线 / 整页滑入 / reduced-motion 里 animation:none。 */
+  { id: "motion-lifecycle", file: "motion-lifecycle.mjs", args: [FARM], crossProduct: true },
   { id: "contrast", file: "contrast-gate.mjs", args: [FARM], crossProduct: true },
   { id: "locale-parity", file: "scan-locale-parity.mjs", args: [FARM], crossProduct: true },
   { id: "macos-hig", file: "macos-hig-check.mjs", args: ["--root", FARM], crossProduct: true },

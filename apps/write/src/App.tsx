@@ -41,6 +41,9 @@ type ToastTone = "info" | "success" | "error";
 /* 2026-10-04 键改名：家族命名空间统一用「.」，此前 Write 用的是 "rocktier-write-…"（连字符）。
  * 改名只为跨产品一致，不该顺手清掉用户已选的偏好 —— 所以读取处仍回落旧键。旧键不删。 */
 // 只写键（仅 setItem/removeItem，无读取点）—— 改名无需迁移数据，故不留 legacy 常量。
+/* toast 离场时长（毫秒），必须与 --dur-exit 同值（2026-11-29，R1）。 */
+const TOAST_EXIT_MS = 200;
+
 const LAST_PATH_KEY = "rocktier.last-path";
 const RECENT_KEY = "rocktier.write.recent";
 const RECENT_KEY_LEGACY = "rocktier-write-recent";
@@ -118,6 +121,8 @@ export default function App() {
 
   const [sidebar, setSidebar] = useState(true);
   const [toast, setToast] = useState<{ msg: string; tone: ToastTone } | null>(null);
+  /** 离场标记：先播 --dur-exit 再卸载，见 dismissToast。 */
+  const [toastLeaving, setToastLeaving] = useState(false);
   const [findReplaceOpen, setFindReplaceOpen] = useState(false);
   const [compare, setCompare] = useState<{ saved: string } | null>(null);
   const [cursorLine, setCursorLine] = useState(1);
@@ -246,12 +251,23 @@ export default function App() {
      「Saved」和「Save failed: could not write file」长得一模一样 ——
      用户会以为文档存好了。这是数据层面的误导，优先级高于任何视觉问题（家族铁律 7）。
      失败还必须活得更久：错误提示消失得比成功快，是最常见的反模式。 */
+  /* 离场两段式：先挂 .rt-leaving 播 200ms 淡出，再真正卸载。直接 setToast(null)
+     会让元素瞬间消失 —— 没了下一帧，CSS 动画来不及播。 */
+  const dismissToast = useCallback(() => {
+    setToastLeaving(true);
+    toastRef.current = setTimeout(() => {
+      setToast(null);
+      setToastLeaving(false);
+    }, TOAST_EXIT_MS);
+  }, []);
+
   const showToast = useCallback((msg: string, tone: ToastTone = "info") => {
+    setToastLeaving(false);
     setToast({ msg, tone });
     if (toastRef.current) clearTimeout(toastRef.current);
     const ttl = tone === "error" ? 6000 : 2500;
-    toastRef.current = setTimeout(() => setToast(null), ttl);
-  }, []);
+    toastRef.current = setTimeout(() => dismissToast(), ttl);
+  }, [dismissToast]);
 
   // 草稿对比：读磁盘上的已保存版本，与当前内容做 diff（jsdiff）。
   // 无未保存改动时直接 toast，不打断写作流。
@@ -1302,9 +1318,9 @@ export default function App() {
       )}
       {toast && (
         <div
-          className={toast.tone === "info" ? "toast" : `toast toast--${toast.tone}`}
+          className={`${toast.tone === "info" ? "toast" : `toast toast--${toast.tone}`}${toastLeaving ? " rt-leaving" : ""}`}
           role={toast.tone === "error" ? "alert" : "status"}
-          onClick={() => setToast(null)}
+          onClick={dismissToast}
         >
           {toast.msg}
         </div>

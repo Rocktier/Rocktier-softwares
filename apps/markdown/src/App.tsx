@@ -75,6 +75,10 @@ const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window
 
 const MARKDOWN_EXTS = ["md", "markdown", "mdown", "mkd", "txt", "text"];
 
+/* toast 离场时长（毫秒），必须与 --dur-exit 同值：动画没播完元素就被卸载，
+   等于没有离场（2026-11-29，R1 浮层生命周期）。 */
+const TOAST_EXIT_MS = 200;
+
 function baseName(path: string): string {
   return path.split(/[/\\]/).pop() || "Untitled";
 }
@@ -146,6 +150,8 @@ export default function App() {
      一列（设计稿 lenso 的 .side）。收起仍然只按一次按钮 / ⌘\。 */
   const [sidebar, setSidebar] = useState(true);
   const [toast, setToast] = useState<{ msg: string; tone: ToastTone } | null>(null);
+  /** 离场标记：先播 --dur-exit（200ms）再卸载，见 dismissToast。 */
+  const [toastLeaving, setToastLeaving] = useState(false);
   const [frontmatterOpen, setFrontmatterOpen] = useState(false);
   const [findReplaceOpen, setFindReplaceOpen] = useState(false);
   const [cursorLine, setCursorLine] = useState(1);
@@ -256,12 +262,24 @@ export default function App() {
     「已保存」和「保存失败：无法写入文件」长得一模一样 —— 用户会以为文件存好了。
     这是数据层面的误导，优先级高于任何视觉问题（家族铁律 7）。
     失败还必须活得更久：错误提示消失得比成功快，是最常见的反模式。 */
+  /* 离场两段式：先挂 .rt-leaving 播 200ms 淡出，再真正卸载。
+     直接 setToast(null) 会让元素瞬间消失 —— 没了下一帧，CSS 动画来不及播
+     （2026-11-29，R1 浮层生命周期）。TOAST_EXIT_MS 必须与 --dur-exit 同值。 */
+  const dismissToast = useCallback(() => {
+    setToastLeaving(true);
+    toastRef.current = window.setTimeout(() => {
+      setToast(null);
+      setToastLeaving(false);
+    }, TOAST_EXIT_MS);
+  }, []);
+
   const showToast = useCallback((msg: string, tone: ToastTone = "info") => {
+    setToastLeaving(false);
     setToast({ msg, tone });
     if (toastRef.current) window.clearTimeout(toastRef.current);
     const ttl = tone === "error" ? 6000 : 2000;
-    toastRef.current = window.setTimeout(() => setToast(null), ttl);
-  }, []);
+    toastRef.current = window.setTimeout(() => dismissToast(), ttl);
+  }, [dismissToast]);
 
   // ── License（家族 L6）：读一次试用状态；写操作被拦时由 Rust 发 license-expired
   //    事件（命令层统一发，界面不用在每个 catch 里各判一次），这里弹激活对话框并
@@ -1370,7 +1388,7 @@ export default function App() {
       )}
       {toast && (
         <div
-          className={toast.tone === "info" ? "toast" : `toast toast--${toast.tone}`}
+          className={`${toast.tone === "info" ? "toast" : `toast toast--${toast.tone}`}${toastLeaving ? " rt-leaving" : ""}`}
           role={toast.tone === "error" ? "alert" : "status"}
         >
           {toast.msg}

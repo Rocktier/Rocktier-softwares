@@ -92,6 +92,10 @@ const THEME_KEY_LEGACY = 'rocktier-pdf-editor.theme';
    到点把进行中状态交还给用户（解除禁用），并把完整路径留成一条可复制的提示。 */
 const OPEN_STALL_MS = 8000;
 
+/* toast 的离场时长（毫秒）。必须与 --dur-exit 同值，否则动画还没播完元素
+   就被卸载了（2026-11-29，R1 浮层生命周期）。 */
+const TOAST_EXIT_MS = 200;
+
 export function App() {
   const t = useT();
 
@@ -150,6 +154,9 @@ export function App() {
   }, []);
   const [dragActive, setDragActive] = useState(false);
   const [toast, setToast] = useState<{ text: string; error?: boolean; sticky?: boolean } | null>(null);
+  /** 离场标记：先播 200ms 淡出，再真正卸载。直接 setToast(null) 会让它
+   *  瞬间消失 —— 元素没了就没有下一帧，任何 CSS 动画都来不及播。 */
+  const [toastLeaving, setToastLeaving] = useState(false);
   /** 正在打开的文件路径（没有则为 null）。既是空态那一行的进行中指示，也是
    *  兜底计时的对象 —— 见 OPEN_STALL_MS。 */
   const [openingPath, setOpeningPath] = useState<string | null>(null);
@@ -236,12 +243,24 @@ export function App() {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }, []);
 
+  /* 关 toast 走两段：先挂 .rt-leaving 播完 --dur-exit，再卸载。
+     所有关闭路径（自动超时 / sticky 的关闭按钮）都必须走这里，否则退出动画
+     在那些路径上不会播。 */
+  const dismissToast = useCallback(() => {
+    setToastLeaving(true);
+    window.setTimeout(() => {
+      setToast(null);
+      setToastLeaving(false);
+    }, TOAST_EXIT_MS);
+  }, []);
+
   const notify = useCallback((text: string, error = false, sticky = false) => {
+    setToastLeaving(false);
     setToast({ text, error, sticky });
     // sticky = 不自动消失：兜底提示带的是完整路径，用户要的是选中复制，
     // 2.6 秒就闪掉的路径等于没给。关闭走渲染处那颗独立按钮。
-    if (!sticky) window.setTimeout(() => setToast(null), 2600);
-  }, []);
+    if (!sticky) window.setTimeout(() => dismissToast(), 2600);
+  }, [dismissToast]);
 
   /** 记一笔最近打开。同一路径只留一条，最新的排最前。 */
   const rememberRecent = useCallback((path: string) => {
@@ -1365,12 +1384,12 @@ export function App() {
            关闭走独立按钮而不是「点整条就消失」—— 选中路径的动作必然伴随一次点击，
            整条可关会让它在复制的前一瞬丢掉。 */
         <div
-          className={`toast${toast.error ? ' error' : ''}${toast.sticky ? ' sticky' : ''}`}
+          className={`toast${toast.error ? ' error' : ''}${toast.sticky ? ' sticky' : ''}${toastLeaving ? ' rt-leaving' : ''}`}
           role={toast.sticky ? 'alert' : 'status'}
         >
           <span>{toast.text}</span>
           {toast.sticky ? (
-            <button type="button" className="toast-dismiss" onClick={() => setToast(null)}>
+            <button type="button" className="toast-dismiss" onClick={dismissToast}>
               {t('toast.dismiss')}
             </button>
           ) : null}
