@@ -27,7 +27,7 @@
 /* 键盘焦点环：accent 单色（深色 #fff / 浅色 #000），两主题都 ≥19.8:1。
    规范 §7 的写法；此前全仓没有任何 focus-visible 样式（J-P1-11）。 */
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }

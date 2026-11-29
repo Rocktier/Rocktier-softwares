@@ -163,7 +163,7 @@
       border-style: solid; border-color: var(--accent);
       box-shadow: inset 0 0 0 1px var(--accent), var(--glass-shadow);
     }
-    #drop:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    #drop:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
     /* 空态主按钮的外观（R6）。不是真按钮：交互仍由 #drop 承担，
        这样「整块可点」与「有个明确的按钮」两件事不打架。 */
     #drop .drop-cta {
@@ -352,7 +352,7 @@
     #rocktier\.lang:hover:not(:disabled) { background: var(--bg-card-hover); color: var(--text-primary); }
 
     /* 键盘焦点可见性（a11y）：仅键盘触发 :focus-visible，鼠标点击不留描边 */
-    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
     :focus:not(:focus-visible) { outline: none; }
 
     @media (max-width: 620px) {
@@ -407,7 +407,7 @@
       padding: 8px 10px; font-size: 12px; background: var(--bg-card);
       color: var(--text-primary); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
-    .license-field input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .license-field input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
     .license-footer { display: flex; align-items: center; gap: 8px; padding: 12px 16px 14px; flex-wrap: wrap; }
     /* 复用全局 button / button.primary（激活钮），只在对话框里收紧尺寸；
        margin-inline-start: auto 使激活钮在 RTL 布局下也靠右（家族惯例） */
@@ -537,6 +537,13 @@
   /* toast / 状态胶囊：淡入 + 抬 6px 归位（用 translate 单独属性，不动居中） */
   .toast {
     animation: rt-pill-in var(--dur-enter) var(--ease) both;
+  }
+  /* 退出（R7）：toast 常驻挂载、只切 hidden，所以这里能吃到 transition。
+     关掉入场动画再淡出 —— 否则 fill: both 会把 opacity 钉在 1，transition 白写。 */
+  .toast.leaving {
+    animation: none;
+    opacity: 0;
+    transition: opacity var(--dur-exit) var(--ease);
   }
   
   /* 抽屉：短位移 10px，不做整块滑入 */

@@ -215,7 +215,7 @@ body {
   opacity: 0.6;
 }
 .drop-target:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 .drop.dragover {
@@ -439,7 +439,7 @@ body {
 :focus-visible {
   /* 焦点环用 accent 而非品牌红：红是状态色，而焦点表示「你在这里」，
      不是「出事了」。 */
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: var(--radius);
 }
@@ -644,7 +644,7 @@ body {
   color: var(--text);
 }
 .fail-details summary:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: 4px;
 }

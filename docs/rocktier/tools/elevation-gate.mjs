@@ -97,6 +97,34 @@ export function auditLiteralShadows(css) {
 }
 
 /**
+ * ④ 焦点环单一来源（R7）：outline 不得直接用 --accent。
+ *
+ * 为什么归在这道闸门：焦点环和 elevation 是同一件事的两面 —— 都是「用视觉
+ * 通道表达状态」。--focus-ring 是随主题走的一档（深色 .80 / 浅色 .85 的
+ * 半透 accent），直接用 --accent 会得到一块比设计意图更扎眼的实色边。
+ * 两者混用最糟：同一屏上有的控件描边深、有的浅，用户会以为深的那圈更重要。
+ */
+export function auditFocus(css) {
+  const bad = [];
+  const ruleRe = /([^{}]+)\{([^{}]*)\}/g;
+  let m;
+  while ((m = ruleRe.exec(css))) {
+    // 只看焦点相关规则：拖放悬停也会画 outline，那是另一套语义（虚线 accent），
+    // 不归焦点环管 —— 早先不分选择器一律判红，把 pic2webp 的折叠框误伤了。
+    if (!/:focus/.test(m[1])) continue;
+    const declRe = /outline\s*:([^;{}]*)[;}]/g;
+    let d;
+    while ((d = declRe.exec(m[2]))) {
+      const value = d[1].trim();
+      if (!/var\(--accent\)/.test(value)) continue;
+      if (/var\(--focus-ring\)/.test(value)) continue;
+      bad.push(value.replace(/\s+/g, " ").slice(0, 70));
+    }
+  }
+  return bad;
+}
+
+/**
  * ③ 母版档位契约：深色 none、浅色非 none。
  * 返回 [{ theme, token, value }]。
  */
@@ -207,11 +235,18 @@ if (selfTest) {
       .length === 0,
   );
 
+  // ④ 焦点环走 --accent 必须红；走 --focus-ring 必须绿
+  expect("焦点环用 --accent 应当报红", auditFocus(':focus-visible { outline: 2px solid var(--accent); }').length === 1);
+  expect(
+    "焦点环用 --focus-ring 应当通过",
+    auditFocus(':focus-visible { outline: 2px solid var(--focus-ring); }').length === 0,
+  );
+
   if (broken) {
     console.error(`\n负对照 ${broken} 处失败 —— 判据本身不可信`);
     process.exit(1);
   }
-  console.log("负对照 9 条全部按预期（判据有效）");
+  console.log("负对照 11 条全部按预期（判据有效）");
   process.exit(0);
 }
 
@@ -230,15 +265,17 @@ for (const [id, rel] of Object.entries(REPOS)) {
   }
   const selBad = [];
   const litBad = [];
+  const focusBad = [];
   for (const f of styleFiles(dir)) {
     if (/(^|\/)tokens\.css$/.test(f)) continue; // 母版镜像：令牌定义处，另由判据③管
     const css = stripComments(readFileSync(f, "utf8"));
     const relPath = relative(dir, f).replace(/\\/g, "/");
     for (const b of auditSelection(css)) selBad.push(`${relPath}  ${b.selector}  ${b.detail}`);
     for (const b of auditLiteralShadows(css)) litBad.push(`${relPath}  ${b.value}（模糊 ${b.blur}px）`);
+    for (const b of auditFocus(css)) focusBad.push(`${relPath}  outline: ${b}`);
   }
-  rows.push({ id, selBad, litBad });
-  fails += selBad.length + litBad.length;
+  rows.push({ id, selBad, litBad, focusBad });
+  fails += selBad.length + litBad.length + focusBad.length;
 }
 
 /* ③ 母版 */
@@ -254,10 +291,11 @@ if (!existsSync(masterPath)) {
 
 console.log("Elevation 语义");
 for (const r of rows) {
-  const ok = r.selBad.length === 0 && r.litBad.length === 0;
+  const ok = r.selBad.length === 0 && r.litBad.length === 0 && r.focusBad.length === 0;
   console.log(`  ${ok ? "✓" : "✗"} ${r.id}`);
   for (const s of r.selBad) console.log(`      选中态  ${s}`);
   for (const s of r.litBad) console.log(`      字面阴影  ${s}`);
+  for (const s of r.focusBad) console.log(`      焦点环  ${s}`);
 }
 console.log(`  ${masterBad.length === 0 ? "✓" : "✗"} 母版档位契约`);
 for (const b of masterBad) console.log(`      ${b.theme} 档 ${b.token} = ${b.value}`);

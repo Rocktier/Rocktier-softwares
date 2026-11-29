@@ -712,7 +712,7 @@
 
 /* 键盘焦点：全局可见，鼠标点击不显示 */
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
@@ -974,4 +974,17 @@ button.icon-btn:active:not(:disabled) {
   height: 10px;
   margin-right: 4px;
   flex: none;
+}
+
+/* ── 主题切换过渡（R7，2026-11-29）────────────────────────────────────
+   只让 chrome 的底色 / 边色 / 字色在 200ms 内过渡。刻意不做整页
+   cross-fade —— 文档内容在换主题时不该淡入淡出，那会让正在读的位置闪一下。
+   选择器只用「本来就没有 transition」的容器（全家族实测 0 处冲突）；
+   有宽度/位移动画的 .rail / .sidebar 故意不在此列，否则会把折叠动画盖掉。 */
+body,
+.topbar,
+.toolstrip,
+.statusbar {
+  transition: background-color 200ms var(--ease), border-color 200ms var(--ease),
+    color 200ms var(--ease);
 }

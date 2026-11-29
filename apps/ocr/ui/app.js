@@ -68,14 +68,25 @@ function log(msg) {
 // 菜单动作被守卫拦下时给用户一句即时反馈。日志折叠区不进主视线，
 // 状态栏又会被 render() 重绘覆盖，所以单独用固定浮层，不复用那两处。
 let toastTimer = null;
+let toastExitTimer = null;
+/* 退场时长：与 --dur-exit 同值（200ms）。两段式关闭 —— 先挂 .leaving 播完
+   淡出，再真正 hidden；直接 hidden 只会「啪」一下消失（R7）。 */
+const TOAST_EXIT_MS = 200;
 function showToast(msg) {
   const box = el("toast");
   box.textContent = msg;
   box.hidden = false;
+  box.classList.remove("leaving");
   if (toastTimer) clearTimeout(toastTimer);
+  if (toastExitTimer) clearTimeout(toastExitTimer);
   toastTimer = setTimeout(() => {
-    box.hidden = true;
-    box.textContent = "";
+    box.classList.add("leaving");
+    toastExitTimer = setTimeout(() => {
+      box.hidden = true;
+      box.textContent = "";
+      box.classList.remove("leaving");
+      toastExitTimer = null;
+    }, TOAST_EXIT_MS);
     toastTimer = null;
   }, 2600);
 }
