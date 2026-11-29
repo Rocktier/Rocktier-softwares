@@ -484,6 +484,15 @@ body {
 .empty .empty-sub {
   font-size: 12px;
   color: var(--text-tertiary);
+  max-width: 34ch;
+  /* 次要行居中时自己也要居中：max-width 一旦生效，默认的 text-align
+     继承会让这段贴左，与上下两行对不齐。 */
+  align-self: center;
+  line-height: 1.55;
+}
+.empty .empty-cta {
+  align-self: center;
+  margin-top: 10px;
 }
 
 /* ---------- Settings rail ---------- */

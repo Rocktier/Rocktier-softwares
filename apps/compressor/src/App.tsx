@@ -830,7 +830,16 @@ export default function App() {
           {files.length === 0 ? (
             <div className="empty">
               <p>{t("还没有文件", "No files yet")}</p>
-              <p className="empty-sub">{t("拖进来，或点右上角「添加文件」。", "Drop them here, or use Add files.")}</p>
+              {/* R6 空态三件套：主句说「这里是什么」，次要行说「能放什么」，
+                  主按钮说「从哪开始」。此前只写「点右上角添加文件」—— 把入口
+                  指到屏幕另一头，用户得先找到它再回来。 */}
+              <p className="empty-sub">
+                {t("拖进来，或选文件开始。支持 PDF / Word / Excel / PowerPoint / 图片。",
+                   "Drop them here, or pick files. PDF, Word, Excel, PowerPoint, images.")}
+              </p>
+              <button className="primary empty-cta" onClick={openAdd} disabled={busy}>
+                {t("添加文件", "Add files")}
+              </button>
             </div>
           ) : null}
         </main>

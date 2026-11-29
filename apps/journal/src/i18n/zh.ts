@@ -135,7 +135,7 @@ export const zh: Strings = {
         other: "{n} 篇日记 · 回顾你的过往",
       },
       empty: "暂无日记。",
-      emptyHint: "写下第一篇日记，它就会出现在这里。",
+      emptyHint: "在左侧「今天」里写下第一篇，它就会出现在这里。",
     },
     settings: {
       themeLabel: "主题",

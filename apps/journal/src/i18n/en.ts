@@ -135,7 +135,7 @@ export const en = {
         other: "{n} entries · Scroll through your past",
       },
       empty: "No entries to show.",
-      emptyHint: "Write your first diary entry to see it here.",
+      emptyHint: "Write your first entry under Today and it shows up here.",
     },
     settings: {
       themeLabel: "Theme",

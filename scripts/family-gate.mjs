@@ -162,6 +162,9 @@ const GATES = [
      ≥20px 字面量阴影必须走令牌、母版深浅两档的档位不得反过来。
      自带 --self-test（三类违规各造一份合成样本必须报红）。 */
   { id: "elevation", file: "elevation-gate.mjs", args: [FARM], crossProduct: true },
+  /* empty-state（2026-11-29，R6）：空态三件套。判据只看三件在不在，不管文案与排版；
+     markdown / write 没有空态（永远有一份未命名文档），显式记 N/A 而不是假装通过。 */
+  { id: "empty-state", file: "empty-state.mjs", args: [FARM], crossProduct: true },
 ];
 
 const selected = onlyGates.length ? GATES.filter((g) => onlyGates.includes(g.id)) : GATES;
