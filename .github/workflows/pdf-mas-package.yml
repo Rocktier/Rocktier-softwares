@@ -13,8 +13,10 @@ name: MAS Package (Mac App Store)
 on:
   workflow_dispatch:
 
+# 原来是字面量 `mas-package`，与 pic2webp-mas-package 撞同一个组 ——
+# 打 PDF 的 MAS 包会排队等 Pic2WebP 的，反之亦然。每款一个组。
 concurrency:
-  group: mas-package
+  group: mas-package-pdf
   cancel-in-progress: false
 
 jobs:

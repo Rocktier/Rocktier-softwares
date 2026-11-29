@@ -19,8 +19,10 @@ env:
   CARGO_NET_RETRY: 10
 
 # 同一分支/tag 的新推送会取消旧构建
+# 组名每款唯一。原来用 `github.workflow`，而八款工作流同名叫「Build & Release」，
+# 等于共用一个组 —— 同 ref 并发触发会互相 cancel（2026-11-30 实测）。
 concurrency:
-  group: build-${{ github.workflow }}-${{ github.ref }}
+  group: build-cad-viewer-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

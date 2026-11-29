@@ -12,7 +12,7 @@ env:
   CARGO_NET_RETRY: 10
 
 concurrency:
-  group: bench-${{ github.workflow }}-${{ github.ref }}
+  group: bench-pic2webp-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

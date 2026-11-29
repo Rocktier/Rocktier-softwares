@@ -135,6 +135,49 @@ if (signingPoints === 0 && sharedProblems.length === 0) {
   process.exit(1);
 }
 
+// ── 规则 ③：工作流并发组不得撞车 ──
+// `concurrency.group` 用 `${{ github.workflow }}` 时，取的是**工作流显示名**而不是
+// 文件名。八款构建工作流的名字都叫「Build & Release」，于是它们共用一个组，
+// 同 ref 下并发触发会互相 cancel —— 2026-11-30 一次触发四款，只剩最后触发的在跑。
+// 字面量组名（`mas-package`）同理：两个不同产品写同一串，也会互相等。
+const wfNames = new Map(); // file -> name
+const wfGroups = new Map(); // file -> group 表达式
+const wfDir2 = join(ROOT, ".github", "workflows");
+if (existsSync(wfDir2)) {
+  for (const f of readdirSync(wfDir2)) {
+    if (!/\.ya?ml$/.test(f)) continue;
+    const rel = join(".github/workflows", f);
+    const lines = readFileSync(join(ROOT, rel), "utf8").split(/\r?\n/);
+    let name = "";
+    let group = "";
+    let inConc = false;
+    for (const ln of lines) {
+      const nm = /^name:\s*(.+?)\s*$/.exec(ln);
+      if (nm) { name = nm[1].replace(/^["']|["']$/g, ""); continue; }
+      if (/^concurrency:\s*$/.test(ln)) { inConc = true; continue; }
+      if (inConc) {
+        const gm = /^\s+group:\s*(.+?)\s*$/.exec(ln);
+        if (gm) { group = gm[1]; inConc = false; continue; }
+        if (/^\S/.test(ln)) inConc = false;
+      }
+    }
+    wfNames.set(rel, name);
+    if (group) wfGroups.set(rel, group);
+  }
+}
+
+// 把 `${{ github.workflow }}` 按该文件自己的 name 代入，再比最终字符串
+const resolved = new Map(); // group -> [files]
+for (const [file, group] of wfGroups) {
+  const key = group.replace(/\$\{\{\s*github\.workflow\s*\}\}/g, wfNames.get(file) || "");
+  if (!resolved.has(key)) resolved.set(key, []);
+  resolved.get(key).push({ file, group });
+}
+const groupClashes = [];
+for (const [key, list] of resolved) {
+  if (list.length > 1) groupClashes.push({ key, list });
+}
+
 let bad = false;
 
 if (sharedProblems.length) {
@@ -163,10 +206,20 @@ if (unbraced.length) {
   console.log("  后果：UTF-8 locale 下 bash 把全角标点算进变量名，set -u 直接 unbound variable。");
 }
 
+if (groupClashes.length) {
+  bad = true;
+  console.log("\n③ 工作流并发组撞车（同组会互相 cancel / 排队）：");
+  for (const c of groupClashes) {
+    console.log(`  ✗ 组 "${c.key}" 被 ${c.list.length} 个工作流共用：`);
+    for (const it of c.list) console.log(`      ${it.file}   (${it.group})`);
+  }
+  console.log("  组名要每款唯一：`github.workflow` 取的是显示名，八款都叫「Build & Release」。");
+}
+
 if (!bad) {
-  console.log("✓ 两类都干净");
+  console.log("✓ 三类都干净");
   process.exit(0);
 }
 
-console.log(`\n✗ 合计 ${noTimestamp.length + unbraced.length} 处`);
+console.log(`\n✗ 合计 ${noTimestamp.length + unbraced.length + sharedProblems.length} 处参数问题、${groupClashes.length} 处并发组撞车`);
 process.exit(1);

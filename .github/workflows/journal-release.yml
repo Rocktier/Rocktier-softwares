@@ -10,8 +10,13 @@ on:
     tags: ["journal/v*"]
   workflow_dispatch:
 
+# 组名必须**每款唯一**：`github.workflow` 是工作流名而不是文件名，而八款的
+# 名字都叫「Build & Release」—— 于是它们共用一个组，同 ref 下并发触发会互相
+# cancel。2026-11-30 一次触发四款，结果只剩最后触发的那款在跑，其余全被打成
+# cancelled（signing-smoke.yml 里那句「workflow_dispatch 被反复 cancel，原因
+# 未定」就是这条）。
 concurrency:
-  group: build-${{ github.workflow }}-${{ github.ref }}
+  group: build-journal-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
