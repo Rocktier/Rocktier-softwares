@@ -35,7 +35,7 @@
  * 退出码：0 = 全部对齐；1 = 有 ❌（CI 据此拦住合并）。
  */
 
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -262,6 +262,60 @@ function extractDict(src, form, varName) {
   return null;
 }
 
+/* ④ 启动时是否真的把字典应用上（2026-11-29，UI 截图闸门实拍抓出）
+ *
+ * 只有用 `data-i18n` 属性的产品（OCR / Pic2WebP 这类 vanilla 前端）有这个形状：
+ * 字典齐全、闸门全绿，但 applyLang 只在「切换语言」时被调用，首次打开时所有
+ * data-i18n 元素停在 HTML 里写的英文默认值 —— 顶栏是中文、正文是英文。
+ * React 那几款在渲染时按 state 取词，不存在这个问题。
+ */
+function auditStartupI18n(dir) {
+  const out = [];
+  const htmls = [];
+  const scripts = [];
+  (function walk(d) {
+    let names;
+    try { names = readdirSync(d); } catch { return; }
+    for (const n of names) {
+      if (n === "node_modules" || n === "target" || n === ".git" || n === "dist") continue;
+      const p = join(d, n);
+      let st;
+      try { st = statSync(p); } catch { continue; }
+      if (st.isDirectory()) walk(p);
+      else if (n.endsWith(".html")) htmls.push(p);
+      else if (n.endsWith(".js") && !n.includes(".min.")) scripts.push(p);
+    }
+  })(dir);
+
+  const usesAttr = htmls.some((f) => readFileSync(f, "utf8").includes("data-i18n"));
+  if (!usesAttr) return out;
+
+  const DEF = /function\s+apply(Lang|I18n)\s*\(/;
+  const CALL = /(^|[^.\w])apply(Lang|I18n)\s*\(\s*\)/;
+  let ok = false;
+
+  for (const f of scripts) {
+    const s = readFileSync(f, "utf8");
+    if (!DEF.test(s)) continue;
+    // 启动自举的三种合法形状：DOMContentLoaded 回调 / initLang 内调用 / 顶层裸调用
+    if (/DOMContentLoaded[\s\S]{0,240}apply(Lang|I18n)/.test(s)) { ok = true; break; }
+    if (/function\s+init(Lang|I18n)\s*\([\s\S]{0,800}?apply(Lang|I18n)\s*\(\s*\)/.test(s)) { ok = true; break; }
+    // 顶层裸调用：去掉函数定义与 toggle 体之后仍然能找到调用
+    const stripped = s
+      .replace(/function\s+apply(Lang|I18n)\s*\([\s\S]*?\n\}/g, "")
+      .replace(/function\s+toggle(Lang|I18n)\s*\([\s\S]*?\n\}/g, "");
+    if (CALL.test(stripped)) { ok = true; break; }
+  }
+
+  if (!ok) {
+    out.push(
+      "HTML 用了 data-i18n，但 i18n 脚本没在启动时调用 applyLang/applyI18n " +
+        "—— 首屏会停在 HTML 里的英文默认值（OCR 2026-11-29 实测：顶栏中文、正文英文）",
+    );
+  }
+  return out;
+}
+
 /* ── 主流程 ── */
 
 const rows = [];
@@ -274,6 +328,7 @@ console.log(`  ${"-".repeat(78)}`);
 for (const [id, shape] of Object.entries(SHAPES)) {
   const root = join(ROOT, shape.dir);
   const problems = [];
+  problems.push(...auditStartupI18n(root));
 
   if (!existsSync(root)) {
     rows.push({ id, problems: ["目录不存在"], reg: "-", dict: "-", uni: "-", gen: "-", ok: false });
