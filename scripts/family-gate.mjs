@@ -125,6 +125,9 @@ function cleanupFarm() {
 const GATES = [
   { id: "family", file: "family-check.mjs", args: ["--root", FARM], crossProduct: false },
   { id: "token-revert", file: "scan-token-revert.mjs", args: [FARM], crossProduct: true },
+  /* 2026-11-29 新增：玻璃令牌也有母版了（docs/rocktier/glass.css）。
+     在此之前玻璃只有「8 份副本逐字节一致」的口头纪律，没有脚本。 */
+  { id: "glass-revert", file: "scan-glass-revert.mjs", args: [FARM], crossProduct: true },
   { id: "contrast", file: "contrast-gate.mjs", args: [FARM], crossProduct: true },
   { id: "locale-parity", file: "scan-locale-parity.mjs", args: [FARM], crossProduct: true },
   { id: "macos-hig", file: "macos-hig-check.mjs", args: ["--root", FARM], crossProduct: true },

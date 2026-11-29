@@ -34,7 +34,11 @@ tools = []
 base64 = "0.22"
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
-tauri-plugin-window-state = "2"
+# 2026-11-29：钉在 2.4.x 而不是 "2"。2.5.0 要求 tauri >= 2.12，会让整张
+# 依赖图重解（tauri crate 2.11.5 → 2.12.7），与 npm @tauri-apps/api 2.11.1
+# 的 minor 对不上，CI 直接拦下 —— 这正是四款没出 macOS 包时那条
+# "tauri (v2.12.7) : @tauri-apps/api (v2.11.1)" 的真因。~2.4 允许 2.4.x 补丁。
+tauri-plugin-window-state = "~2.4"
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

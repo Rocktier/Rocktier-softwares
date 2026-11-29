@@ -4,6 +4,8 @@ import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import "./styles/katex-woff2.css";
 import "./styles/tokens.css";
+// 2026-11-29：玻璃令牌从 app.css 抽出，与家族 8 款逐字节一致（母版 docs/rocktier/glass.css）
+import "./styles/glass.css";
 import "./styles/global.css";
 import "./styles/app.css";
 import "./styles/markdown.css";
