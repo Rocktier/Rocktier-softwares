@@ -9,6 +9,10 @@
       "destination": "/privacy.html"
     },
     {
+      "source": "/privacy/deeplog",
+      "destination": "/privacy/deeplog.html"
+    },
+    {
       "source": "/pricing",
       "destination": "/pricing.html"
     },
@@ -95,6 +99,11 @@
     {
       "source": "/privacy.html",
       "destination": "/privacy",
+      "permanent": true
+    },
+    {
+      "source": "/privacy/deeplog.html",
+      "destination": "/privacy/deeplog",
       "permanent": true
     },
     {
