@@ -48,6 +48,29 @@ else
 fi
 
 echo "notarizing $(basename "$dmg") as $kind"
-xcrun notarytool submit "$dmg" "${auth[@]}" --wait || exit $?
+# 不再用 `|| exit $?` 直接传下去：notarytool 的 `--wait` 在审核判 Invalid 时**退出码仍是 0**，
+# 于是下一步 staple 才报 `Record not found / Error 65`，看起来像票据丢了或证书坏了。
+# 2026-11-30 为此查了三小时。现在改成自己判状态，非 Accepted 就把 Apple 那边的
+# 详细日志拉下来 —— 那份日志会直接写出哪一条校验没过。
+submit_out=$(xcrun notarytool submit "$dmg" "${auth[@]}" --wait 2>&1)
+submit_rc=$?
+printf '%s\n' "$submit_out"
+sub_id=$(printf '%s\n' "$submit_out" | sed -n 's/^ *id: *//p' | head -1)
+
+# 用 case 而不是 `grep -q`：pipefail 下 grep 提前退出会让上游吃 SIGPIPE(141)，
+# 这个仓里已经踩过一次（见 pic2webp staging 的签名校验）。
+case "$submit_out" in
+  *"status: Accepted"*) ;;
+  *)
+    echo ""
+    echo "::error::公证未通过（notarytool exit=$submit_rc, id=${sub_id:-unknown}）"
+    if [ -n "$sub_id" ]; then
+      echo "───── 以下是 Apple 的公证日志（关键看 issues 里的 message）─────"
+      xcrun notarytool log "$sub_id" "${auth[@]}" || echo "（取公证日志失败，可能日志还没生成，可稍后 xcrun notarytool log $sub_id 重取）"
+    fi
+    exit 1
+    ;;
+esac
+
 xcrun stapler staple "$dmg" || exit $?
 xcrun stapler validate "$dmg" || exit $?
