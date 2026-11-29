@@ -245,17 +245,23 @@ function summaryMarkdown(results, repo, themeOrder) {
   const intro =
     "Chromium 无 Tauri 运行时渲染，命令一律 mock 成 null —— 所以是**空态骨架**，" +
     "正好是每款装完第一眼的样子。真机 vibrancy 透光仍需装包抽检。\n\n";
+  // 用表格而不是 <div style="grid">：job summary 的 HTML 白名单会剥掉 style，
+  // 网格会退化成一条竖图。两列 markdown 表格是 GFM 原生的，稳定。
   const sections = themeOrder
     .map((t) => {
-      const rows = results.filter((r) => r.theme === t && r.file);
-      if (!rows.length) return "";
-      const cells = rows
-        .map((r) => {
+      const items = results.filter((r) => r.theme === t && r.file);
+      if (!items.length) return "";
+      const rows = [];
+      for (let i = 0; i < items.length; i += 2) {
+        const pair = items.slice(i, i + 2);
+        const cells = pair.map((r) => {
           const url = `https://raw.githubusercontent.com/${repo}/ui-shots/${r.file.split("/").pop()}?v=${ver}`;
-          return `<figure><img src="${url}" width="100%"><figcaption>${r.app}</figcaption></figure>`;
-        })
-        .join("");
-      return `<h3>${t}</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:16px">${cells}</div>\n`;
+          return `![${r.app}](${url})`;
+        });
+        while (cells.length < 2) cells.push("");
+        rows.push(`| ${cells.join(" | ")} |`);
+      }
+      return `### ${t}\n\n| | |\n|---|---|\n${rows.join("\n")}\n`;
     })
     .join("\n");
   return `${head}${intro}${sections}`;
