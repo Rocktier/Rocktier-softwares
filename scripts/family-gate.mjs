@@ -151,6 +151,11 @@ const GATES = [
      ocr 同型。判据自带 --selftest（重名 / 抢占 / 大小写 / tiff 缺 tif 四类各报红
      一次，正确配置与空关联均绿），不做正反对照的判据不敢接进 CI。 */
   { id: "file-associations", file: "check-file-associations.mjs", args: [], crossProduct: true },
+  /* batch-result（2026-11-29，R3）：批量跑完要能给「哪几个、为什么」。
+     四款产品各自的落点：pic2webp 可展开失败清单、compressor 原因展开块、
+     ocr 失败分类、pdf 合并/拆分回执。判据自带 --self-test（每条的必需符号
+     各删一次必须报红），不做正反对照的判据不敢接进 CI。 */
+  { id: "batch-result", file: "batch-result.mjs", args: [FARM], crossProduct: true },
 ];
 
 const selected = onlyGates.length ? GATES.filter((g) => onlyGates.includes(g.id)) : GATES;

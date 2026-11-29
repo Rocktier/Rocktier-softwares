@@ -759,6 +759,71 @@ button:focus-visible, select:focus-visible, input:focus-visible,
 }
 .btn-secondary:hover { background: var(--bg-card-hover); }
 
+/* ───────── 失败明细（R3）─────────
+   检查器里最窄的一列（约 200pt），所以不用表格：每项两行 —— 文件名一行、
+   原因一行。文件名单行省略、完整路径走 title；原因允许折行，因为「为什么
+   失败」正是用户点开这张列表的原因，截断它就等于没做。 */
+.fail-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-align: left;
+}
+.fail-toggle:hover { color: var(--text-primary); }
+.fail-toggle[hidden] { display: none; }
+.fail-caret {
+  flex: none;
+  transition: transform var(--dur-hover) var(--ease);
+}
+.fail-toggle[aria-expanded="true"] .fail-caret { transform: rotate(90deg); }
+
+.fail-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  /* 50 条上限 + 168pt 可视高度：再多也不是给人眼看的，导出清单才是。 */
+  max-height: 168px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.fail-list[hidden] { display: none; }
+.fail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 7px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+}
+.fail-name {
+  font-size: 11.5px;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fail-reason {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-tertiary);
+  overflow-wrap: anywhere;
+}
+.fail-more {
+  padding-left: 7px;
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
 /* ───────── 空格预览浮层 ───────── */
 .ql-overlay {
   position: fixed;

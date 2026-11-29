@@ -916,6 +916,32 @@ export default function App() {
               {t(`重试 ${errorCount} 个失败项`, `Retry ${errorCount} failed`)}
             </button>
           ) : null}
+
+          {/* R3：失败原因明细。列表行里的原因被单行截断（窄窗只剩十几个字），
+              而「为什么没压下来」恰恰是用户唯一想知道的事。这里给全文，
+              默认收起 —— 常态下不占版面，出问题时可展开逐条读。 */}
+          {!busy && errorCount > 0 ? (
+            <details className="fail-details">
+              <summary>
+                {t(
+                  `展开 ${errorCount} 个失败原因`,
+                  `Show ${errorCount} failure reason${errorCount === 1 ? "" : "s"}`,
+                )}
+              </summary>
+              <ul>
+                {files
+                  .filter((f) => f.status === "error")
+                  .map((f) => (
+                    <li key={f.path}>
+                      <span className="fail-name" title={f.path}>
+                        {f.name}
+                      </span>
+                      <span className="fail-reason">{f.error || t("失败", "Failed")}</span>
+                    </li>
+                  ))}
+              </ul>
+            </details>
+          ) : null}
         </aside>
       </div>
 

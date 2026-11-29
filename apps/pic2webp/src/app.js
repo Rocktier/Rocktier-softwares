@@ -629,6 +629,7 @@ function updateFileProgress(filePath, status, message, savedBytes, savedPct, out
   // 后端 panic 时用空路径报失败（ERR_INTERNAL_PANIC），不对应任何文件
   if (!filePath) return;
   batchEventStatus.set(filePath, status);
+  if (message) batchEventMessage.set(filePath, message);
   const f = files.find((x) => x.path === filePath);
   if (!f) {
     // 目录展开出来的文件：列表里没有它的瓦片，归到目录行上
@@ -700,6 +701,9 @@ let batchPaths = [];
 // batchEventStatus: 路径 → 最后一次事件状态；batchFolderFiles: 目录 → 它展开出的文件。
 let batchEventStatus = new Map();
 let batchFolderFiles = new Map();
+// 失败原因跟着事件一起记：目录展开出来的文件不在 files[] 里，若只记状态，
+// 失败清单就只能给出路径、给不出原因（R3 的判据是「能点开看到原因原文」）。
+let batchEventMessage = new Map();
 // 批次是否被用户取消：取消时后端直接跳出循环，没开始的文件不会补发事件，
 // 目录行不能因此被当成「全部跑完」。
 let batchCancelled = false;
@@ -707,6 +711,7 @@ let batchCancelled = false;
 function resetBatchLedger() {
   batchEventStatus = new Map();
   batchFolderFiles = new Map();
+  batchEventMessage = new Map();
   batchCancelled = false;
 }
 
@@ -913,6 +918,10 @@ async function startConvert() {
   if (retryAllBtn) retryAllBtn.hidden = true;
   const exportFailedBtn = document.getElementById("export-failed-btn");
   if (exportFailedBtn) exportFailedBtn.hidden = true;
+  // 新一轮开始：上一轮的失败明细要收起来，否则它会显示 0 条（状态已重置）
+  // 或者残留上一轮的名字。收起而不是清空 failListOpen 之外的任何状态——
+  // 事件流会重新填 batchEventMessage。
+  renderFailList();
 
   const baseDir = computeBaseDir(files);
   const req = buildRequest(files.map((f) => f.path), { baseDir });
@@ -1017,7 +1026,9 @@ async function retrySingleFile(path) {
  * 本地化那列给人看；两者都留着，免得「用户说的」和「日志里的」对不上。
  */
 async function exportFailedList() {
-  const failed = files.filter((f) => f.status === "failed");
+  // 与界面上的失败明细共用一份来源：目录展开出来的文件也在里面。
+  // 早先这里只扫 files[]，拖文件夹进来的批次导出的是一份残缺清单。
+  const failed = failedEntries();
   if (failed.length === 0) return;
 
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
@@ -1031,8 +1042,8 @@ async function exportFailedList() {
     const clean = (v) => String(v ?? "").replace(/[\t\r\n]+/g, " ");
     lines.push([
       clean(f.path),
-      clean(translateBackendMessage(f.message)),
-      clean(f.message),
+      clean(f.reason),
+      clean(f.code),
     ].join("\t"));
   }
 
@@ -1048,6 +1059,96 @@ async function exportFailedList() {
   } catch (e) {
     alert(t("convert-failed") + ": " + translateBackendMessage(String(e)));
   }
+}
+
+// ─── 失败明细（R3）─────────────────────────────────────────────────
+/**
+ * 从两个来源收集「这一批失败的文件」：
+ *   1. files[] —— 用户直接拖进来的文件；
+ *   2. batchEventStatus —— 目录展开后才出现的文件。
+ *
+ * 第 2 条是重点：1000 张的批次几乎都是拖文件夹进来的，这些路径根本不在
+ * files[] 里。只读 files[] 会漏掉整整一类失败，页面显示「失败 37」却只能
+ * 列出 3 个名字 —— 这正是 R3 要消灭的情形。
+ */
+function failedEntries() {
+  const seen = new Set();
+  const out = [];
+  const push = (path, reason) => {
+    if (!path || seen.has(path)) return;
+    seen.add(path);
+    out.push({
+      path,
+      name: path.split(/[\\/]/).pop() || path,
+      reason: translateBackendMessage(reason || "") || t("fail-reason-unknown"),
+      // 后端原始串单独留一份：本地化那列给人看，这一列给支持对日志。
+      code: reason || "",
+    });
+  };
+  for (const f of files) {
+    // 目录行不进来：它自己的 message 恒为空，真正的原因挂在子文件上。
+    if (f.isFolder) continue;
+    if (f.status === "failed") push(f.path, f.message);
+  }
+  for (const [path, status] of batchEventStatus) {
+    if (status === "failed") push(path, batchEventMessage.get(path));
+  }
+  return out;
+}
+
+// 展开状态放在模块级：renderFailList 会在批次结束时被重新调用，
+// 用户刚展开的清单不该因为一次重绘又收回去。
+let failListOpen = false;
+
+/**
+ * 渲染失败明细的开关与列表。
+ *
+ * 只渲染前 50 条：再多的条目人眼看不过来，那是导出清单的职责。
+ * 剩下的说一句「另有 n 项」，不让用户以为列表被截断得莫名其妙。
+ */
+function renderFailList() {
+  const toggle = document.getElementById("fail-toggle");
+  const list = document.getElementById("fail-list");
+  const label = document.getElementById("fail-toggle-label");
+  if (!toggle || !list) return;
+
+  const items = failedEntries();
+  if (items.length === 0) {
+    toggle.hidden = true;
+    list.hidden = true;
+    list.replaceChildren();
+    failListOpen = false;
+    toggle.setAttribute("aria-expanded", "false");
+    return;
+  }
+
+  toggle.hidden = false;
+  toggle.setAttribute("aria-expanded", failListOpen ? "true" : "false");
+  if (label) label.textContent = t("fail-toggle", { n: items.length });
+  list.hidden = !failListOpen;
+  if (!failListOpen) return;
+
+  const frag = document.createDocumentFragment();
+  for (const it of items.slice(0, 50)) {
+    const li = document.createElement("li");
+    li.className = "fail-item";
+    const name = document.createElement("span");
+    name.className = "fail-name";
+    name.textContent = it.name;
+    name.title = it.path; // 完整路径放悬停，不占版面
+    const reason = document.createElement("span");
+    reason.className = "fail-reason";
+    reason.textContent = it.reason;
+    li.append(name, reason);
+    frag.append(li);
+  }
+  if (items.length > 50) {
+    const more = document.createElement("li");
+    more.className = "fail-more";
+    more.textContent = t("fail-more", { n: items.length - 50 });
+    frag.append(more);
+  }
+  list.replaceChildren(frag);
 }
 
 // ─── Retry all failed files (P1-5) ─────────────────────────────────
@@ -1139,6 +1240,9 @@ function clearAllFiles() {
   if (warn) warn.remove();
   renderFiles();
   updateConvertBtn();
+  // 清空 = 这一批的结果作废，失败明细不能留在界面上指向已经不在列表里的文件。
+  failListOpen = false;
+  renderFailList();
 }
 
 clearBtn.addEventListener("click", () => {
@@ -1240,6 +1344,11 @@ if (retryAllBtn) {
 document.getElementById("export-failed-btn")
   ?.addEventListener("click", exportFailedList);
 
+document.getElementById("fail-toggle")?.addEventListener("click", () => {
+  failListOpen = !failListOpen;
+  renderFailList();
+});
+
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Enter") return;
   // 激活对话框打开时不触发全局转换快捷键（输入框自身的 Enter 走激活流程）
@@ -1307,6 +1416,9 @@ async function setupListeners() {
     if (exportFailedBtn) {
       exportFailedBtn.hidden = (event.payload.fail_count === 0);
     }
+    // R3：失败明细与两个按钮同显同隐，且在批次落定时就备好内容 ——
+    // 用户点开的那一刻不该再等一次渲染。
+    renderFailList();
     // Pulse the stats panel to draw attention to results
     if (inspector) {
       inspector.classList.add("pulse");

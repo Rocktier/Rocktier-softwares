@@ -161,6 +161,16 @@
           <!-- 失败清单导出：1000 张的批次里，用户要的不是「重试」而是「哪几个没成」。
                与重试按钮同显同隐（都只在有失败时出现）。 -->
           <button id="export-failed-btn" class="btn-secondary" hidden data-i18n="export-failed">Export failed list…</button>
+          <!-- 失败明细（R3）：导出是给工单用的，日常需要的是「当场看一眼」。
+               默认收起，计数写在按钮上；展开是一张纯前端列表，不写盘。
+               与上面两个按钮同显同隐：没有失败时整组都不出现。 -->
+          <button id="fail-toggle" class="fail-toggle" type="button" hidden
+                  aria-expanded="false" aria-controls="fail-list">
+            <svg class="fail-caret" viewBox="0 0 16 16" width="11" height="11" fill="none"
+                 stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>
+            <span id="fail-toggle-label"></span>
+          </button>
+          <ul id="fail-list" class="fail-list" hidden></ul>
         </div>
       </aside>
     </main>

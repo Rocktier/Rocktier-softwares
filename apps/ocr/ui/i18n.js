@@ -59,6 +59,12 @@ const DICTS = {
     failed: 'Failed: ',
     statusCancelled: 'Cancelled — nothing was written to disk',
     statusFailed: 'Failed',
+    // R3：失败分四类。原文照旧接在后面 —— 分类是给人判断下一步的，
+    // 原文是给支持和日志对账的，两者都要。
+    errDamaged: 'the file looks damaged or unsupported · ',
+    errEngine: 'the recognition engine is not ready · ',
+    errLicense: 'the licence has expired · ',
+    errOther: 'unexpected failure · ',
     statusDone: 'Done',
     dialogFailed: 'Could not open the file dialog: ',
     saveDialogFailed: 'Could not open the save dialog: ',
@@ -183,6 +189,10 @@ const DICTS = {
     failed: '失败：',
     statusCancelled: '已取消 —— 没有写出任何文件',
     statusFailed: '失败',
+    errDamaged: '图片文件损坏或格式不受支持 · ',
+    errEngine: '识别引擎未就绪 · ',
+    errLicense: '许可已过期 · ',
+    errOther: '未分类的失败 · ',
     statusDone: '完成',
     dialogFailed: '打开文件对话框失败：',
     saveDialogFailed: '打开保存对话框失败：',

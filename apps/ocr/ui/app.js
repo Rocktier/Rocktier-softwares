@@ -41,6 +41,23 @@ function errMsg(e) {
   return (e && e.message) || String(e);
 }
 
+/**
+ * 把后端错误串归到四类之一，保留原文。
+ *
+ * 为什么不在 Rust 侧改：那些串已经被日志、工单和用户截图引用过，改字等于
+ * 让人对不上旧记录。前端加一层分类前缀，「换文件」「等引擎」「续许可」
+ * 三种完全不同的下一步才有区分度 —— 这正是 R3 对 OCR 的要求。
+ */
+function classifyError(msg) {
+  const s = String(msg || "");
+  if (/LICENSE_|licen[cs]e/i.test(s)) return t("errLicense") + s;
+  if (/无法打开图片|无法识别图片格式|无法读取图片尺寸|image::|corrupt|decode/i.test(s)) {
+    return t("errDamaged") + s;
+  }
+  if (/pdfium|model|tessdata|pipeline|engine|初始化|未就绪/i.test(s)) return t("errEngine") + s;
+  return t("errOther") + s;
+}
+
 function log(msg) {
   el("log-wrap").hidden = false;
   const box = el("log");
@@ -441,8 +458,8 @@ el("go").addEventListener("click", async () => {
         const msg = errMsg(err);
     const wasCancelled = msg.includes("cancelled");
     ui.phase = wasCancelled ? "cancelled" : "failed";
-    ui.error = wasCancelled ? "" : msg;
-    log(wasCancelled ? t("cancelled") : t("failed") + msg);
+    ui.error = wasCancelled ? "" : classifyError(msg);
+    log(wasCancelled ? t("cancelled") : t("failed") + ui.error);
   }
   running = false;
   render();

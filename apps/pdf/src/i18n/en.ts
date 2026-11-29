@@ -372,6 +372,10 @@ export const en = {
     copied: 'Copied to clipboard',
     noText: 'No text on the selected pages',
     exported: 'Exported {count} image(s)',
+    // 批量操作的结果行（R3）：多文件进、单文件出，或一页进、多文件出，
+    // 都必须说清数量 —— 对话框一关，屏幕上没有别的证据。
+    merged: 'Merged {count} file(s) into {name}',
+    splitDone: 'Split into {count} file(s)',
     longImage: 'Long image saved — {name}',
     imagePdf: 'Image-only PDF saved — {name}',
     imagesPdf: 'Created {name}',

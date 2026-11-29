@@ -1252,13 +1252,27 @@ export function App() {
       )}
 
       {dialog === 'merge' ? (
-        <MergeDialog onClose={() => setDialog(null)} onRun={pdf.merge} />
+        <MergeDialog
+          onClose={() => setDialog(null)}
+          onRun={async (paths, outputPath) => {
+            const path = await pdf.merge(paths, outputPath);
+            // R3：合并是「多文件进、单文件出」，对话框关掉之后屏幕上就只剩
+            // 一个新文件。不给一句带数量的结果，用户没法确认 12 个都进去了。
+            if (path) notify(t('toast.merged', { count: paths.length, name: fileStem(path) + '.pdf' }));
+            return path;
+          }}
+        />
       ) : null}
       {dialog === 'split' && doc ? (
         <SplitDialog
           pageCount={doc.pageCount}
           onClose={() => setDialog(null)}
-          onRun={pdf.split}
+          onRun={async (outputDir, mode) => {
+            const paths = await pdf.split(outputDir, mode);
+            // 拆分同理：一次可能掉出几十个文件，用户要的是「出了几个」。
+            if (paths.length > 0) notify(t('toast.splitDone', { count: paths.length }));
+            return paths;
+          }}
         />
       ) : null}
       {dialog === 'stamp' && doc ? (

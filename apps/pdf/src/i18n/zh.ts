@@ -362,6 +362,8 @@ export const zh: Strings = {
     copied: '已复制到剪贴板',
     noText: '所选页面没有文本',
     exported: '已导出 {count} 张图片',
+    merged: '已合并 {count} 个文件到 {name}',
+    splitDone: '已拆分为 {count} 个文件',
     longImage: '长图已保存：{name}',
     imagePdf: '纯图 PDF 已保存：{name}',
     imagesPdf: '已生成 {name}',
