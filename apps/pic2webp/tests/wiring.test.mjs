@@ -126,11 +126,24 @@ test("失败清单导出：按钮、接线、命令、能力四件齐", () => {
 });
 
 test("失败清单必须带后端原始码（用户说的和日志里的要对得上）", () => {
+  // 2026-11-29（R3）：失败来源从单一 files[] 扩到 files[] + batchEventStatus，
+  // 字段随之拆成 reason（本地化）与 code（原始串）。断言跟着语义走 ——
+  // 三列仍然是 路径 / 本地化原因 / 原始码，字段改名不算违约。
   assert.match(
     SRC,
-    /clean\(f\.path\),\s*clean\(translateBackendMessage\(f\.message\)\),\s*clean\(f\.message\),/s,
+    /clean\(f\.path\),\s*clean\(f\.reason\),\s*clean\(f\.code\),/s,
     "导出列应该是 路径 / 本地化原因 / 原始码",
   );
+});
+
+test("失败明细必须覆盖目录展开出来的文件（R3）", () => {
+  // 拖文件夹进来的批次，实际文件根本不在 files[] 里 —— 那些路径是后端展开后
+  // 通过事件流报回来的。只扫 files[] 会显示「失败 37」却只列出 3 个名字。
+  const start = SRC.indexOf("function failedEntries");
+  assert.ok(start > 0, "找不到 failedEntries");
+  const fn = SRC.slice(start, SRC.indexOf("function renderFailList", start));
+  assert.match(fn, /batchEventStatus/, "failedEntries 没读 batchEventStatus，目录批次的失败会整类漏掉");
+  assert.match(fn, /batchEventMessage/, "failedEntries 没取目录批次的后端原始码，导出清单的第三列会是空的");
 });
 
 test("导出按钮与重试按钮同显同隐", () => {

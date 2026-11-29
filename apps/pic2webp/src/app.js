@@ -390,6 +390,7 @@ function renderFiles() {
         </div>
         <p class="empty-hint" data-i18n="empty-hint">${esc(t("empty-hint"))}</p>
         <small data-i18n="dropzone-hint">${esc(t("dropzone-hint"))}</small>
+        <button class="empty-cta" type="button" data-i18n="empty-pick">${esc(t("empty-pick"))}</button>
       </div>`;
     fileCountText.textContent = t("file-count", { n: files.length });
     clearBtn.hidden = true;

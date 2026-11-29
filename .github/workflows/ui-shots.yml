@@ -1,0 +1,116 @@
+name: UI shots
+
+# 八款前端在纯 Chromium 里渲染一遍，深色 / 浅色各一张。
+#
+# 为什么放在 CI 而不是本机装包：真机要签名、要挂 8 次 dmg、还要在应用之间来回切；
+# 而这些界面的 chrome（顶栏 / 工具栏 / 状态栏 / 玻璃材质 / 空态）全部由 CSS 决定，
+# Chromium 与 WKWebView 在静态渲染上一致。真机只剩两件事要看：系统 vibrancy 透光、
+# 原生菜单栏 —— 那两件仍需装包抽检，不归这里。
+#
+# 截图落在 `ui-shots` 分支（每次 force push，不留历史），job summary 里直接内嵌
+# raw.githubusercontent 的图 —— 公开仓匿名可读，不用下载 artifact 也能看。
+
+on:
+  workflow_dispatch:
+    inputs:
+      apps:
+        description: "空格分隔的应用 id（pdf write markdown journal cad-viewer pic2webp compressor ocr），留空=全部"
+        required: false
+        default: ""
+      themes:
+        description: "dark / light，空格分隔"
+        required: false
+        default: "dark light"
+  push:
+    branches: [main]
+    paths:
+      # 三份母版一动，8 款的观感全变，必须重拍
+      - "docs/rocktier/tokens.css"
+      - "docs/rocktier/glass.css"
+      - "docs/rocktier/motion.css"
+      - "docs/rocktier/tools/ui-shots.mjs"
+      - ".github/workflows/ui-shots.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ui-shots
+  cancel-in-progress: true
+
+jobs:
+  shots:
+    name: Render UI shots
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # 没有中文字体时所有汉字都会渲染成豆腐块 —— 而本家族界面默认中文。
+      - name: Install CJK fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+
+      # 完整版 puppeteer 自带 Chromium（约 150 MB），不用另外配 CHROME_PATH。
+      - name: Install puppeteer
+        run: npm i --no-save --no-audit --no-fund puppeteer
+
+      - name: Build frontends
+        run: |
+          set -e
+          for app in pdf write markdown journal cad-viewer pic2webp compressor; do
+            echo "── build $app"
+            cd "$GITHUB_WORKSPACE/apps/$app"
+            # --ignore-scripts：pdf 的 postinstall 会去拉 pdfium，构建前端用不上
+            npm ci --ignore-scripts --no-audit --no-fund
+            if grep -q '"sync:legal"' package.json; then npm run sync:legal; fi
+            npm run build
+          done
+
+      - name: Shoot
+        env:
+          APPS: ${{ inputs.apps }}
+          THEMES: ${{ inputs.themes }}
+        run: |
+          set -e
+          ARGS="--all"
+          if [ -n "$APPS" ]; then ARGS=""; for a in $APPS; do ARGS="$ARGS --app $a"; done; fi
+          TARGS=""
+          if [ -n "$THEMES" ]; then for t in $THEMES; do TARGS="$TARGS --theme $t"; done; fi
+          node docs/rocktier/tools/ui-shots.mjs $ARGS $TARGS \
+            --out ui-shots \
+            --summary /tmp/summary.md \
+            --repo "${{ github.repository }}"
+
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-shots
+          path: ui-shots/
+          retention-days: 30
+
+      # 单独一个分支只是为了让 job summary 能内嵌图。force push，不留历史，
+      # 也就不会让仓库随着截图越变越大。
+      - name: Publish shots branch
+        if: always()
+        run: |
+          set -e
+          cd ui-shots
+          git init -q -b ui-shots
+          git add -A
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "ui-shots ${GITHUB_SHA::7}"
+          git push -q -f \
+            "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" \
+            ui-shots
+
+      - name: Job summary
+        if: always()
+        run: cat /tmp/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "没有生成 summary，看 Shoot 那步的日志。" >> "$GITHUB_STEP_SUMMARY"

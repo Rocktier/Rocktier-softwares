@@ -329,3 +329,15 @@ function toggleLang() {
   current = LANG_ORDER[(LANG_ORDER.indexOf(current) + 1) % LANG_ORDER.length];
   applyLang();
 }
+
+/* 启动自举（2026-11-29）：applyLang 此前只在「切换语言」时被调用，于是首次
+   打开时所有 data-i18n 元素都停在 HTML 里写的英文默认值 —— 中文用户看到的是
+   「顶栏中文 + 正文英文」的半成品界面（UI 截图闸门 2026-11-29 实拍抓出）。
+   走 window.applyLang 而不是本地函数引用：app.js 会包一层，用来重建原生菜单。 */
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", function () {
+    window.applyLang();
+  });
+} else {
+  window.applyLang();
+}

@@ -49,11 +49,12 @@ jobs:
     name: Tests & Lints (PDF)
     needs: changes
     if: needs.changes.outputs.pdf == 'true'
-    # 账号的 macOS 并发上限是 5，而本文件有 7 个 macOS job。一次改多个 app 时
-    # 它们会一起抢占，排到后面的 job 被清掉（2026-11-23 实测 15 分钟无 step 后
-    # cancelled）。串行排队，峰值恒为 1；单 app 改动只有 1 个 job，不受影响。
+    # 账号的 macOS 并发上限是 5，本文件有 7 个 macOS job。此前 7 个共用同一个
+    # concurrency 组，而 GitHub 同组只保留 1 running + 1 pending —— 一次改 8 款时
+    # 5 个 job 直接 cancelled（2026-11-29 实测：只有 pdf/journal/pic2webp 跑了）。
+    # 改成每款独立组：各自排队，超出并发上限的等前一个腾出名额，不会再被取消。
     concurrency:
-      group: macos-checks
+      group: macos-checks-${{ github.ref_name }}-pdf
       cancel-in-progress: false
     runs-on: macos-latest
     steps:
@@ -98,11 +99,12 @@ jobs:
     name: Tests & Lints (Markdown)
     needs: changes
     if: needs.changes.outputs.markdown == 'true'
-    # 账号的 macOS 并发上限是 5，而本文件有 7 个 macOS job。一次改多个 app 时
-    # 它们会一起抢占，排到后面的 job 被清掉（2026-11-23 实测 15 分钟无 step 后
-    # cancelled）。串行排队，峰值恒为 1；单 app 改动只有 1 个 job，不受影响。
+    # 账号的 macOS 并发上限是 5，本文件有 7 个 macOS job。此前 7 个共用同一个
+    # concurrency 组，而 GitHub 同组只保留 1 running + 1 pending —— 一次改 8 款时
+    # 5 个 job 直接 cancelled（2026-11-29 实测：只有 pdf/journal/pic2webp 跑了）。
+    # 改成每款独立组：各自排队，超出并发上限的等前一个腾出名额，不会再被取消。
     concurrency:
-      group: macos-checks
+      group: macos-checks-${{ github.ref_name }}-markdown
       cancel-in-progress: false
     runs-on: macos-latest
     steps:
@@ -147,11 +149,12 @@ jobs:
     name: Tests & Lints (OCR)
     needs: changes
     if: needs.changes.outputs.ocr == 'true'
-    # 账号的 macOS 并发上限是 5，而本文件有 7 个 macOS job。一次改多个 app 时
-    # 它们会一起抢占，排到后面的 job 被清掉（2026-11-23 实测 15 分钟无 step 后
-    # cancelled）。串行排队，峰值恒为 1；单 app 改动只有 1 个 job，不受影响。
+    # 账号的 macOS 并发上限是 5，本文件有 7 个 macOS job。此前 7 个共用同一个
+    # concurrency 组，而 GitHub 同组只保留 1 running + 1 pending —— 一次改 8 款时
+    # 5 个 job 直接 cancelled（2026-11-29 实测：只有 pdf/journal/pic2webp 跑了）。
+    # 改成每款独立组：各自排队，超出并发上限的等前一个腾出名额，不会再被取消。
     concurrency:
-      group: macos-checks
+      group: macos-checks-${{ github.ref_name }}-ocr
       cancel-in-progress: false
     runs-on: macos-latest
     steps:
@@ -181,11 +184,12 @@ jobs:
     name: Tests & Lints (Write)
     needs: changes
     if: needs.changes.outputs.write == 'true'
-    # 账号的 macOS 并发上限是 5，而本文件有 7 个 macOS job。一次改多个 app 时
-    # 它们会一起抢占，排到后面的 job 被清掉（2026-11-23 实测 15 分钟无 step 后
-    # cancelled）。串行排队，峰值恒为 1；单 app 改动只有 1 个 job，不受影响。
+    # 账号的 macOS 并发上限是 5，本文件有 7 个 macOS job。此前 7 个共用同一个
+    # concurrency 组，而 GitHub 同组只保留 1 running + 1 pending —— 一次改 8 款时
+    # 5 个 job 直接 cancelled（2026-11-29 实测：只有 pdf/journal/pic2webp 跑了）。
+    # 改成每款独立组：各自排队，超出并发上限的等前一个腾出名额，不会再被取消。
     concurrency:
-      group: macos-checks
+      group: macos-checks-${{ github.ref_name }}-write
       cancel-in-progress: false
     runs-on: macos-latest
     steps:
@@ -224,11 +228,12 @@ jobs:
     name: Tests & Lints (Pic2WebP)
     needs: changes
     if: needs.changes.outputs.pic2webp == 'true'
-    # 账号的 macOS 并发上限是 5，而本文件有 7 个 macOS job。一次改多个 app 时
-    # 它们会一起抢占，排到后面的 job 被清掉（2026-11-23 实测 15 分钟无 step 后
-    # cancelled）。串行排队，峰值恒为 1；单 app 改动只有 1 个 job，不受影响。
+    # 账号的 macOS 并发上限是 5，本文件有 7 个 macOS job。此前 7 个共用同一个
+    # concurrency 组，而 GitHub 同组只保留 1 running + 1 pending —— 一次改 8 款时
+    # 5 个 job 直接 cancelled（2026-11-29 实测：只有 pdf/journal/pic2webp 跑了）。
+    # 改成每款独立组：各自排队，超出并发上限的等前一个腾出名额，不会再被取消。
     concurrency:
-      group: macos-checks
+      group: macos-checks-${{ github.ref_name }}-pic2webp
       cancel-in-progress: false
     runs-on: macos-latest
     steps:
@@ -269,11 +274,12 @@ jobs:
     # 1.100.0，但 cd 进 src-tauri 后 rustup 仍按 toolchain 文件切回 1.98.0 ——
     # clippy 只装给了 stable，于是 cargo clippy 必红（2026-11-25 实证）。
     # 与 PDF job 对齐：直接装 1.98.0 的 clippy。
-    # 账号的 macOS 并发上限是 5，而本文件有 7 个 macOS job。一次改多个 app 时
-    # 它们会一起抢占，排到后面的 job 被清掉（2026-11-23 实测 15 分钟无 step 后
-    # cancelled）。串行排队，峰值恒为 1；单 app 改动只有 1 个 job，不受影响。
+    # 账号的 macOS 并发上限是 5，本文件有 7 个 macOS job。此前 7 个共用同一个
+    # concurrency 组，而 GitHub 同组只保留 1 running + 1 pending —— 一次改 8 款时
+    # 5 个 job 直接 cancelled（2026-11-29 实测：只有 pdf/journal/pic2webp 跑了）。
+    # 改成每款独立组：各自排队，超出并发上限的等前一个腾出名额，不会再被取消。
     concurrency:
-      group: macos-checks
+      group: macos-checks-${{ github.ref_name }}-cad-viewer
       cancel-in-progress: false
     runs-on: macos-latest
     steps:
@@ -306,11 +312,12 @@ jobs:
     name: Tests & Lints (Compressor)
     needs: changes
     if: needs.changes.outputs.compressor == 'true'
-    # 账号的 macOS 并发上限是 5，而本文件有 7 个 macOS job。一次改多个 app 时
-    # 它们会一起抢占，排到后面的 job 被清掉（2026-11-23 实测 15 分钟无 step 后
-    # cancelled）。串行排队，峰值恒为 1；单 app 改动只有 1 个 job，不受影响。
+    # 账号的 macOS 并发上限是 5，本文件有 7 个 macOS job。此前 7 个共用同一个
+    # concurrency 组，而 GitHub 同组只保留 1 running + 1 pending —— 一次改 8 款时
+    # 5 个 job 直接 cancelled（2026-11-29 实测：只有 pdf/journal/pic2webp 跑了）。
+    # 改成每款独立组：各自排队，超出并发上限的等前一个腾出名额，不会再被取消。
     concurrency:
-      group: macos-checks
+      group: macos-checks-${{ github.ref_name }}-compressor
       cancel-in-progress: false
     runs-on: macos-latest
     steps:
