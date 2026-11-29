@@ -94,7 +94,7 @@ jobs:
           dmg=$(find apps/markdown/src-tauri/target/release/bundle/dmg -name '*.dmg' | head -1)
           [ -n "$app" ] && [ -n "$dmg" ] || { echo "::error::bundle output not found"; exit 1; }
 
-          sign_app=(-s -)
+          sign_id="-"   # ad-hoc 兜底：没配证书时不假装已签名
           if [ -n "${APPLE_CERT_P12:-}" ]; then
             keychain="$RUNNER_TEMP/rocktier-signing.keychain-db"
             echo "$APPLE_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
@@ -114,13 +114,15 @@ jobs:
               exit 1
             fi
             echo "signing as $identity"
-            sign_app=(-s "$identity" --options runtime --timestamp --entitlements apps/markdown/src-tauri/Entitlements.plist)
+            sign_id="$identity"
           else
             echo "::notice::No Developer ID certificate configured - ad-hoc signing. Downloaded copies will still be flagged by Gatekeeper."
           fi
 
-          codesign "${sign_app[@]}" -fv --deep "$app"
-          codesign --verify --deep --strict "$app"
+          # 与 PDF / OCR / Compressor 共用同一份由内向外签名。
+          # 本款包内没有 Mach-O，走的是同一条路径的简单情形；统一在这里，
+          # 免得哪天往 Resources 里加了 dylib 才发现 --deep 不签它。
+          bash scripts/sign-macos-app.sh "$app" "$sign_id" apps/markdown/src-tauri/Entitlements.plist
           codesign -dvvv "$app" 2>&1 | grep 'Signature=' || true
 
           work=$(mktemp -d)

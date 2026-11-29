@@ -76,11 +76,15 @@ if [ -n "${APPLE_CERT_P12:-}" ]; then
       | awk '/Developer ID Application/ {print $2; exit}')
     [ -n "$identity" ] || { echo "❌ APPLE_CERT_P12 里没有 Developer ID Application 身份"; exit 1; }
     echo "   签名身份: $identity"
-    codesign -s "$identity" --options runtime --timestamp \
-      --entitlements "${SCRIPT_DIR}/src-tauri/Entitlements.plist" -fv --deep "$SIGNED_APP" 2>&1
+    # 与 PDF / OCR / Compressor / Write / Markdown / Journal 共用同一份由内向外签名
+    # （scripts/sign-macos-app.sh）。本款包内没有 Mach-O，走的是简单情形；
+    # 统一到这里是为了将来往 Resources 加 dylib 时不会踩 --deep 不签它的坑。
+    bash "$REPO_ROOT/scripts/sign-macos-app.sh" "$SIGNED_APP" "$identity" \
+      "${SCRIPT_DIR}/src-tauri/Entitlements.plist" || exit 1
 else
     echo "::notice::No Developer ID certificate configured - ad-hoc signing. Downloaded copies will still be flagged by Gatekeeper."
-    codesign -s - -fv --deep "$SIGNED_APP" 2>&1
+    bash "$REPO_ROOT/scripts/sign-macos-app.sh" "$SIGNED_APP" "-" \
+      "${SCRIPT_DIR}/src-tauri/Entitlements.plist" || exit 1
 fi
 echo "   $(codesign -dvvv "$SIGNED_APP" 2>&1 | grep "Signature=")"
 
