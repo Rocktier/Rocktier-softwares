@@ -176,7 +176,7 @@ jobs:
           dmg=$(find "apps/pdf/src-tauri/target/${{ matrix.target }}/release/bundle/dmg" \
             -name '*.dmg' | head -1)
 
-          sign_app=(-s -)
+          sign_id="-"   # ad-hoc 兜底：没配证书时不假装已签名
           if [ -n "${APPLE_CERT_P12:-}" ]; then
             # Import into a throwaway keychain. `set-key-partition-list` is what
             # lets codesign use the key without an interactive prompt.
@@ -202,7 +202,7 @@ jobs:
             # --timestamp 不能省：公证服务要求每个签名都带安全时间戳，
             # 缺了它上传仍会成功，但审核结果是 Invalid，随后 staple 报
             # "Record not found / Error 65"，看起来像证书坏了。
-            sign_app=(-s "$identity" --options runtime --timestamp --entitlements apps/pdf/src-tauri/Entitlements.plist)
+            sign_id="$identity"
           else
             echo "::notice::No Developer ID certificate configured - ad-hoc signing. Downloaded copies will still be flagged by Gatekeeper. See PRIVACY.md for the notarization secrets."
           fi
@@ -210,7 +210,10 @@ jobs:
           # --deep 会连带签 Contents/Resources/resources/apps/pdf/sign-engine/sign-engine-macos，
           # notarytool 提交的又是整个 DMG，嵌套可执行文件随包一起公证。**不要**为
           # sidecar 单独提交公证 —— 单独提交产生的票据与主包无关，等于白做。
-          codesign "${sign_app[@]}" -fv --deep "$app"
+          # 由内向外签：Resources 里的 libpdfium.dylib / qpdf / sign-engine 不是
+          # codesign 眼中的标准嵌套位置，`--deep` 不保证给它们带硬化运行时与时间戳，
+          # 公证阶段就会判 Invalid。身份放在 sign_id 里，ad-hoc 时是 "-"。
+          bash scripts/sign-macos-app.sh "$app" "$sign_id" apps/pdf/src-tauri/Entitlements.plist
           codesign -dvvv "$app" 2>&1 | grep 'Signature=' || true
 
           work=$(mktemp -d)

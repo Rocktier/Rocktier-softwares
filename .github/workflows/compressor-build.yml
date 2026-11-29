@@ -127,7 +127,7 @@ jobs:
           dmg=$(find "apps/compressor/src-tauri/target/${{ matrix.target }}/release/bundle/dmg" \
             -name '*.dmg' | head -1)
 
-          sign_app=(-s -)
+          sign_id="-"   # ad-hoc 兜底：没配证书时不假装已签名
           if [ -n "${APPLE_CERT_P12:-}" ]; then
             keychain="$RUNNER_TEMP/rocktier-signing.keychain-db"
             echo "$APPLE_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
@@ -148,12 +148,13 @@ jobs:
             # --timestamp 不能省：公证服务要求每个签名都带安全时间戳，
             # 缺了它上传仍会成功，但审核结果是 Invalid，随后 staple 报
             # "Record not found / Error 65"，看起来像证书坏了。
-            sign_app=(-s "$identity" --options runtime --timestamp --entitlements apps/compressor/src-tauri/Entitlements.plist)
+            sign_id="$identity"
           else
             echo "::notice::No Developer ID certificate configured - ad-hoc signing. Downloaded copies will still be flagged by Gatekeeper."
           fi
 
-          codesign "${sign_app[@]}" -fv --deep "$app"
+          # 与 PDF / OCR 统一走同一份由内向外签名（见 scripts/sign-macos-app.sh）。
+          bash scripts/sign-macos-app.sh "$app" "$sign_id" apps/compressor/src-tauri/Entitlements.plist
           codesign -dvvv "$app" 2>&1 | grep 'Signature=' || true
 
           work=$(mktemp -d)

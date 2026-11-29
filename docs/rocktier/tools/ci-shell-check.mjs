@@ -118,12 +118,30 @@ for (const rel of targets) {
 
 console.log(`已扫 ${targets.length} 个文件，Developer ID 签名点 ${signingPoints} 处`);
 
-if (signingPoints === 0) {
+// 规则 ①b：由内向外签名收敛在 scripts/sign-macos-app.sh 一处，
+// 它自己必须带硬化运行时与时间戳。谁把这两个参数删了，这里立刻红。
+const SHARED_SIGN = join(ROOT, "scripts", "sign-macos-app.sh");
+const sharedProblems = [];
+if (!existsSync(SHARED_SIGN)) {
+  sharedProblems.push("scripts/sign-macos-app.sh 不存在 —— 由内向外签名没有实现处");
+} else {
+  const body = readFileSync(SHARED_SIGN, "utf8");
+  if (!body.includes("--options runtime")) sharedProblems.push("sign-macos-app.sh 缺 --options runtime");
+  if (!body.includes("--timestamp")) sharedProblems.push("sign-macos-app.sh 缺 --timestamp");
+}
+
+if (signingPoints === 0 && sharedProblems.length === 0) {
   console.log("✗ 一处 Developer ID 签名都没找到 —— 正则或目录结构变了，本结果无意义");
   process.exit(1);
 }
 
 let bad = false;
+
+if (sharedProblems.length) {
+  bad = true;
+  console.log("\n①b 共享签名脚本本身不合格：");
+  for (const p of sharedProblems) console.log(`  ✗ ${p}`);
+}
 
 if (noTimestamp.length) {
   bad = true;
