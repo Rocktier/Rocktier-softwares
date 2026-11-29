@@ -12,7 +12,12 @@
 
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"   # .../apps/pic2webp
+# 仓库根必须在这里算一次：下面 cd 进了 APP_DIR，之后再用 `$(dirname "$0")`
+# 推导就会按新 cwd 解析 —— 2026-11-27 CI 上正是这么炸的
+# （`cd: apps/pic2webp/scripts/../../..: No such file or directory`，
+#   因为 $0 是相对路径，而 cwd 已经是 apps/pic2webp）。
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 cd "$SCRIPT_DIR"
 
 VERSION=$(node -p "require('./package.json').version")
@@ -128,7 +133,7 @@ if [ -n "$identity" ]; then
     # 认证方式与 stapling 收敛在仓库根的 scripts/notarize-dmg.sh：
     # 有 APPLE_API_* 就用 API Key（不过期、不需要 2FA 生成的专用密码），
     # 否则回退 Apple ID + App 专用密码；两者都没有时返回 3，只签名不公证。
-    repo_root=$(cd "$(dirname "$0")/../../.." && pwd)
+    repo_root="$REPO_ROOT"
     notarize_rc=0
     bash "$repo_root/scripts/notarize-dmg.sh" "$DMG_OUT" || notarize_rc=$?
     if [ "$notarize_rc" -ne 0 ] && [ "$notarize_rc" -ne 3 ]; then exit "$notarize_rc"; fi

@@ -95,7 +95,10 @@ jobs:
             echo "signing as $identity"
             # hardened runtime 是公证的前提；entitlements 里那条
             # disable-library-validation 是随包 pdfium 能加载的前提。
-            sign_app=(-s "$identity" --options runtime --entitlements apps/ocr/src-tauri/Entitlements.plist)
+            # --timestamp 不能省：公证服务要求每个签名都带安全时间戳，
+            # 缺了它上传仍会成功，但审核结果是 Invalid，随后 staple 报
+            # "Record not found / Error 65"，看起来像证书坏了。
+            sign_app=(-s "$identity" --options runtime --timestamp --entitlements apps/ocr/src-tauri/Entitlements.plist)
           else
             echo "::notice::No Developer ID certificate configured - ad-hoc signing. Downloaded copies will be flagged by Gatekeeper."
           fi
@@ -118,7 +121,7 @@ jobs:
 
           if [ -n "${APPLE_CERT_P12:-}" ]; then
             # 公证镜像（覆盖里面那个 app），然后 staple，让票据跟文件走、离线可验。
-            codesign -s "$identity" -fv "$dmg"
+            codesign -s "$identity" --timestamp -fv "$dmg"
             rc=0
           bash scripts/notarize-dmg.sh "$dmg" || rc=$?
           if [ "$rc" -ne 0 ] && [ "$rc" -ne 3 ]; then exit "$rc"; fi

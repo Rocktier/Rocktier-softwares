@@ -199,7 +199,10 @@ jobs:
             echo "signing as $identity"
             # Hardened runtime is required for notarization, and the entitlements
             # file is what lets the bundled Pdfium dylib load at all.
-            sign_app=(-s "$identity" --options runtime --entitlements apps/pdf/src-tauri/Entitlements.plist)
+            # --timestamp 不能省：公证服务要求每个签名都带安全时间戳，
+            # 缺了它上传仍会成功，但审核结果是 Invalid，随后 staple 报
+            # "Record not found / Error 65"，看起来像证书坏了。
+            sign_app=(-s "$identity" --options runtime --timestamp --entitlements apps/pdf/src-tauri/Entitlements.plist)
           else
             echo "::notice::No Developer ID certificate configured - ad-hoc signing. Downloaded copies will still be flagged by Gatekeeper. See PRIVACY.md for the notarization secrets."
           fi
@@ -225,7 +228,7 @@ jobs:
           if [ -n "${APPLE_CERT_P12:-}" ]; then
             # Notarize the image (which covers the app inside it), then staple so
             # the ticket travels with the file and Gatekeeper can check offline.
-            codesign -s "$identity" -fv "$dmg"
+            codesign -s "$identity" --timestamp -fv "$dmg"
             rc=0
           bash scripts/notarize-dmg.sh "$dmg" || rc=$?
           if [ "$rc" -ne 0 ] && [ "$rc" -ne 3 ]; then exit "$rc"; fi
@@ -375,6 +378,9 @@ jobs:
 
   pdf-release:
     name: Publish release
+    # 只在 tag 上发布 —— workflow_dispatch 的 GITHUB_REF_NAME 是分支名，
+    # 照它建 Release 会建出一个叫 main 的草稿（OCR 真的这样建过一个）。
+    if: startsWith(github.ref, 'refs/tags/')
     needs: [pdf-build-macos, pdf-build-windows]
     runs-on: ubuntu-latest
     permissions:
