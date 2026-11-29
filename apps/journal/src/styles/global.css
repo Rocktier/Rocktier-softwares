@@ -1993,3 +1993,26 @@ body {
 .toast.rt-leaving {
   animation: rt-pill-out var(--dur-exit) var(--ease) both;
 }
+
+/* ═══ 按压反馈（家族通用 v1 · 2026-11-29 · family-press-v1）═══════════════
+   白名单：主/次按钮、工具栏图标、分段与 chip、行内小动作。
+   黑名单（故意不在此列）：滚动容器、拖拽句柄、CAD 画布、文本输入、
+   backdrop-filter 层 —— 给它们加缩放会让「拖不动 / 点不进」变成错觉。
+   scale 用**单独属性**，不碰 transform：按钮 hover 普遍用 translateY，
+   写 transform 会互相覆盖。
+   这里**不写 transition**：各产品按钮已有自己的 transition，写 shorthand
+   会把 background / border 的过渡一起冲掉。scale 与 brightness 瞬时同在
+   一帧变化，符合「同帧不跳变」的口径。
+   ═══════════════════════════════════════════════════════════════════════ */
+/* 用 bare button 而不是逐个列类名：.icon-btn 由 family-check 的
+   icon-btn-single-source 判据守着「全仓只能有一份定义」，在这里再写一条
+   .icon-btn:active 会被判成复刻定义。button:active 覆盖面更全，也不会撞。 */
+button:active:not(:disabled),
+.chip:active:not(:disabled),
+.seg:active:not(:disabled),
+.seg-btn:active:not(:disabled),
+.pill-btn:active:not(:disabled),
+.row-action:active:not(:disabled) {
+  scale: var(--press-scale);
+  filter: brightness(0.96);
+}

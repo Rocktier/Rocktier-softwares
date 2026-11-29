@@ -182,6 +182,29 @@ for (const [id, rel] of Object.entries(REPOS)) {
   if (exit === 0) issues.push({ rule: "①", at: "-", detail: "未使用 --dur-exit（浮层没有离场编排）" });
   if (!hasRm) issues.push({ rule: "⑤", at: "-", detail: "缺 prefers-reduced-motion 兜底块" });
 
+  /* ⑥ 按压反馈：每款至少一条 :active 规则带 --press-scale；
+     且黑名单选择器上不许出现（缩放会让「拖不动/点不进」变成错觉）。 */
+  let press = 0;
+  const PRESS_BLACKLIST = /(input|textarea|canvas|\[draggable|scroll)/i;
+  for (const f of files) {
+    const relf = relative(dir, f).replace(/\\/g, "/");
+    const raw = stripComments(readFileSync(f, "utf8"));
+    for (const m of raw.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const sel = m[1];
+      const body = m[2];
+      if (!/var\(--press-scale\)/.test(body)) continue;
+      if (!/:active/.test(sel)) {
+        issues.push({ rule: "⑥", at: relf, detail: `--press-scale 没挂在 :active 上（${sel.trim().slice(0, 40)}）` });
+        continue;
+      }
+      press += 1;
+      if (PRESS_BLACKLIST.test(sel)) {
+        issues.push({ rule: "⑥", at: relf, detail: `黑名单选择器上用了 press-scale（${sel.trim().slice(0, 40)}）` });
+      }
+    }
+  }
+  if (press === 0) issues.push({ rule: "⑥", at: "-", detail: "没有任何 :active 规则使用 --press-scale（无按压反馈）" });
+
   rows.push({ id, enter, exit, hasRm, issues });
   fails += issues.length;
 }

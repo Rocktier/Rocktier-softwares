@@ -564,6 +564,18 @@
       transition-duration: 0.01ms !important;
     }
   }
+
+  /* ═══ 按压反馈（家族通用 v1 · 2026-11-29 · family-press-v1）═══
+     scale 用单独属性不碰 transform；不写 transition（会冲掉既有的
+     background / border 过渡）。黑名单：滚动容器 / 拖拽句柄 / CAD 画布 /
+     文本输入 / backdrop-filter 层。 ═════════════════════════════════ */
+  button:active:not(:disabled),
+  .chip:active:not(:disabled),
+  .seg:active:not(:disabled),
+  .pill-btn:active:not(:disabled) {
+    scale: var(--press-scale);
+    filter: brightness(0.96);
+  }
 </style>
 </head>
 <!-- ══════════════════════════════════════════════════════════════
