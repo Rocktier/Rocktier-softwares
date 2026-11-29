@@ -114,3 +114,25 @@ jobs:
       - name: Job summary
         if: always()
         run: cat /tmp/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "没有生成 summary，看 Shoot 那步的日志。" >> "$GITHUB_STEP_SUMMARY"
+
+      # ── 对比度探针（2026-11-29 新增）────────────────────────────────
+      # 静态闸门 contrast-gate 算的是「令牌 × 表面」矩阵；它不知道屏幕上那行字
+      # 到底是 11px，也不知道它外面还有一层 0.03 的黑、再外面才是画布。
+      # 那一步补的是**实测**：在真渲染树里读 getComputedStyle，沿祖先链合成底色，
+      # 按 WCAG 逐元素算比值。Journal 那行红字（5.30:1 达标）与 Pic2WebP 的
+      # 状态栏小字（2.91:1 不达标）就是这么分开的。
+      #
+      # 放在「Publish shots branch」之后：探针红了也不会把这一轮的截图丢掉。
+      # --strict 才让不足项变成非零退出；不带它只是打印。
+      - name: Contrast probe (strict)
+        env:
+          APPS: ${{ inputs.apps }}
+          THEMES: ${{ inputs.themes }}
+        run: |
+          set -e
+          ARGS="--all"
+          if [ -n "$APPS" ]; then ARGS=""; for a in $APPS; do ARGS="$ARGS --app $a"; done; fi
+          TARGS=""
+          if [ -n "$THEMES" ]; then for t in $THEMES; do TARGS="$TARGS --theme $t"; done; fi
+          node docs/rocktier/tools/ui-shots.mjs $ARGS $TARGS \
+            --out /tmp/probe --measure --strict --scale 1

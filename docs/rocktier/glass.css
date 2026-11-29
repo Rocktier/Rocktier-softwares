@@ -118,7 +118,9 @@
   --wash-3: #0e2a27;
 }
 
-[data-theme="light"] {
+[data-theme="light"],
+[data-theme="sepia"],
+[data-theme="contrast"] {
   --glass-chrome-a: rgba(255, 255, 255, 0.72);
   --glass-chrome-b: rgba(255, 255, 255, 0.56);
   --glass-panel-a: rgba(255, 255, 255, 0.80);
@@ -153,4 +155,30 @@
   --wash-1: #cfdaf9;
   --wash-2: #f9dfe9;
   --wash-3: #cdece5;
+}
+
+/* 扩展主题的窗口底色（2026-11-29 补）。
+   此前 sepia / contrast 只覆盖了 tokens.css 的调色板，glass.css 一个字没动 ——
+   于是 `<html data-theme="sepia">` 的 --canvas 掉回 :root 的**纯黑**，
+   米黄面板浮在黑底上。柔光三团同理。
+   材质（--glass-*）沿用浅色档：这两档都属于浅色系，只有画布基色与柔光要换。 */
+[data-theme="sepia"] {
+  --canvas: #f2ebd9;
+  --canvas-2: #f5efe0;
+  --canvas-3: #f7f2e8;
+  --wash-1: #f6e7c8;
+  --wash-2: #efd9c4;
+  --wash-3: #e8e2cc;
+}
+
+[data-theme="contrast"] {
+  /* 高对比档不许有柔光：三团 wash 全压成白，画布也就是纯白 */
+  --canvas: #ffffff;
+  --canvas-2: #ffffff;
+  --canvas-3: #ffffff;
+  --wash-1: #ffffff;
+  --wash-2: #ffffff;
+  --wash-3: #ffffff;
+  --glass-hairline: rgba(0, 0, 0, 0.45);
+  --glass-hairline-strong: rgba(0, 0, 0, 0.62);
 }

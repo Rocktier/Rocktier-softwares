@@ -82,7 +82,11 @@ const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "");
 /** 抓取所有主题块，按选择器判定 dark / light（:root 视为深色档，与母版一致） */
 function themeTokens(css) {
   const out = { dark: new Map(), light: new Map() };
-  const re = /(:root[^{]*|\[data-theme="(?:light|dark)"\])\s*\{/g;
+  /* 2026-11-29：选择器可能是列表。旧正则只认单个选择器，遇到
+     `[data-theme="light"], [data-theme="sepia"], [data-theme="contrast"] {`
+     会一个都匹配不上，浅色档整块消失 → 15 项「底 canvas 解析失败（令牌缺失？）」。
+     改成「整段选择器里出现过 light/dark 命名空间就收」。 */
+  const re = /((?:[^{}]*\[data-theme="(?:light|dark)"\][^{}]*)|:root[^{}]*)\s*\{/g;
   let m;
   while ((m = re.exec(css))) {
     const head = m[1];

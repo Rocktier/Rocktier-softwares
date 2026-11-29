@@ -150,6 +150,112 @@ const MOCK = `
 })();
 `;
 
+/* ── 实测对比度 ──────────────────────────────────────────────────────
+   contrast-gate 判据① 算的是「令牌 × 表面」矩阵：它知道 --danger 压在
+   --bg-card 上几比几，但不知道屏幕上那一行到底是 11px 的 --danger、
+   也不知道它外面还有一层 0.03 的黑、再外面才是 --bg-primary。
+   于是「浅色档某个小字偏淡」这类事只能靠肉眼发现（Journal 解锁页那行
+   红字就是这么被看出来的）。
+
+   这里换一条路：在真渲染树里取 getComputedStyle，沿祖先链把
+   半透明底色逐层合成到不透明的某一层，再按 WCAG 2.1 算比值。
+   好处是 color-mix / opacity / 多层 rgba 全部如实反映；
+   代价是只能截到「首屏」（mock 状态下的一屏），覆盖不到交互后的状态。
+
+   WCAG 1.4.3 的豁免项也照实排除，否则会刷出一屏噪音：
+     · 禁用控件（disabled / aria-disabled）
+     · 装饰性文本（aria-hidden）
+     · 大字号（≥24px，或 ≥18.66px 且 bold）按 3:1
+   渐变底一律标记 onGradient —— 比值随位置变化，算出来的是近似值。 */
+const MEASURE = `(() => {
+  const parse = (s) => {
+    const m = /rgba?\\(([^)]+)\\)/.exec(s || "");
+    if (!m) return null;
+    const p = m[1].split(/[,\\/]/).map((x) => parseFloat(x.trim())).filter((x) => !isNaN(x));
+    if (p.length < 3) return null;
+    return { rgb: p.slice(0, 3), a: p.length > 3 ? p[3] : 1 };
+  };
+  const lin = (v) => { v /= 255; return v > 0.03928 ? Math.pow((v + 0.055) / 1.055, 2.4) : v / 12.92; };
+  const lum = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+  const ratio = (a, b) => {
+    const x = lum(a), y = lum(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  };
+  const over = (fg, bg, a) => [0, 1, 2].map((i) => fg[i] * a + bg[i] * (1 - a));
+  const hex = (c) => "#" + c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+
+  /** 沿祖先链合成出文字背后的不透明底色；遇到渐变记一笔 */
+  const bgBehind = (el) => {
+    const stack = [];
+    let gradient = false;
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (cs.backgroundImage && cs.backgroundImage !== "none") gradient = true;
+      const c = parse(cs.backgroundColor);
+      if (c && c.a > 0.001) stack.push(c);
+      if (c && c.a >= 1) break;
+    }
+    let bg = [255, 255, 255];
+    for (let i = stack.length - 1; i >= 0; i--) bg = over(stack[i].rgb, bg, stack[i].a);
+    return { bg, gradient };
+  };
+
+  const label = (el) => {
+    let s = el.tagName.toLowerCase();
+    if (el.id) s += "#" + el.id;
+    const cls = (el.className && typeof el.className === "string" ? el.className : "")
+      .trim().split(/\\s+/).filter(Boolean).slice(0, 3);
+    if (cls.length) s += "." + cls.join(".");
+    return s;
+  };
+
+  const out = [];
+  const all = document.querySelectorAll("body *");
+  for (const el of all) {
+    // 只测「自己直接承载文字」的元素，避免把容器重复计一遍
+    let own = "";
+    for (const n of el.childNodes) if (n.nodeType === 3) own += n.nodeValue;
+    own = own.trim();
+    if (!own) continue;
+    if (el.closest("[disabled],[aria-disabled='true'],[aria-hidden='true']")) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === "hidden" || cs.display === "none") continue;
+
+    // opacity 会一路相乘到根：祖先 0.5 + 自己 0.5 = 0.25
+    let alpha = 1;
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+      const o = parseFloat(getComputedStyle(n).opacity);
+      if (!isNaN(o)) alpha *= o;
+    }
+    const { bg, gradient } = bgBehind(el);
+    const fg0 = parse(cs.color);
+    if (!fg0) continue;
+    const fg = over(fg0.rgb, bg, fg0.a * alpha);
+    if (alpha < 0.99) continue; // 正在淡入/淡出的元素不算数（截图当下不是终态）
+
+    const size = parseFloat(cs.fontSize);
+    const weight = parseInt(cs.fontWeight, 10) || 400;
+    const large = size >= 24 || (size >= 18.66 && weight >= 700);
+    const min = large ? 3.0 : 4.5;
+    const cr = ratio(fg, bg);
+    if (cr + 1e-9 >= min) continue;
+    out.push({
+      sel: label(el),
+      text: own.slice(0, 24),
+      size: Math.round(size * 10) / 10,
+      cr: Math.round(cr * 100) / 100,
+      min,
+      fg: hex(fg),
+      bg: hex(bg),
+      gradient,
+    });
+  }
+  out.sort((a, b) => a.cr - b.cr);
+  return out;
+})()`;
+
 function mimeFor(p) {
   return MIME[extname(p).toLowerCase()] || "application/octet-stream";
 }
@@ -216,6 +322,8 @@ function parseArgs(argv) {
   let all = false;
   let summary = "";
   let repo = "";
+  let measure = false;
+  let strict = false;
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--all") all = true;
@@ -225,6 +333,8 @@ function parseArgs(argv) {
     else if (a === "--scale") scale = Number(argv[++i]);
     else if (a === "--summary") summary = argv[++i];
     else if (a === "--repo") repo = argv[++i];
+    else if (a === "--measure") measure = true;
+    else if (a === "--strict") strict = true;
   }
   return {
     apps: all ? Object.keys(APPS) : apps,
@@ -233,6 +343,8 @@ function parseArgs(argv) {
     scale,
     summary,
     repo,
+    measure,
+    strict,
   };
 }
 
@@ -267,7 +379,7 @@ function summaryMarkdown(results, repo, themeOrder) {
   return `${head}${intro}${sections}`;
 }
 
-async function shoot(browser, app, theme, outDir, scale) {
+async function shoot(browser, app, theme, outDir, scale, opts = {}) {
   const cfg = APPS[app];
   const dir = resolve(cfg.root, cfg.dist);
   if (!existsSync(dir)) {
@@ -335,6 +447,22 @@ async function shoot(browser, app, theme, outDir, scale) {
     });
     if (leaked.length) problems.push(`界面露出 i18n key：${leaked.join("、")}`);
 
+    // 实测对比度（仅 --measure 时跑：遍历整棵树 + 逐元素取样式，比截图慢数倍）
+    let lowContrast = [];
+    if (opts.measure) {
+      lowContrast = await page.evaluate(MEASURE);
+      if (lowContrast.length) {
+        console.log(`  ⚠ ${app}-${theme} 低于 WCAG 的文本 ${lowContrast.length} 处：`);
+        for (const x of lowContrast.slice(0, 12)) {
+          console.log(
+            `      ${x.cr.toFixed(2)}:1 (需 ${x.min})  ${x.size}px  ${x.fg} on ${x.bg}` +
+              `${x.gradient ? " [渐变底·近似]" : ""}  ${x.sel}  「${x.text}」`,
+          );
+        }
+        if (lowContrast.length > 12) console.log(`      …另 ${lowContrast.length - 12} 处`);
+      }
+    }
+
     const info = await page.evaluate(() => {
       const de = document.documentElement;
       const cs = getComputedStyle(de);
@@ -357,7 +485,7 @@ async function shoot(browser, app, theme, outDir, scale) {
     );
     if (blank) problems.push("疑似白屏（文字 < 12 且节点 < 40）");
     if (info.theme !== theme) problems.push(`data-theme=${info.theme}，期望 ${theme}`);
-    return { app, theme, file, problems, ...info };
+    return { app, theme, file, problems, lowContrast, ...info };
   } finally {
     await page.close();
     server.close();
@@ -365,7 +493,7 @@ async function shoot(browser, app, theme, outDir, scale) {
 }
 
 async function main() {
-  const { apps, themes, out, scale, summary, repo } = parseArgs(process.argv.slice(2));
+  const { apps, themes, out, scale, summary, repo, measure, strict } = parseArgs(process.argv.slice(2));
   if (apps.length === 0) {
     console.error("用法：node docs/rocktier/tools/ui-shots.mjs --all | --app <id> …");
     process.exit(2);
@@ -406,7 +534,7 @@ async function main() {
       }
       for (const theme of themes) {
         try {
-          const r = await shoot(browser, app, theme, outDir, scale);
+          const r = await shoot(browser, app, theme, outDir, scale, { measure });
           if (r) results.push(r);
         } catch (e) {
           console.log(`  ✗ ${app}-${theme}：${e.message.split("\n")[0]}`);
@@ -453,7 +581,13 @@ ${grid}`,
   }
   // 有白屏 / 主题没生效时以非零退出，好让 CI 红
   const fatal = bad.some((r) => r.problems.some((p) => /白屏|data-theme/.test(p)));
-  process.exit(fatal ? 1 : 0);
+  // --strict 才让「小字对比度不足」变成失败：首屏里还有不少待打磨处，
+  // 默认只报告，免得截图工作流天天红。
+  const lowTotal = results.reduce((n, r) => n + (r.lowContrast?.length || 0), 0);
+  if (measure) {
+    console.log(`\n对比度实测：${lowTotal === 0 ? "首屏无可测的不足项" : `${lowTotal} 处低于 WCAG 阈值`}`);
+  }
+  process.exit(fatal || (strict && measure && lowTotal > 0) ? 1 : 0);
 }
 
 main();

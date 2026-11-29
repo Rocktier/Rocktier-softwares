@@ -76,12 +76,19 @@ const norm = (v) => {
   return s;
 };
 
-/* 抓全局作用域的令牌块。scope 保留原始选择器，便于报错定位。 */
+/* 抓全局作用域的令牌块。scope 保留原始选择器，便于报错定位。
+   2026-11-29：选择器可以是**列表**。旧正则只认「单个选择器紧跟 {」，
+   于是母版 glass.css 一改成 `[data-theme="light"], [data-theme="sepia"],
+   [data-theme="contrast"] {`（三档共用浅色材质）就整块匹配错乱：
+   它只抓到列表最后一项，把浅色材质记到了 contrast 名下，8 个令牌当场报漂移。
+   现在先抓整段选择器文本，含 light 的一律归入浅色作用域。 */
 function blocks(css) {
   const out = [];
-  const re = /(:root\s*(?:,\s*\[data-theme="[^"]+"\])?|\[data-theme="[^"]+"\])\s*\{/g;
+  const re = /([^{}@;]+)\{/g;
   let m;
   while ((m = re.exec(css))) {
+    const head = m[1].replace(/\s+/g, " ").trim();
+    if (!/(:root|\[data-theme=)/.test(head)) continue;
     let depth = 1;
     let i = re.lastIndex;
     while (i < css.length && depth > 0) {
@@ -94,7 +101,8 @@ function blocks(css) {
     for (const t of body.matchAll(/(--[\w-]+)\s*:\s*([^;{}]+);/g)) {
       tokens.set(t[1], t[2].replace(/\s+/g, " ").trim());
     }
-    out.push({ scope: m[1].replace(/\s+/g, " "), tokens, start: m.index });
+    const scope = head.includes('"light"') ? '[data-theme="light"]' : head;
+    out.push({ scope, tokens, start: m.index });
     re.lastIndex = i;
   }
   return out;

@@ -13,16 +13,28 @@
  *       只比令牌名不比值，且 stripComments 让注释层漂移完全隐形。
  *   结果就是"闸门全绿，同一时刻屏幕上量到 1.05:1"。
  *
- * 本闸门的三条判据：
+ * 本闸门的判据：
  *   ① contrast                     文字令牌 × 背景表面，按 WCAG 2.1 算比值
  *   ② theme-blind-root             产品主题无关块不得重声明「母版两档值不同」的令牌
  *   ③ master-light-completeness    母版 light 必须含与 root 相同的令牌集
+ *   ④ locked-decisions             关键裁定值不得被悄悄改回
+ *   ⑤ literal-color-registry       字面色必须落在登记范围内
+ *   ⑥ extended-theme               扩展主题（sepia / contrast）完整性与对比度
+ *   ⑦ product-light-drift          产品浅色块自定的令牌，实际表面上也要达 AA
+ *
+ * ⑦ 的由来（2026-11-29）：Pic2WebP 在 `macos.css` 里用 `:root, :root[data-theme="light"]`
+ *   声明了一整套 Apple 系统灰（--text-tertiary: #86868b）。这种写法落在 **light 作用域**，
+ *   判据②只看 root 块所以看不见它，判据①算的是母版值所以也看不见它 ——
+ *   于是「浅色档小字 2.91:1」在 15 道闸门全绿的情况下出厂。
+ *   判据⑦ 补的就是这个洞：产品自己改过的浅色令牌，必须拿**产品自己的表面 + 母版窗口底色**
+ *   重算一次对比度。同时 SURFACE_TOKENS 补入 --canvas —— 窗口底色才是小字最常压的那层，
+ *   原先只算 --bg-primary 等于把地板抬高了一档（#FAFAFC 5.22 对 #e6e6eb 4.37）。
  *
  * 用法: node tools/contrast-gate.mjs [root]
  * 退出码: 0 = PASS, 1 = FAIL
  */
 
-import { readFileSync, statSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, statSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { execFileSync } from "node:child_process";
 
@@ -92,28 +104,48 @@ function composite(fg, bg) {
 
 /* ---------- CSS 块解析 ---------- */
 
-const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "");
+/* 注释换成等量换行再删：行号必须与源文件对得上，否则报出来的
+   「文件:行」是注释剥掉之后的坐标，指过去是一段无关代码（踩过）。 */
+const stripComments = (s) =>
+  s.replace(/\/\*[\s\S]*?\*\//g, (m) => "\n".repeat((m.match(/\n/g) || []).length));
 
 /**
  * 提取主题块。scope:
  *   "root"  = 主题无关（:root / :root,[data-theme="dark"] / html / [data-theme="auto"]）
  *   "light" = [data-theme="light"]
+ *
+ * 2026-11-29：选择器可以是**列表**。旧正则只认「单个选择器紧跟 {」，
+ * 于是 `[data-theme="light"],\n[data-theme="sepia"] {` 这种写法一个都匹配不上
+ * （逗号卡在中间），整块令牌凭空消失 —— 母版 glass.css 一改成组合选择器，
+ * 浅色档画布就变回 :root 的纯黑，判据① 立刻把 8 个浅色文字令牌全报成 1.00:1。
+ * 现在先抓选择器文本再分类：一段里有 light 就算 light，否则看有没有扩展主题名。
  */
 function blocks(css) {
   /* 2026-11-25：除 root / light 两档，母版还允许扩展主题（sepia / contrast …）。
      scope 写 "theme:<name>"，它们既不能污染 root 映射，也必须逐条核完整性。 */
-  const re =
-    /(:root\s*(?:,\s*\[data-theme="dark"\])?|html\b|\[data-theme="auto"\]|\[data-theme="light"\]|\[data-theme="(?!light|dark|auto")[A-Za-z0-9-_]+"\])\s*\{/g;
+  const re = /([^{}@;]+)\{/g;
   const out = [];
   let m;
   while ((m = re.exec(css))) {
-    const head = m[1];
-    const alt = /\[data-theme="([A-Za-z0-9-_]+)"\]/.exec(head);
-    const scope = head.includes("light")
+    const head = m[1].trim();
+    /* 只认主题类选择器；@media / @keyframes / 普通类名一律跳过 */
+    if (!/(:root|html|\[data-theme=)/.test(head)) continue;
+    const parts = head.split(",").map((x) => x.trim()).filter(Boolean);
+    const bare = parts.some((x) => /^(html|:root|\*)$/.test(x));
+    const themed = [...new Set(parts.map((x) => (/\[data-theme="([A-Za-z0-9-_]+)"\]/.exec(x) || [])[1]).filter(Boolean))];
+    /* 分类顺序有讲究：
+         · 只要列表里出现 light → 浅色档
+         · 出现「裸 :root / html」→ 默认档（母版惯用 `:root, [data-theme="dark"]` 写法）
+         · 只有单个扩展主题名 → 该主题
+         · 剩下 `:root[data-theme="dark"]` 这种**只作用于深色**的复合选择器 → "dark"，
+           它不该被当成主题无关块（否则判据② 会把每条深色值都报成「屏蔽浅色档」）。 */
+    const scope = parts.some((x) => x.includes('"light"'))
       ? "light"
-      : alt && !["light", "dark", "auto"].includes(alt[1])
-        ? `theme:${alt[1]}`
-        : "root";
+      : bare
+        ? "root"
+        : themed.length === 1 && !["dark", "auto"].includes(themed[0])
+          ? `theme:${themed[0]}`
+          : "dark";
     let i = m.index + m[0].length, depth = 1;
     while (i < css.length && depth > 0) {
       if (css[i] === "{") depth++;
@@ -143,6 +175,9 @@ const TEXT_TOKENS = [
 const SURFACE_TOKENS = [
   "--bg-primary", "--bg-secondary", "--bg-elevated", "--bg-card",
   "--surface", "--surface-2",
+  /* --canvas 是窗口底色（玻璃层），也是状态栏 / 锁屏 / 工具条这些小字最常压的一层。
+     2026-11-29 补入：此前只算 --bg-primary，等于默认文字永远压在最亮的那层上。 */
+  "--canvas",
 ];
 /* 只列「识别控件所必需」的非文本令牌（WCAG 1.4.11 的 3:1）。
    --border / --border-hover 是装饰性分隔线、--scrollbar / --scrollbar-hover
@@ -160,6 +195,7 @@ const masterRoot = new Map();
 const masterLightRaw = new Map(); // 关键：原始值，不做 root 填充
 const masterAlt = new Map(); // 扩展主题名 → 令牌映射
 for (const b of MB) {
+  if (b.scope === "dark") continue; // 只作用于深色的复合选择器：深色值已由 :root 给出
   if (b.scope.startsWith("theme:")) {
     masterAlt.set(b.scope.slice(6), b.tokens);
     continue;
@@ -167,6 +203,30 @@ for (const b of MB) {
   const target = b.scope === "light" ? masterLightRaw : masterRoot;
   for (const [k, v] of b.tokens) target.set(k, v);
 }
+
+/* 窗口底色（--canvas 及其渐变三兄弟）在 glass.css 里，不在 tokens.css。
+   独立成一张表、只在算表面时并入，**不进 masterRoot / masterLightRaw** ——
+   否则判据③「母版 light 完整性」和判据⑥「扩展主题完整性」会突然要求
+   sepia / contrast 也声明 --canvas，凭空多出两条红。 */
+const GLASS = join(root, "docs", "rocktier", "glass.css");
+const canvasRoot = new Map();
+const canvasLight = new Map();
+const canvasAlt = new Map(); // 扩展主题（sepia / contrast）自己的画布与柔光
+if (existsSync(GLASS)) {
+  const GB = blocks(stripComments(readFileSync(GLASS, "utf8")));
+  for (const b of GB) {
+    if (b.scope.startsWith("theme:")) {
+      canvasAlt.set(b.scope.slice(6), b.tokens);
+      continue;
+    }
+    if (b.scope !== "root" && b.scope !== "light") continue;
+    const target = b.scope === "light" ? canvasLight : canvasRoot;
+    for (const [k, v] of b.tokens) target.set(k, v);
+  }
+}
+/* 算对比度用的两档完整视图：母版令牌 + 窗口底色 */
+const viewRoot = new Map([...canvasRoot, ...masterRoot]);
+const viewLight = new Map([...canvasLight, ...masterLightRaw]);
 
 let failures = 0;
 const lines = [];
@@ -234,9 +294,16 @@ function checkContrast(scopeName, tokenMap) {
 }
 
 lines.push("");
-lines.push("① 对比度（母版两档 × 各表面）");
-checkContrast("深色", masterRoot);
-checkContrast("浅色", new Map([...masterRoot].map(([k, v]) => [k, masterLightRaw.has(k) ? masterLightRaw.get(k) : v])));
+lines.push("① 对比度（母版两档 × 各表面，含 --canvas 窗口底色）");
+checkContrast("深色", viewRoot);
+/* 浅色视图必须从 viewRoot 兜底、再用 light 值覆盖 —— 但 --canvas 只在
+   glass.css 的浅色块里，所以要额外并进来。只从 viewRoot 派生（旧写法）
+   会让浅色档沿用深色的纯黑画布，8 个文字令牌一起报 1.00:1。 */
+const lightView = new Map(
+  [...viewRoot].map(([k, v]) => [k, masterLightRaw.has(k) ? masterLightRaw.get(k) : v]),
+);
+for (const [k, v] of canvasLight) lightView.set(k, v);
+checkContrast("浅色", lightView);
 
 /* ---------- 判据 ② 产品主题无关块屏蔽浅色档 ---------- */
 
@@ -307,7 +374,10 @@ for (const [id, rel] of Object.entries(REPOS)) {
    所以这里直接锁定终局裁定：要改，必须连同本文件注释与 docs/rocktier/DECISIONS.md 一起改。 */
 const LOCKED_DECISIONS = [
   { scope: "root", token: "--success", expect: "rgba(48, 209, 88, 0.9)" },
-  { scope: "light", token: "--success", expect: "#1c7f46" },
+  /* 2026-11-29 第五轮：#1c7f46 压 --canvas 只有 4.05:1，改 #186f3d（4.99:1）。
+     锁的是「终局裁定」，不是「永远不许动」—— 动它必须连同 tokens.css 注释、
+     DECISIONS 与 findings 一起改，这条规矩不变。 */
+  { scope: "light", token: "--success", expect: "#186f3d" },
 ];
 lines.push("");
 lines.push("④ 关键裁定值锁定（--success 四轮往复后的终局裁定）");
@@ -441,7 +511,67 @@ for (const [name, tokens] of masterAlt) {
     ok(`[data-theme="${name}"] 含 root 全部令牌（${tokens.size}/${masterRoot.size}）`);
   }
   /* 同名令牌以扩展主题为准：它没定义的由 root 兜底（此时已在上一条报红）。 */
-  checkContrast(`扩展 ${name}`, new Map([...masterRoot, ...tokens]));
+  checkContrast(`扩展 ${name}`, new Map([...viewRoot, ...(canvasAlt.get(name) ?? new Map()), ...tokens]));
+}
+
+/* ---------- 判据 ⑦ 产品浅色档自定令牌的对比度 ---------- */
+
+/* 只查「产品或文件把母版浅色值改成了另一个值」的同名文本令牌：
+     · 与母版同值 → 判据① 已经覆盖（含 --canvas），不重复报
+     · 母版没有的名字（--text2 / --text3 这类产品私有别名）→ 不算漂移
+   这样 ⑦ 的每一条都是「有人按白底标定了一个值，但实际底色不是白」。 */
+lines.push("");
+lines.push("⑦ 产品浅色档自定令牌的对比度（按产品自己的表面 + 母版窗口底色重算）");
+{
+  const drift = [];
+  for (const [id, rel] of Object.entries(REPOS)) {
+    const dir = join(root, rel);
+    let files;
+    try { files = trackedStyleFiles(dir); } catch { continue; }
+    for (const f of files) {
+      if (/(^|\/)tokens\.css$/.test(f)) continue; // 母版镜像：判据① 已按母版算过
+      let css;
+      try { css = stripComments(readFileSync(f, "utf8")); } catch { continue; }
+      const all = blocks(css);
+      const light = new Map();
+      let firstLine = 0;
+      for (const b of all) {
+        if (b.scope !== "light") continue;
+        if (!firstLine) firstLine = css.slice(0, b.start).split("\n").length;
+        for (const [k, v] of b.tokens) light.set(k, v);
+      }
+      if (!light.size) continue;
+      /* 产品自己的浅色值 + 母版兜底（未声明的表面/底色沿用母版） */
+      const map = new Map([...viewLight, ...light]);
+      const surfaces = [...SURFACE_TOKENS, "--canvas"];
+      const relPath = relative(dir, f).replace(/\\/g, "/");
+      for (const [k, v] of light) {
+        if (!masterRoot.has(k)) continue;         // 产品私有令牌，不在母版里，不管
+        if (!TEXT_TOKENS.includes(k)) continue;   // 只查被当文字色用的令牌
+        if (/^var\(/.test(v)) continue;           // 引用，不是自定值
+        const m = masterLightRaw.get(k);
+        if (m !== undefined && norm(m) === norm(v)) continue; // 与母版同值 → ① 管
+        let worst = null;
+        for (const s of surfaces) {
+          if (!map.has(s)) continue;
+          const bg = surfaceRgb(map, s);
+          if (!bg) continue;
+          const fg = fgOn(map, k, bg);
+          if (!fg) continue;
+          const r = contrast(fg, bg);
+          if (!worst || r < worst.r) worst = { r, s };
+        }
+        if (worst && worst.r < TEXT_MIN) {
+          drift.push(
+            `${id} ${relPath}:${firstLine} 浅色块把 ${k} 定为 ${v}（母版 ${m ?? "未定义"}），` +
+              `最差 ${worst.r.toFixed(2)}:1 on ${worst.s}（正文需 ${TEXT_MIN}）`
+          );
+        }
+      }
+    }
+  }
+  if (drift.length) fail(`${drift.length} 处浅色自定值达不到 AA：\n    ` + drift.slice(0, 12).join("\n    "));
+  else ok("产品浅色块没有「按白底标定、实际压灰底」的漂移");
 }
 
 /* ---------- 输出 ---------- */
