@@ -28,6 +28,14 @@ jobs:
             grep -A1 'name = "tauri-plugin-window-state"' "apps/$app/src-tauri/Cargo.lock" | grep version
           done
 
+      - name: Align tauri to 2.11.5 (six apps use this)
+        run: |
+          for app in compressor pic2webp; do
+            echo "=== $app ==="
+            ( cd "apps/$app/src-tauri" && cargo update -p tauri --precise 2.11.5 ) || echo "::warning::$app 无法降到 2.11.5，看上面的报错"
+            grep -A1 '^name = "tauri"$' "apps/$app/src-tauri/Cargo.lock" | grep version | head -1
+          done
+
       - name: Show resulting drift
         run: |
           for app in compressor pic2webp write pdf; do
