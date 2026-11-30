@@ -180,6 +180,14 @@ const GATES = [
         先死，从来没被执行到，前面修好后立刻变成新的拦路虎。
      它扫的是仓根（`.github` 下的 workflows 与各款 scripts 目录），不吃农场。 */
   { id: "ci-shell", file: "ci-shell-check.mjs", args: [], crossProduct: true },
+  /* family-deps（2026-11-30，D-206）：八款 src-tauri/Cargo.toml 的同名依赖必须版本一致。
+     11-29 为了绕开 window-state 2.5.0 要求 tauri >= 2.12 的坑，把 6 款钉成 `~2.4`，
+     漏了 compressor 与 pic2webp —— 那两款的 lock 安静漂到 2.5.0 + tauri 2.12.x，
+     正是 Write 红色那一天的同款组合，只是碰巧还能构建。同一段配置抄 8 份、改一半，
+     这是第 N 次；闸门让「漏改的那份」在合并前变红。
+     比较按 cargo 语义归一（`"2"` / `"2.0"` / `"^2"` 等价，不算差异），只看
+     [dependencies] 的 version，不管 features。 */
+  { id: "family-deps", file: "family-deps.mjs", args: [], crossProduct: true },
 ];
 
 const selected = onlyGates.length ? GATES.filter((g) => onlyGates.includes(g.id)) : GATES;

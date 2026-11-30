@@ -1,0 +1,45 @@
+name: Lock refresh (one-off)
+
+# 一次性工具：把 compressor / pic2webp 的 Cargo.lock 里
+# tauri-plugin-window-state 从 2.5.0 降到 2.4.1，与另外六款对齐。
+#
+# 为什么不在本机跑：crates.io 索引在这台机器上只有 3KB/s，`cargo update`
+# 要按需拉几十个包的索引文件，跑了一刻钟只下了 764KB。CI 那边是分钟级。
+#
+# 跑完从 artifact 下载，覆盖回工作区，然后删掉这个 workflow。
+
+on:
+  workflow_dispatch:
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Downgrade window-state to 2.4.1
+        run: |
+          set -e
+          for app in compressor pic2webp; do
+            echo "=== $app ==="
+            ( cd "apps/$app/src-tauri" && cargo update -p tauri-plugin-window-state --precise 2.4.1 )
+            grep -A1 'name = "tauri-plugin-window-state"' "apps/$app/src-tauri/Cargo.lock" | grep version
+          done
+
+      - name: Show resulting drift
+        run: |
+          for app in compressor pic2webp write pdf; do
+            echo -n "$app: window-state="
+            grep -A1 'name = "tauri-plugin-window-state"' "apps/$app/src-tauri/Cargo.lock" | grep version | head -1
+            echo -n "     tauri="
+            grep -A1 '^name = "tauri"$' "apps/$app/src-tauri/Cargo.lock" | grep version | head -1
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: refreshed-locks
+          path: |
+            apps/compressor/src-tauri/Cargo.lock
+            apps/pic2webp/src-tauri/Cargo.lock
