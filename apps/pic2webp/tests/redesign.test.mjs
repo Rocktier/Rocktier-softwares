@@ -262,3 +262,31 @@ test("失败文件行必须有颜色之外的第二通道", () => {
     "失败状态没有左边线/badge 这类非颜色通道",
   );
 });
+
+// ─── 2026-12-01 用户松口后追加的三条（阶段 305）──────
+
+test("空态不得撑满整列：限制在视口中上部 40–55vh", () => {
+  const rule = css.match(/\.file-list\.is-empty\s+\.empty-state\s*\{([^}]*)\}/);
+  assert.ok(rule, "找不到 .file-list.is-empty .empty-state 规则");
+  assert.doesNotMatch(rule[1], /flex:\s*1\s*[;}]/, "空态仍用 flex:1 撑满整列");
+  const mh = rule[1].match(/max-height:\s*(\d+)vh/);
+  assert.ok(mh, "空态没设 max-height: Nvh 上限");
+  const vh = Number(mh[1]);
+  assert.ok(vh >= 40 && vh <= 55, `空态上限 ${vh}vh 不在 40–55 区间`);
+});
+
+test("状态栏必须在自定义目录时回显缩短路径", () => {
+  const i = app.indexOf("function updateStatusMeta");
+  assert.notEqual(i, -1, "找不到 updateStatusMeta");
+  const fn = app.slice(i, i + 1000);
+  assert.match(fn, /selectedDir/, "updateStatusMeta 没判断 selectedDir");
+  assert.match(fn, /statusbar-output-dir/, "没用输出目录回显的 i18n 键");
+  const hits = [...i18n.matchAll(/"statusbar-output-dir":\s*"[^"]*\{dir\}/g)];
+  assert.ok(hits.length >= 2, "statusbar-output-dir 中英词条不齐");
+});
+
+test("底栏主按钮 height 必须为 30px（与空态 CTA 同高，层级正确）", () => {
+  const m = css.match(/\.btn-primary\s*\{([^}]*)\}/);
+  assert.ok(m, "找不到 .btn-primary 规则");
+  assert.match(m[1], /height:\s*30px/, "主按钮仍是 24px，次操作比主操作还高");
+});

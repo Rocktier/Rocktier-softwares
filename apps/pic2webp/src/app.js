@@ -601,6 +601,12 @@ function updateStatusMeta() {
   // 选了 Lossless 时档位文字本身就是「无损」，不必再说一遍
   if (!lossless) parts.push(t("lossy"));
   parts.push(t("statusbar-local"));
+  // 选了自定义输出目录才回显（默认「与源文件同目录」天天念是噪音）。
+  // 状态栏比底栏窄得多，只取末两段路径，避免把整行挤成省略号。
+  if (selectedDir) {
+    const shortDir = selectedDir.split(/[/\\]/).filter(Boolean).slice(-2).join("/");
+    parts.push(t("statusbar-output-dir", { dir: shortDir }));
+  }
   statusMeta.textContent = parts.filter(Boolean).join(" · ");
 }
 
@@ -1344,6 +1350,7 @@ function applyOutputDir(dir) {
   pathBtn?.classList.toggle("is-custom", !!dir);
   if (dir) localStorage.setItem(OUTPUT_DIR_KEY, dir);
   else localStorage.removeItem(OUTPUT_DIR_KEY);
+  updateStatusMeta(); // 目录变了，状态栏的「存至 …」同步刷新
 }
 
 pathBtn?.addEventListener("click", async (e) => {
