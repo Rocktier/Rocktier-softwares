@@ -742,17 +742,11 @@ button:focus-visible, select:focus-visible, input:focus-visible,
   text-align: left;
 }
 
-/* 主操作：accent 蓝 bezel，30px 高，Return 触发。
- *
- * 2026-12-01 24 → 30px：底栏有 56px，24px 的按钮居中后上下各空 16px，
- * 视觉上像一条扁片，用户反馈「太扁了不好点」。取值不是拍的 —— 家族 PDF 的
- * 基础按钮就是 30px，本款自己的空态 CTA（.empty-cta）也是 30px，主操作
- * 比次一级的按钮还矮 6px 是层级反了。宽度同步 92 → 104（「转换 12 张图片」
- * 是八到十个字，旧宽度会被内容挤着走）。 */
+/* 主操作：accent 蓝 bezel，22pt 高，Return 触发 */
 .btn-primary {
-  height: 30px;
-  min-width: 104px;
-  padding: 0 16px;
+  height: 24px;
+  min-width: 92px;
+  padding: 0 14px;
   border: none;
   border-radius: var(--radius-sm);
   background: var(--accent-fill);
