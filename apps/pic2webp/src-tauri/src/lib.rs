@@ -651,7 +651,9 @@ fn is_heic_source(path: &Path) -> bool {
     {
         return false;
     }
-    &head[4..8] == &b"ftyp"[..] && HEIF_BRANDS.iter().any(|b| b.as_bytes() == &head[8..12])
+    // 比较的是切片本身而不是它的引用：clippy 的 op_ref 会把
+    // `&a[..] == &b[..]` 判成「多取了两层引用」并让 CI 红。
+    head[4..8] == b"ftyp"[..] && HEIF_BRANDS.iter().any(|b| head[8..12] == b.as_bytes()[..])
 }
 
 /// HEIC 解码入口：macOS 走系统 ImageIO，其余平台给一条明确的「不支持」。
