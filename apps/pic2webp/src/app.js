@@ -576,7 +576,14 @@ function updateStatusbar() {
     if (ok !== "0") parts.push(t("statusbar-final-ok", { n: ok }));
     if (fail !== "0") parts.push(t("statusbar-final-fail", { n: fail }));
     if (skip !== "0") parts.push(t("statusbar-final-skip", { n: skip }));
-    if (saved !== "0 B") parts.push(t("statusbar-final-saved", { saved }));
+    // 汇总补百分比：后端已算好 saved_pct（源文件总大小为分母），
+    // 每行虽然有 −38% badge，但汇总里还得用户自己算（2026-12-01）。
+    if (saved !== "0 B") {
+      const pct = stats?.saved_pct || 0;
+      parts.push(pct > 0
+        ? t("statusbar-final-saved-pct", { saved, pct })
+        : t("statusbar-final-saved", { saved }));
+    }
     statusText.textContent = parts.length
       ? t("statusbar-final", { parts: parts.join(" · ") })
       : t("statusbar-idle");
@@ -851,12 +858,15 @@ function updateStats(s) {
 
 function updateConvertBtn() {
   if (isConverting) {
-    convertBtn.disabled = false;
-    btnText.textContent = t("cancel-convert");
+    // 取消已点下但批次还在收尾时，按钮必须说「正在取消…」——只换配色
+    // 用户看不出点中了，还会连点（2026-12-01）。
+    convertBtn.disabled = false; // 不能 disabled：会挡住 click 处理器，取消发不出去
+    btnText.textContent = cancelRequested ? t("canceling") : t("cancel-convert");
     btnSpinner.hidden = true;
     convertBtn.classList.add("cancel-mode");
     return;
   }
+  cancelRequested = false;
   convertBtn.classList.remove("cancel-mode");
   btnSpinner.hidden = true;
 
@@ -882,6 +892,9 @@ function updateConvertBtn() {
 // （防止上一轮的残留取消杀掉新批次）。Promise 解析发生在清零之后，
 // 所以这里记住这笔取消，由 startConvert 在 await 之后补发一次。
 let cancelPending = false;
+// 按钮文案与防连点专用：与 cancelPending（IPC 往返补发 latch）分开，
+// startConvert 会清 cancelPending，但按钮在批次收尾前必须一直显示「正在取消…」。
+let cancelRequested = false;
 
 async function startConvert() {
   retryBase = null;
@@ -1133,6 +1146,24 @@ function renderFailList() {
   for (const it of items.slice(0, 50)) {
     const li = document.createElement("li");
     li.className = "fail-item";
+    // 点失败行 → 滚到左侧对应源文件行并闪一下（2026-12-01）。
+    // 50 条失败里逐条找名字太慢，直接带 path，用已有的 findFileItem 定位。
+    li.dataset.path = it.path;
+    li.tabIndex = 0; // 键盘可达
+    li.title = t("locate-hint") || "Locate source file";
+    const locate = () => {
+      const item = findFileItem(it.path);
+      if (!item) return;
+      item.scrollIntoView({ behavior: "smooth", block: "center" });
+      item.classList.remove("locate-flash");
+      void item.offsetWidth; // 强制重排，连点同一次也能重播动画
+      item.classList.add("locate-flash");
+      setTimeout(() => item.classList.remove("locate-flash"), 900);
+    };
+    li.addEventListener("click", locate);
+    li.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); locate(); }
+    });
     const name = document.createElement("span");
     name.className = "fail-name";
     name.textContent = it.name;
@@ -1327,6 +1358,10 @@ pathBtn?.addEventListener("click", async (e) => {
 
 convertBtn.addEventListener("click", () => {
   if (isConverting) {
+    // 防连点：第二次点击不再 invoke，也不改状态（2026-12-01）。
+    if (cancelRequested) return;
+    cancelRequested = true;
+    updateConvertBtn(); // 立刻把文字切成「正在取消…」
     // latch：取消若赶在后端清零之前，startConvert 在 await 之后补发
     cancelPending = true;
     // 批次被取消：目录行不能按「跑完了」结账（见 finalizeFolderRows）
@@ -1420,8 +1455,10 @@ async function setupListeners() {
     // R3：失败明细与两个按钮同显同隐，且在批次落定时就备好内容 ——
     // 用户点开的那一刻不该再等一次渲染。
     renderFailList();
-    // Pulse the stats panel to draw attention to results
-    if (inspector) {
+    // 结果面板脉冲只在真有成功产物时触发：一批全失败还庆祝会误导用户（2026-12-01）。
+    // 用事件负载的真实字段 success_count / saved（不是 ok_count），
+    // saved > 0 还顺带挡住「成功但体积没降」的空欢喜。
+    if (inspector && event.payload.success_count > 0 && event.payload.saved > 0) {
       inspector.classList.add("pulse");
       setTimeout(() => inspector.classList.remove("pulse"), 1000);
     }

@@ -432,7 +432,13 @@ button:focus-visible, select:focus-visible, input:focus-visible,
 .file-status.pending { display: none; }
 .file-status.busy { color: var(--text-primary); }
 .status-done { color: var(--text-secondary); }
-.status-failed { color: var(--danger); }
+/* 失败状态不能只靠红色（家族 R4）：加一条左边线，去色截图也能一眼分清 */
+.status-failed {
+  color: var(--danger);
+  border-left: 2px solid var(--danger);
+  padding-left: 5px;
+  margin-left: -5px;
+}
 
 .retry-btn, .file-delete-btn {
   position: absolute;
@@ -960,6 +966,13 @@ button:focus-visible, select:focus-visible, input:focus-visible,
   50% { background: var(--bg-card-hover); }
 }
 .inspector.pulse { animation: inspPulse 1s var(--ease); }
+
+/* 从失败清单定位到源文件行时闪一下（2026-12-01） */
+@keyframes locateFlash {
+  0%, 100% { background: transparent; box-shadow: none; }
+  30% { background: var(--bg-card-hover); box-shadow: inset 2px 0 var(--accent); }
+}
+.file-item.locate-flash { animation: locateFlash 900ms var(--ease); }
 
 /* 红点收束：呼吸 → 常亮，一次 480ms。声明在 .idle 之后，
    因为落定那一刻两个类会同时存在，靠顺序让收束胜出。 */

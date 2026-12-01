@@ -183,3 +183,82 @@ test("界面语言由系统决定，不再读应用内保存的手动偏好", as
   assert.ok(!/getItem\(\s*["']rocktier\.lang/.test(body),
     "initLang 不得再读 rocktier.lang，否则旧偏好会变成删不掉的孤儿状态");
 });
+
+// ─── 2026-12-01：Grok 建议审核后成立的三处交互 bug（阶段 302）──────
+// 判据全部静态文本断言：与其余判据同风格，零依赖，Windows/Linux 行尾无关。
+
+test("unsupported-heic 中文文案不得出现 macOS 专有应用名", () => {
+  // 这条提示只在 Windows/Linux 触发（macOS 走系统 ImageIO 已支持 HEIC）。
+  // 让 Windows 用户「去预览/照片里导出」等于给了一条做不到的指引。
+  const zh = i18n.slice(i18n.indexOf("\n  zh: {"));
+  const m = zh.match(/"unsupported-heic":\s*"([^"]*)"/);
+  assert.ok(m, "中文词条里找不到 unsupported-heic");
+  assert.doesNotMatch(
+    m[1],
+    /预览|照片|Preview|Photos/,
+    "unsupported-heic 中文文案串台：Windows 用户看不到 macOS 的「预览/照片」",
+  );
+  assert.doesNotMatch(m[1], /专利许可/, "「专利许可限制」属自曝，不写给用户");
+});
+
+test("全失败批次不得触发庆祝动画", () => {
+  // convert-done 里 pulse 必须带成功条件，否则一批全失败也脉冲，
+  // 用户会以为转换成功。判据盯「pulse 前有没有 ok_count/saved 条件」。
+  const i = app.indexOf('listen("convert-done"');
+  assert.notEqual(i, -1, "找不到 convert-done 监听");
+  const b = app.slice(i, i + 2200);
+  const pulseAt = b.indexOf('inspector.classList.add("pulse")');
+  assert.notEqual(pulseAt, -1, "convert-done 里找不到 pulse 调用");
+  const before = b.slice(0, pulseAt);
+  assert.match(
+    before,
+    /event\.payload\.success_count\s*>\s*0\s*&&\s*event\.payload\.saved\s*>\s*0/,
+    "pulse 无条件触发：全失败批次也会庆祝",
+  );
+});
+
+test("取消转换时按钮必须给出文字反馈并防连点", () => {
+  // 只加 cancel-mode 换配色，按钮文字仍是「转换 n 张图片」——用户看不出点中了。
+  // 防连点不能靠 disabled：disabled 会挡住 click 处理器，取消动作本身发不出去。
+  // 用已有的 cancelPending latch 做 guard：已在取消中就不再重复 invoke。
+  const i = app.indexOf("function updateConvertBtn");
+  assert.notEqual(i, -1, "找不到 updateConvertBtn");
+  const fn = app.slice(i, i + 700);
+  assert.match(fn, /cancelPending[\s\S]{0,200}canceling|isConverting[\s\S]{0,300}canceling/,
+    "取消态按钮文字没切到「正在取消…」");
+  const click = app.slice(app.indexOf('convertBtn.addEventListener("click"'), app.indexOf('convertBtn.addEventListener("click"') + 600);
+  assert.match(click, /if\s*\(\s*isConverting\s*\)\s*\{[\s\S]{0,200}return/,
+    "点击处理没有 cancelPending guard，连点会重复 invoke cancel_convert");
+  const zh = i18n.slice(i18n.indexOf("\n  zh: {"));
+  assert.match(zh, /"canceling":\s*"正在取消/, "缺 canceling 中文词条");
+});
+
+test("状态栏完成态的节省汇总必须带百分比", () => {
+  // 每行已有 −38% badge，后端 stats.saved_pct 也算好了，
+  // 但状态栏汇总只说「共节省 12.4 MB」——用户还得自己算省了多少。
+  const i = app.indexOf("function updateStatusbar");
+  assert.notEqual(i, -1, "找不到 updateStatusbar");
+  const fn = app.slice(i, i + 1600);
+  assert.match(fn, /saved_pct/, "状态栏汇总没用后端的 saved_pct");
+  assert.match(fn, /statusbar-final-saved-pct|saved-pct/, "缺百分比汇总的 i18n 键");
+  assert.match(i18n, /"statusbar-final-saved-pct":\s*"[\s\S]{0,40}\{pct\}/, "缺 saved-pct 词条");
+});
+
+test("失败明细行必须可点击定位到左侧源文件行", () => {
+  const i = app.indexOf("function renderFailList");
+  assert.notEqual(i, -1, "找不到 renderFailList");
+  const fn = app.slice(i, i + 1800);
+  assert.match(fn, /addEventListener\(\s*["']click["']/, "失败行没有 click 监听");
+  assert.match(fn, /scrollIntoView/, "点失败行没滚动到源文件行");
+  assert.match(fn, /dataset\.path|data-path/, "失败行没带 data-path，定位不到对应文件");
+});
+
+test("失败文件行必须有颜色之外的第二通道", () => {
+  // R4 家族规则：不能只靠颜色。去色截图里 status-failed 与 done 无从区分。
+  const css = read("src/styles/macos.css");
+  assert.match(
+    css,
+    /\.status-failed\s*\{[^}]*border-left|border-inline-start/,
+    "失败状态没有左边线/badge 这类非颜色通道",
+  );
+});
