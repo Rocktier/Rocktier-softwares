@@ -1090,7 +1090,7 @@ fn convert_single_file(
                 let _ = app_handle.emit("convert-stats", stats.clone());
                 return;
             }
-        };
+        }
     };
 
     // 解码是最大的单文件耗时点；取消赶在这里就不要再编码、更不要写盘。
