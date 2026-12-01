@@ -454,12 +454,19 @@ fn open_url(app: AppHandle, url: String) -> Result<(), String> {
 #[tauri::command]
 fn generate_thumbnail(path: String, size: Option<u32>) -> Result<String, String> {
     let sz = size.unwrap_or(48);
-    let img = ImageReader::open(&path)
-        .map_err(|e| format!("open_fail:{}", e))?
-        .with_guessed_format()
-        .map_err(|e| format!("format_fail:{}", e))?
-        .decode()
-        .map_err(|e| format!("decode_fail:{}", e))?;
+    // 这条路一直是裸 decode()（见 tests/formats.test.mjs 的例外说明）：48×48 的
+    // 方块不需要 EXIF 方向。但 HEIC 连解码器都没有 —— 不分流的话，列表里 HEIC
+    // 那几行会永远停在占位图，而文件本身其实转得动。
+    let img = if is_heic_source(Path::new(&path)) {
+        decode_heic(Path::new(&path))?
+    } else {
+        ImageReader::open(&path)
+            .map_err(|e| format!("open_fail:{}", e))?
+            .with_guessed_format()
+            .map_err(|e| format!("format_fail:{}", e))?
+            .decode()
+            .map_err(|e| format!("decode_fail:{}", e))?
+    };
     let thumb = img.resize(sz, sz, image::imageops::FilterType::Lanczos3);
     let mut buf = Cursor::new(Vec::new());
     thumb.write_to(&mut buf, image::ImageFormat::WebP)
@@ -606,6 +613,234 @@ where
     Ok(img)
 }
 
+// ─── HEIC / HEIF ─────────────────────────────────────────────────────
+
+/// ISO-BMFF 里 `ftyp` 的 brand —— 决定这是不是一个 HEIF 系文件。
+///
+/// 只收静态 HEIF/HEIC 这一族，**不收 `avif`**：AVIF 是输出侧的事（ravif），
+/// 混进来会让 `.avif` 输入莫名其妙被送进 ImageIO，和 `SUPPORTED_EXTS` 对不上。
+const HEIF_BRANDS: [&str; 10] = [
+    "heic", "heix", "heim", "heis", "hevc", //
+    "hevx", "hevm", "hevs", "mif1", "msf1",
+];
+
+fn is_heic_ext(path: &Path) -> bool {
+    matches!(
+        path.extension()
+            .and_then(|e| e.to_str())
+            .map(|s| s.to_ascii_lowercase())
+            .as_deref(),
+        Some("heic") | Some("heif")
+    )
+}
+
+/// 扩展名或魔数任一命中就按 HEIC 处理。
+///
+/// 两条都得看：iPhone 导出的文件经常被改名成 `.jpg`（微信「另存为」的经典产物），
+/// 只看扩展名会把它丢给 image crate，最后报一句看不懂的错；反过来只看魔数，
+/// 头部被截断的文件就漏判了。
+fn is_heic_source(path: &Path) -> bool {
+    if is_heic_ext(path) {
+        return true;
+    }
+    use std::io::Read as _;
+    let mut head = [0u8; 12];
+    if std::fs::File::open(path)
+        .and_then(|mut f| f.read_exact(&mut head))
+        .is_err()
+    {
+        return false;
+    }
+    &head[4..8] == &b"ftyp"[..] && HEIF_BRANDS.iter().any(|b| b.as_bytes() == &head[8..12])
+}
+
+/// HEIC 解码入口：macOS 走系统 ImageIO，其余平台给一条明确的「不支持」。
+///
+/// 不引 libheif 的理由与 AVIF 输出同一条 —— 不碰 C 工具链，否则 MSIX 与 MAS
+/// 的构建链要额外背一个第三方 dylib，签名与沙盒都得跟着改。
+fn decode_heic(path: &Path) -> Result<image::DynamicImage, String> {
+    #[cfg(target_os = "macos")]
+    {
+        macos_heic::decode(path)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = path;
+        Err("heic_unsupported_platform".to_string())
+    }
+}
+
+/// ImageIO / CoreGraphics 的最小绑定 —— 只干一件事：把 HEIC 解成 RGBA8 位图。
+///
+/// 为什么不用 `CGImageSourceCreateImageAtIndex` 直接读像素：它吐出来的像素格式
+/// 跟着源文件走（10-bit、YCbCr、带 alpha……），逐种适配比重新画一遍还长。
+/// 这里固定画进一个 RGBA8 的 CGBitmapContext，像素布局只有一种。
+#[cfg(target_os = "macos")]
+mod macos_heic {
+    use core_foundation::base::TCFType;
+    use core_foundation::boolean::CFBoolean;
+    use core_foundation::dictionary::CFDictionary;
+    use core_foundation::string::CFString;
+    use core_foundation::url::CFURL;
+    use core_foundation_sys::base::{CFRelease, CFTypeRef};
+    use std::ffi::c_void;
+    use std::path::Path;
+    use std::ptr;
+
+    type CGImageSourceRef = *const c_void;
+    type CGImageRef = *const c_void;
+    type CGContextRef = *mut c_void;
+    type CGColorSpaceRef = *const c_void;
+
+    // 这三个结构体只构造、不读字段（整块直接交给 CGContextDrawImage），
+    // rustc 的 dead_code 看不出这一点，而 CI 带着 -D warnings 跑。
+    #[allow(dead_code)]
+    #[repr(C)]
+    struct CGPoint {
+        x: f64,
+        y: f64,
+    }
+
+    #[allow(dead_code)]
+    #[repr(C)]
+    struct CGSize {
+        width: f64,
+        height: f64,
+    }
+
+    #[allow(dead_code)]
+    #[repr(C)]
+    struct CGRect {
+        origin: CGPoint,
+        size: CGSize,
+    }
+
+    #[link(name = "ImageIO", kind = "framework")]
+    unsafe extern "C" {
+        fn CGImageSourceCreateWithURL(url: CFTypeRef, options: CFTypeRef) -> CGImageSourceRef;
+        fn CGImageSourceCreateThumbnailAtIndex(
+            src: CGImageSourceRef,
+            index: usize,
+            options: CFTypeRef,
+        ) -> CGImageRef;
+    }
+
+    #[link(name = "CoreGraphics", kind = "framework")]
+    unsafe extern "C" {
+        fn CGImageGetWidth(img: CGImageRef) -> usize;
+        fn CGImageGetHeight(img: CGImageRef) -> usize;
+        fn CGImageRelease(img: CGImageRef);
+        fn CGColorSpaceCreateDeviceRGB() -> CGColorSpaceRef;
+        fn CGColorSpaceRelease(space: CGColorSpaceRef);
+        fn CGBitmapContextCreate(
+            data: *mut c_void,
+            width: usize,
+            height: usize,
+            bits_per_component: usize,
+            bytes_per_row: usize,
+            space: CGColorSpaceRef,
+            bitmap_info: u32,
+        ) -> CGContextRef;
+        fn CGBitmapContextGetData(ctx: CGContextRef) -> *mut c_void;
+        fn CGContextDrawImage(ctx: CGContextRef, rect: CGRect, image: CGImageRef);
+        fn CGContextRelease(ctx: CGContextRef);
+    }
+
+    /// `kCGImageAlphaPremultipliedLast` —— RGBA 顺序、alpha 预乘。
+    ///
+    /// 不用 `kCGImageAlphaNoneSkipLast`：那个把 alpha 字节留在原地不管，
+    /// 未初始化的垃圾值会让转出来的 webp 出现半透明，而且只在某些图上看得出。
+    const ALPHA_PREMULTIPLIED_LAST: u32 = 1;
+
+    pub fn decode(path: &Path) -> Result<image::DynamicImage, String> {
+        let url = CFURL::from_path(path, false).ok_or_else(|| "heic_open_fail".to_string())?;
+        unsafe {
+            let src = CGImageSourceCreateWithURL(url.as_CFTypeRef(), ptr::null());
+            if src.is_null() {
+                return Err("heic_open_fail".to_string());
+            }
+            // 借用「缩略图」这条 API 只为了一件事：`WithTransform` 会把 EXIF 方向
+            // 直接烧进像素。不给 MaxPixelSize 就按原尺寸生成，不是真的缩略图。
+            // 走 CreateImageAtIndex 的话方向要自己从 properties 读出来再 apply，
+            // 那段 CFDictionary 取值比这里长一倍，而且读错就是整批横躺（P0-21）。
+            let options = CFDictionary::from_CFType_pairs(&[
+                (
+                    CFString::new("kCGImageSourceCreateThumbnailFromImageAlways"),
+                    CFBoolean::true_value().as_CFType(),
+                ),
+                (
+                    CFString::new("kCGImageSourceCreateThumbnailWithTransform"),
+                    CFBoolean::true_value().as_CFType(),
+                ),
+            ]);
+            let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, options.as_CFTypeRef());
+            CFRelease(src);
+            if cg.is_null() {
+                return Err("heic_decode_fail".to_string());
+            }
+
+            let width = CGImageGetWidth(cg);
+            let height = CGImageGetHeight(cg);
+            if width == 0 || height == 0 {
+                CGImageRelease(cg);
+                return Err("heic_decode_fail".to_string());
+            }
+            if width as u64 * height as u64 > 25_000_000 {
+                CGImageRelease(cg);
+                return Err(format!("too_large:{}x{}", width, height));
+            }
+
+            let space = CGColorSpaceCreateDeviceRGB();
+            let bytes_per_row = width * 4;
+            // data 传 null：让 CoreGraphics 自己分配。这块内存在 context 释放时
+            // 一起没掉，所以下面必须先拷出来，绝不能让 slice 活过 Release。
+            let ctx = CGBitmapContextCreate(
+                ptr::null_mut(),
+                width,
+                height,
+                8,
+                bytes_per_row,
+                space,
+                ALPHA_PREMULTIPLIED_LAST,
+            );
+            if ctx.is_null() {
+                CGColorSpaceRelease(space);
+                CGImageRelease(cg);
+                return Err("heic_decode_fail".to_string());
+            }
+
+            CGContextDrawImage(
+                ctx,
+                CGRect {
+                    origin: CGPoint { x: 0.0, y: 0.0 },
+                    size: CGSize {
+                        width: width as f64,
+                        height: height as f64,
+                    },
+                },
+                cg,
+            );
+            let data = CGBitmapContextGetData(ctx);
+            let pixels = if data.is_null() {
+                None
+            } else {
+                Some(
+                    std::slice::from_raw_parts(data as *const u8, bytes_per_row * height).to_vec(),
+                )
+            };
+
+            CGContextRelease(ctx);
+            CGColorSpaceRelease(space);
+            CGImageRelease(cg);
+
+            let pixels = pixels.ok_or_else(|| "heic_decode_fail".to_string())?;
+            image::RgbaImage::from_raw(width as u32, height as u32, pixels)
+                .map(image::DynamicImage::ImageRgba8)
+                .ok_or_else(|| "heic_decode_fail".to_string())
+        }
+    }
+}
+
 // ─── File collection helper ──────────────────────────────────────────
 
 fn collect_convert_files(request: &ConvertRequest) -> Vec<String> {
@@ -740,7 +975,18 @@ fn convert_single_file(
         let _ = app_handle.emit("convert-stats", stats.clone());
         return;
     }
-    let dims = ImageReader::open(&work_path).ok().and_then(|r| r.into_dimensions().ok());
+    // HEIC/HEIF：image crate 里没有这条解码器（Cargo.toml 的 features 也没开），
+    // 只能走 macOS 系统 ImageIO。**必须先分流**：ImageReader 的嗅探器不认
+    // ISO-BMFF 容器（`ftyp` box），`with_guessed_format` 会把它当未知格式，
+    // 最后报一句用户完全看不懂的 `decode_fail:The image format could not be determined`。
+    let src_is_heic = is_heic_source(&work_path);
+
+    // HEIC 的真实尺寸要解码后才拿得到，这里先跳过预检 —— 解码分支里再兜一次 25MP。
+    let dims = if src_is_heic {
+        None
+    } else {
+        ImageReader::open(&work_path).ok().and_then(|r| r.into_dimensions().ok())
+    };
     if let Some((w, h)) = dims
         && w as u64 * h as u64 > 25_000_000
     {
@@ -750,83 +996,101 @@ fn convert_single_file(
             return;
     }
 
-    let reader = match ImageReader::open(&work_path)
-        .map_err(|e| format!("open_fail:{}", e))
-        .and_then(|r| r.with_guessed_format().map_err(|e| format!("open_fail:{}", e)))
-    {
-        Ok(r) => r,
-        Err(e) => {
-            stats.fail_count += 1;
-            emit_progress(app_handle, src_path, "failed", &e, 0, 0);
-            let _ = app_handle.emit("convert-stats", stats.clone());
-            return;
-        }
-    };
-
-    // 扩展名与实际内容不符 —— 真实世界极常见（微信 / 网页「另存为」、各类导出
-    // 工具都会产生），典型症状是「名为 .jpg 实为 PNG」，老版本按扩展名选解码器时
-    // 会报 `Illegal start bytes:8950` 这种**用户完全看不懂**的十六进制错误。
-    // 这里先把嗅探到的格式留档：万一后续解码仍失败（嗅探与解码器行为不一致、或
-    // 文件损坏），用它给出一条**可操作**的提示而不是裸错误串。
-    let sniffed_format = reader.format();
-
-    /// 把扩展名映射到 image 的格式枚举，供 mismatch 文案使用。
-    fn format_from_ext(ext: &str) -> Option<image::ImageFormat> {
-        match ext.to_ascii_lowercase().as_str() {
-            "jpg" | "jpeg" => Some(image::ImageFormat::Jpeg),
-            "png" => Some(image::ImageFormat::Png),
-            "webp" => Some(image::ImageFormat::WebP),
-            "gif" => Some(image::ImageFormat::Gif),
-            "bmp" => Some(image::ImageFormat::Bmp),
-            "tif" | "tiff" => Some(image::ImageFormat::Tiff),
-            _ => None,
-        }
-    }
-    /// 格式枚举 → 稳定的短名（不用 Debug 的 `Jpeg`/`Png`，与前端词表对齐）。
-    fn format_slug(f: image::ImageFormat) -> &'static str {
-        match f {
-            image::ImageFormat::Jpeg => "jpeg",
-            image::ImageFormat::Png => "png",
-            image::ImageFormat::WebP => "webp",
-            image::ImageFormat::Gif => "gif",
-            image::ImageFormat::Bmp => "bmp",
-            image::ImageFormat::Tiff => "tiff",
-            _ => "unknown",
-        }
-    }
-
-    // 解码失败时决定用哪条文案：扩展名与内容不符时给可操作提示，否则给原始错误。
-    let decode_error = |e: String| -> String {
-        let ext = work_path
-            .extension()
-            .and_then(|x| x.to_str())
-            .unwrap_or("")
-            .to_ascii_lowercase();
-        // 嗅探优先；嗅探为 None 时退回按扩展名判断（文件可能连头都读不出来）
-        let actual = sniffed_format.or_else(|| format_from_ext(&ext));
-        match actual {
-            Some(f) if format_from_ext(&ext).is_some_and(|x| x != f) => {
-                // 扩展名说 A、内容是 B —— 用户改个扩展名就能用，必须说清楚
-                format!(
-                    "ext_mismatch:{}:{}",
-                    format_slug(f),
-                    ext
-                )
+    let mut img = if src_is_heic {
+        match decode_heic(&work_path) {
+            Ok(img) => img,
+            Err(e) => {
+                // 超限算「跳过」、坏文件算「失败」：两者统计口径不同，不能混计。
+                let exceeded = e.starts_with("too_large:");
+                if exceeded {
+                    stats.skip_count += 1;
+                } else {
+                    stats.fail_count += 1;
+                }
+                emit_progress(app_handle, src_path, if exceeded { "skipped" } else { "failed" }, &e, 0, 0);
+                let _ = app_handle.emit("convert-stats", stats.clone());
+                return;
             }
-            _ => format!("decode_fail:{e}"),
         }
-    };
-    // EXIF 方向：image 不会自动应用，必须手动，否则 iPhone 竖拍导出后全部横躺（P0-21）。
-    // 图形界面与命令行共用 decode_oriented —— P0-21 当年只修了界面那条路，
-    // 命令行自己 decode()，同一张图界面是正的、脚本是躺的（2026-11-26 实测 4/4 全躺）。
-    let mut img = match decode_oriented(reader) {
-        Ok(img) => img,
-        Err(e) => {
-            stats.fail_count += 1;
-            emit_progress(app_handle, src_path, "failed", &decode_error(e.to_string()), 0, 0);
-            let _ = app_handle.emit("convert-stats", stats.clone());
-            return;
+    } else {
+        let reader = match ImageReader::open(&work_path)
+            .map_err(|e| format!("open_fail:{}", e))
+            .and_then(|r| r.with_guessed_format().map_err(|e| format!("open_fail:{}", e)))
+        {
+            Ok(r) => r,
+            Err(e) => {
+                stats.fail_count += 1;
+                emit_progress(app_handle, src_path, "failed", &e, 0, 0);
+                let _ = app_handle.emit("convert-stats", stats.clone());
+                return;
+            }
+        };
+
+        // 扩展名与实际内容不符 —— 真实世界极常见（微信 / 网页「另存为」、各类导出
+        // 工具都会产生），典型症状是「名为 .jpg 实为 PNG」，老版本按扩展名选解码器时
+        // 会报 `Illegal start bytes:8950` 这种**用户完全看不懂**的十六进制错误。
+        // 这里先把嗅探到的格式留档：万一后续解码仍失败（嗅探与解码器行为不一致、或
+        // 文件损坏），用它给出一条**可操作**的提示而不是裸错误串。
+        let sniffed_format = reader.format();
+
+        /// 把扩展名映射到 image 的格式枚举，供 mismatch 文案使用。
+        fn format_from_ext(ext: &str) -> Option<image::ImageFormat> {
+            match ext.to_ascii_lowercase().as_str() {
+                "jpg" | "jpeg" => Some(image::ImageFormat::Jpeg),
+                "png" => Some(image::ImageFormat::Png),
+                "webp" => Some(image::ImageFormat::WebP),
+                "gif" => Some(image::ImageFormat::Gif),
+                "bmp" => Some(image::ImageFormat::Bmp),
+                "tif" | "tiff" => Some(image::ImageFormat::Tiff),
+                _ => None,
+            }
         }
+        /// 格式枚举 → 稳定的短名（不用 Debug 的 `Jpeg`/`Png`，与前端词表对齐）。
+        fn format_slug(f: image::ImageFormat) -> &'static str {
+            match f {
+                image::ImageFormat::Jpeg => "jpeg",
+                image::ImageFormat::Png => "png",
+                image::ImageFormat::WebP => "webp",
+                image::ImageFormat::Gif => "gif",
+                image::ImageFormat::Bmp => "bmp",
+                image::ImageFormat::Tiff => "tiff",
+                _ => "unknown",
+            }
+        }
+
+        // 解码失败时决定用哪条文案：扩展名与内容不符时给可操作提示，否则给原始错误。
+        let decode_error = |e: String| -> String {
+            let ext = work_path
+                .extension()
+                .and_then(|x| x.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            // 嗅探优先；嗅探为 None 时退回按扩展名判断（文件可能连头都读不出来）
+            let actual = sniffed_format.or_else(|| format_from_ext(&ext));
+            match actual {
+                Some(f) if format_from_ext(&ext).is_some_and(|x| x != f) => {
+                    // 扩展名说 A、内容是 B —— 用户改个扩展名就能用，必须说清楚
+                    format!(
+                        "ext_mismatch:{}:{}",
+                        format_slug(f),
+                        ext
+                    )
+                }
+                _ => format!("decode_fail:{e}"),
+            }
+        };
+        // EXIF 方向：image 不会自动应用，必须手动，否则 iPhone 竖拍导出后全部横躺（P0-21）。
+        // 图形界面与命令行共用 decode_oriented —— P0-21 当年只修了界面那条路，
+        // 命令行自己 decode()，同一张图界面是正的、脚本是躺的（2026-11-26 实测 4/4 全躺）。
+        let mut img = match decode_oriented(reader) {
+            Ok(img) => img,
+            Err(e) => {
+                stats.fail_count += 1;
+                emit_progress(app_handle, src_path, "failed", &decode_error(e.to_string()), 0, 0);
+                let _ = app_handle.emit("convert-stats", stats.clone());
+                return;
+            }
+        };
     };
 
     // 解码是最大的单文件耗时点；取消赶在这里就不要再编码、更不要写盘。
@@ -850,7 +1114,12 @@ fn convert_single_file(
     // 产出比原图大都没有写盘的意义：跳过并计入 skipped，不再谎报成功。
     // 这条只对 webp 成立 —— 产品叫 Pic2WebP，用户要的就是变小；选 AVIF 时用户要的是
     // **换格式**，webp→avif 变大是正常的，按旧规则跳过等于点了转换却什么都没发生。
-    if out_ext == "webp" && new_size >= original_size && original_size > 0 {
+    //
+    // HEIC 同理、而且更极端：iPhone 的 HEIC 压缩率本来就比 WebP 高，同画质转出来
+    // 几乎必然变大（2 MB 的 HEIC 转 WebP 常见 3–4 MB）。用户把 HEIC 拖进来要的是
+    // 「浏览器打得开」「Windows 上看得见」，不是省那 1 MB。按旧规则这批会整批
+    // 落在「已跳过」，一个产物都不出 —— 看起来像功能坏了。
+    if out_ext == "webp" && !src_is_heic && new_size >= original_size && original_size > 0 {
         stats.skip_count += 1;
         stats.total_original += original_size;
         stats.total_converted += original_size;
@@ -1291,11 +1560,18 @@ pub fn run_cli(args: &[String]) {
         let original_size = std::fs::metadata(src).map(|m| m.len() as i64).unwrap_or(0);
         
         // Decode —— 走 decode_oriented，与图形界面同一条路（EXIF 方向要转正）。
-        let img = match ImageReader::open(src)
-            .map_err(|e| format!("open_fail:{}", e))
-            .and_then(|r| r.with_guessed_format().map_err(|e| format!("format_fail:{}", e)))
-            .and_then(|r| decode_oriented(r).map_err(|e| format!("decode_fail:{}", e)))
-        {
+        // HEIC 是唯一例外：image crate 里没有这条解码器，走 decode_heic（macOS
+        // 的 ImageIO）。两条路必须在这里就分岔，不能指望 with_guessed_format
+        // 认得出 ftyp 容器 —— 它认不出。
+        let decoded = if is_heic_source(path) {
+            decode_heic(path)
+        } else {
+            ImageReader::open(src)
+                .map_err(|e| format!("open_fail:{}", e))
+                .and_then(|r| r.with_guessed_format().map_err(|e| format!("format_fail:{}", e)))
+                .and_then(|r| decode_oriented(r).map_err(|e| format!("decode_fail:{}", e)))
+        };
+        let img = match decoded {
             Ok(img) => img,
             Err(e) => { eprintln!("  FAIL: {} — {}", src, e); fail += 1; continue; }
         };
@@ -1357,6 +1633,16 @@ static PENDING_DOCS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// ① 文件面板里能选、列表里也有，点转换却一个产物都不出；
 /// ② 双击 `.tif`（MSIX 与 Info.plist 都声明了这个后缀）只开出一个空窗口。
 /// 判据见 `tests/formats.test.mjs` 的「后端白名单要覆盖前端别名表」。
+///
+/// HEIC/HEIF 只在 macOS 上出现：解码靠系统 ImageIO，Windows 与 Linux 没有
+/// 对应能力（WIC 那条要额外背 HEVC 扩展，且装不装由用户决定，不可靠）。
+/// 与其让它们在面板里可选中再失败，不如从门表里就去掉 —— 前端
+/// `formats.js` 用同一套平台判断，两边始终一致。
+#[cfg(target_os = "macos")]
+const SUPPORTED_EXTS: [&str; 10] = [
+    "jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff", "heic", "heif",
+];
+#[cfg(not(target_os = "macos"))]
 const SUPPORTED_EXTS: [&str; 8] = ["jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff"];
 
 fn is_supported_path(path: &Path) -> bool {

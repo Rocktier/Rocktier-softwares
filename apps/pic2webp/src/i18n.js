@@ -1,5 +1,11 @@
 // ─── i18n: 中英双语模块（2026-10-13 起，全家收敛为 en/zh 两门）────────────────────────────────────────
 
+import { FORMAT_ALIASES } from "./formats.js";
+
+// 拖放区那行提示写死了格式清单，而 HEIC/HEIF 只有 macOS 版能收 —— 平台判断
+// 已经在 formats.js 里做过一次，这里直接问它，不要抄第二份后缀表。
+const HEIC_HINT = FORMAT_ALIASES.heic ? " / HEIC" : "";
+
 const LANGUAGES = [
   { code: "en", label: "English" },
   { code: "zh", label: "中文" },
@@ -13,7 +19,7 @@ const dict = {
     "theme-mode-light": "Light",
     "theme-mode-dark": "Dark",
     "dropzone-text": "Drop images here",
-    "dropzone-hint": "or click to select · JPG / PNG / GIF / BMP / TIFF / WebP",
+    "dropzone-hint": "or click to select · JPG / PNG / GIF / BMP / TIFF / WebP" + HEIC_HINT,
     "empty-hint": "Drop images here to start · WebP or AVIF output, processed locally",
     "empty-pick": "Choose images…",
     "file-count": "{n} file(s) selected",
@@ -106,6 +112,8 @@ const dict = {
     "msg-too-large": "Image too large ({e}), skipped",
     "msg-gif-fail": "Animated GIF conversion failed",
     "msg-format-fail": "Unrecognized image format: {e}",
+    "msg-heic-unsupported": "HEIC/HEIF is only supported in the macOS build. Convert it to JPEG first, or run Pic2WebP on a Mac.",
+    "msg-heic-fail": "Cannot decode this HEIC: the file may be damaged, or it is not really a HEIC.",
     "unsupported-dropped": "{n} unsupported file(s) ignored",
     "confirm-close": "Conversion in progress. Are you sure you want to quit?",
     "confirm-delete": "Source files will be deleted after conversion. This cannot be undone. Continue?",
@@ -174,7 +182,7 @@ const dict = {
     "theme-mode-light": "浅色",
     "theme-mode-dark": "深色",
     "dropzone-text": "拖拽图片到此处",
-    "dropzone-hint": "或点击选择文件 · 支持 JPG / PNG / GIF / BMP / TIFF / WebP",
+    "dropzone-hint": "或点击选择文件 · 支持 JPG / PNG / GIF / BMP / TIFF / WebP" + HEIC_HINT,
     "empty-hint": "拖入图片即可开始 · 输出 WebP 或 AVIF，本地处理不上传",
     "empty-pick": "选择图片…",
     "file-count": "已选择 {n} 个文件",
@@ -262,6 +270,8 @@ const dict = {
     "msg-too-large": "图片尺寸过大（{e}），已跳过",
     "msg-gif-fail": "动图 GIF 转换失败",
     "msg-format-fail": "图片格式无法识别：{e}",
+    "msg-heic-unsupported": "HEIC/HEIF 只有 macOS 版支持。请先转成 JPEG，或在 Mac 上使用本应用。",
+    "msg-heic-fail": "这个 HEIC 解不开：文件可能已损坏，或者根本不是 HEIC。",
     "unsupported-dropped": "已忽略 {n} 个不支持的文件",
     "confirm-close": "正在转换中，确定要退出吗？",
     "confirm-delete": "转换后将删除原始文件，此操作不可撤销。确定继续吗？",
@@ -451,6 +461,11 @@ export function translateBackendMessage(message) {
     { regex: /^too_large:(.+)$/, key: "msg-too-large", extract: (m) => ({ e: m[1] }) },
     { regex: /^gif_convert_fail$/, key: "msg-gif-fail" },
     { regex: /^format_fail:(.+)$/, key: "msg-format-fail", extract: (m) => ({ e: m[1] }) },
+    // HEIC 只在 macOS 上解得了。Windows 上万一有文件绕过了面板过滤（拖放、
+    // 命令行、文件关联），给一条说清楚「为什么不行、怎么办」的提示，
+    // 而不是把 heic_unsupported_platform 这个内部码甩到用户脸上。
+    { regex: /^heic_unsupported_platform$/, key: "msg-heic-unsupported" },
+    { regex: /^(heic_decode_fail|heic_open_fail)$/, key: "msg-heic-fail" },
     // 转换互斥锁被占用（lib.rs convert 入口）。正常点不到 —— 前端按钮已禁用 ——
     // 属防御路径，但防御路径也要说人话：重复点击时用户看到的是「已在转换」，
     // 而不是 ERR_ALREADY_CONVERTING 这种内部码。

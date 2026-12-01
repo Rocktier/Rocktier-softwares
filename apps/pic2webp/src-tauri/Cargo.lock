@@ -2990,6 +2990,8 @@ name = "pic2webp"
 version = "1.10.3"
 dependencies = [
  "base64 0.22.1",
+ "core-foundation",
+ "core-foundation-sys",
  "ed25519-dalek",
  "fs2",
  "image",

@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
-import { DIALOG_IMAGE_EXTENSIONS, FORMAT_ALIASES } from "../src/formats.js";
+import { DIALOG_IMAGE_EXTENSIONS, FORMAT_ALIASES, formatAliasesFor } from "../src/formats.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "..");
@@ -155,3 +155,60 @@ test("命令行与图形界面必须走同一个解码入口（EXIF 方向只修
   );
 });
 
+
+/**
+ * 后端 `SUPPORTED_EXTS` 有两条 cfg 分支（macOS 多 heic/heif）。这里按分支取值，
+ * 免得「测试读到的只是排在前面的那一条」这种假绿。
+ */
+function backendExtsFor(platform) {
+  const lib = readFileSync(join(repo, "src-tauri/src/lib.rs"), "utf8");
+  // 两条分支各写一条静态正则。拼动态正则的话，`cfg(...)` 里的括号与引号
+  // 每层转义都要数一遍，写错一次就是「测试永远绿」。
+  const re =
+    platform === "macos"
+      ? /#\[cfg\(target_os = "macos"\)\]\s*const SUPPORTED_EXTS:\s*\[&str;\s*\d+\]\s*=\s*\[([\s\S]*?)\];/
+      : /#\[cfg\(not\(target_os = "macos"\)\)\]\s*const SUPPORTED_EXTS:\s*\[&str;\s*\d+\]\s*=\s*\[([\s\S]*?)\];/;
+  const m = lib.match(re);
+  assert.ok(m, `src-tauri/src/lib.rs 里找不到 cfg(${platform}) 分支的 SUPPORTED_EXTS`);
+  return m[1].split(",").map((x) => x.trim().replace(/^"|"$/g, "")).filter(Boolean);
+}
+
+/**
+ * 2026-12-01：HEIC/HEIF 走 macOS 的 ImageIO（lib.rs 的 decode_heic），
+ * image crate 里根本没有这条解码器。所以「哪些平台收 heic」这件事
+ * 在前端面板和后端门表里必须是同一个答案：
+ * macOS 两边都收；Windows 两边都不收 —— 只改一边就是「能选中、必然失败」，
+ * 那比不支持更糟。
+ */
+test("HEIC/HEIF 的平台边界：前端面板与后端门表必须一致", () => {
+  const macUA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15";
+  const winUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
+
+  assert.deepEqual(formatAliasesFor(macUA).heic, ["heic", "heif"], "macOS 上面板必须认 .heic/.heif");
+  assert.equal(formatAliasesFor(winUA).heic, undefined, "Windows 上面板不该出现 heic（后端给不了）");
+
+  const macBackend = backendExtsFor("macos");
+  const otherBackend = backendExtsFor("other");
+  assert.ok(macBackend.includes("heic"), "macOS 后端门表缺 heic —— 拖进来会被静默丢弃");
+  assert.ok(macBackend.includes("heif"), "macOS 后端门表缺 heif");
+  assert.ok(!otherBackend.includes("heic"), "非 macOS 后端门表不该有 heic");
+});
+
+/**
+ * HEIC 解码不许引 C 依赖：家族规矩是不碰 C 工具链（MSIX 与 MAS 的签名、
+ * 沙盒都靠这一条）。core-foundation 必须是 macOS 专属目标段里的依赖 ——
+ * 一旦被挪进 `[dependencies]`，三个平台都会开始编它。
+ */
+test("core-foundation 只能在 macOS 目标段，不能进通用依赖", () => {
+  const cargo = readFileSync(join(repo, "src-tauri/Cargo.toml"), "utf8");
+  const general = cargo.split(/^\[/m).find((sec) => sec.startsWith("dependencies]")) || "";
+  assert.ok(
+    !/^core-foundation\s*=/m.test(general),
+    "core-foundation 出现在通用 [dependencies] 里 —— Windows/Linux 构建会跟着编",
+  );
+  assert.match(
+    cargo,
+    /\[target\.'cfg\(target_os = "macos"\)'\.dependencies\][\s\S]*?core-foundation\s*=/,
+    "macOS 目标段里没找到 core-foundation，HEIC 解不了",
+  );
+});

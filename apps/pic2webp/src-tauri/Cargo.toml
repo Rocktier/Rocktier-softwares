@@ -53,3 +53,13 @@ ravif = { version = "0.11", default-features = false }
 
 [target.'cfg(not(all(target_arch = "aarch64", target_os = "windows")))'.dependencies]
 ravif = "0.11"
+
+# HEIC 解码：macOS 走系统 ImageIO/CoreGraphics，只用到 CFURL / CFDictionary
+# 这几个基础类型，所以只引 core-foundation（Apple 官方维护，无 C 工具链）。
+# sys 那层单独列出来是因为 `CFRelease` 在它里面 —— core-foundation 的 safewrapper
+# 不重导出这个函数，而每个文件泄漏一个 CGImageSource 在批量转换里会攒成真问题。
+# 版本跟着 core-foundation 0.10 走（它依赖 0.8）。
+# 其它平台一律不引 —— lib.rs 里的 decode_heic 在那边的实现是直接报不支持。
+[target.'cfg(target_os = "macos")'.dependencies]
+core-foundation = "0.10"
+core-foundation-sys = "0.8"
