@@ -1082,7 +1082,7 @@ fn convert_single_file(
         // EXIF 方向：image 不会自动应用，必须手动，否则 iPhone 竖拍导出后全部横躺（P0-21）。
         // 图形界面与命令行共用 decode_oriented —— P0-21 当年只修了界面那条路，
         // 命令行自己 decode()，同一张图界面是正的、脚本是躺的（2026-11-26 实测 4/4 全躺）。
-        let mut img = match decode_oriented(reader) {
+        match decode_oriented(reader) {
             Ok(img) => img,
             Err(e) => {
                 stats.fail_count += 1;
