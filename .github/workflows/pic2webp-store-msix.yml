@@ -91,20 +91,43 @@ jobs:
       - name: Verify store package (x64 + arm64 bundle)
         run: |
           set -euo pipefail
+          echo "▸ 1/6 收集产物"
+          rm -rf artifacts
           mkdir -p artifacts
           # 不吞错误：产物找不到就让 CI 红，不静默上传空目录。
-          find apps/pic2webp/src-tauri/target/msix -maxdepth 1 \( -name '*.msix' -o -name '*.msixbundle' \) \
-            -exec cp {} artifacts/ \;
+          # 用 glob 而不是 `find ... -exec`：Git Bash 的 find 在环境变量较多时
+          # 会以「environment is too large for exec()」直接退出，而 runner 把它
+          # 报成一句没有输出的 `exit code 9`（2026-12-02 排查结论）。
+          copied=0
+          for f in apps/pic2webp/src-tauri/target/msix/*.msix apps/pic2webp/src-tauri/target/msix/*.msixbundle; do
+            if [ -e "$f" ]; then
+              cp "$f" artifacts/
+              copied=$((copied + 1))
+            fi
+          done
+          echo "  复制 $copied 个文件"
+          test "$copied" -eq 3 || {
+            echo "::error::期望 3 个产物（x64 + arm64 两个 msix，加一个 msixbundle），实际 $copied"; exit 1; }
 
           # 多架构断言（2026-11-25）：以前只装 x64，msixbundle 里就一份包，arm64 机靠仿真。
           # 两个 msix 缺一即红 —— 不做「有几份传几份」的宽容，否则退回单架构也照样绿。
-          msix_count=$(find artifacts -name '*.msix' -not -name '*.msixbundle' | wc -l | tr -d ' ')
+          echo "▸ 2/6 数包"
+          msix_count=0
+          for f in artifacts/*.msix; do
+            if [ -e "$f" ]; then msix_count=$((msix_count + 1)); fi
+          done
           test "$msix_count" -eq 2 || {
-            echo "::error::期望 2 个 .msix（x64 + arm64），实际 $msix_count"; exit 1; }
-          bundle_count=$(find artifacts -name '*.msixbundle' | wc -l | tr -d ' ')
+            echo "::error::期望 2 个 .msix（x64 + arm64），实际 ${msix_count}"; exit 1; }
+          bundle_count=0
+          for f in artifacts/*.msixbundle; do
+            if [ -e "$f" ]; then bundle_count=$((bundle_count + 1)); fi
+          done
           test "$bundle_count" -eq 1 || {
             echo "::error::期望 1 个 .msixbundle，实际 ${bundle_count}（--arch 是否漏了 arm64？）"; exit 1; }
 
+          echo "▸ 3/6 读版本与扩展名清单"
+          command -v unzip >/dev/null 2>&1 || {
+            echo "::error::runner 上没有 unzip，无法解包 AppxManifest"; exit 1; }
           VERSION=$(node -p "require('./apps/pic2webp/src-tauri/tauri.conf.json').version")
 
           # 配置里声明的每个扩展名都必须在清单里真的出现（2026-11-25）：
@@ -118,8 +141,10 @@ jobs:
             console.log(exts.join("\n"));
           ' > artifacts/expected-exts.txt
 
+          echo "▸ 4/6 解包并逐包断言清单"
           seen_arch=""
-          for pkg in $(find artifacts -name '*.msix' -not -name '*.msixbundle'); do
+          for pkg in artifacts/*.msix; do
+            [ -e "$pkg" ] || continue
             base=$(basename "$pkg" .msix)
             m="artifacts/manifest-${base}.xml"
             unzip -p "$pkg" AppxManifest.xml > "$m"
@@ -144,12 +169,14 @@ jobs:
             done < artifacts/expected-exts.txt
           done
 
+          echo "▸ 5/6 核架构齐全"
           echo "$seen_arch" | grep -qw x64 || {
             echo "::error::bundle 里没有 x64 包（seen:${seen_arch}）"; exit 1; }
           echo "$seen_arch" | grep -qw arm64 || {
             echo "::error::bundle 里没有 arm64 包（seen:${seen_arch}）"; exit 1; }
-          echo "file associations per package: $(wc -l < artifacts/expected-exts.txt)"
+          echo "  file associations per package: $(wc -l < artifacts/expected-exts.txt)"
 
+          echo "▸ 6/6 写渠道标记"
           printf 'ROCKTIER_CHANNEL=store\nIdentity Name=Rocktier.RocktierPic2WebP\nArchitectures=x64,arm64\n' \
             > artifacts/STORE-CHANNEL.txt
           ls -la artifacts
