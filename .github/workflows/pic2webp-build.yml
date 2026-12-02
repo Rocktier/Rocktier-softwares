@@ -145,6 +145,11 @@ jobs:
       # clean 会连 NSIS 一起删掉，故先把 NSIS 挪进 artifacts/ 再 clean。
       - name: Stash NSIS before channel switch (Windows)
         if: matrix.os == 'windows'
+        # 必须显式指定 bash：windows-latest 的默认 shell 是 pwsh，
+        # 而这段是 bash 语法。不加时 PowerShell 把 `set -euo pipefail`
+        # 当命令解析，报 "A parameter cannot be found that matches
+        # parameter name 'euo'"（2026-12-02 run 46819606236 实测）。
+        shell: bash
         run: |
           set -euo pipefail
           mkdir -p artifacts
@@ -158,6 +163,9 @@ jobs:
         env:
           ROCKTIER_CHANNEL: store
         working-directory: apps/pic2webp
+        # 同上：bash 语法 + pwsh 默认 shell 会挂。这一段上次因为前一步先红
+        # 没跑到，但同样是错的。
+        shell: bash
         run: |
           set -euo pipefail
           cargo clean
