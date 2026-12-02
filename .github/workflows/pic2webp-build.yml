@@ -165,10 +165,13 @@ jobs:
         working-directory: apps/pic2webp
         # 同上：bash 语法 + pwsh 默认 shell 会挂。这一段上次因为前一步先红
         # 没跑到，但同样是错的。
+        # `cargo clean` 必须带 manifest-path：working-directory 是 apps/pic2webp，
+        # 那里只有 package.json，Cargo.toml 在 src-tauri/ 下（run 46820902698 实测
+        # 报 "could not find Cargo.toml in ... or any parent directory"）。
         shell: bash
         run: |
           set -euo pipefail
-          cargo clean
+          cargo clean --manifest-path src-tauri/Cargo.toml
           npm run tauri:windows:build
 
       # ──────────────────────────────────────────────
