@@ -21,7 +21,10 @@ permissions:
 jobs:
   smoke:
     name: macOS signing smoke
-    runs-on: macos-14
+    # macos-14 在这个账号上解析成 'macos-14-arm64-us-default'，直接报
+    # 「The configuration ... is not supported」—— 之前「dispatch 会被反复 cancel」
+    # 的真因就是这个（2026-12-02 实测，run 46894056016）。用 macos-latest。
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
