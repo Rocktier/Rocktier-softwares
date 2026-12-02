@@ -897,11 +897,9 @@ button:focus-visible, select:focus-visible, input:focus-visible,
   text-underline-offset: 2px;
 }
 .fail-more-btn:hover { color: var(--text-primary); }
-.fail-more-btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 3px;
-}
+/* 焦点环不单独写：它是 <button>，全局 `button:focus-visible` 已经给了
+   --focus-ring + offset。这里再写一份不仅重复，还会绕过统一 ring token
+   （elevation 闸门 2026-12-02 就是这么报红的）。 */
 
 /* ───────── 空格预览浮层 ───────── */
 .ql-overlay {

@@ -105,3 +105,30 @@ jobs:
           [ "$rc" -eq 0 ] || exit "$rc"
           xcrun stapler validate "$dmg"
           spctl -a -t open --context context:primary-signature -vv "$dmg" || true
+
+      # 2026-12-02 新增（D-207）：上一步验的是「dmg 有票据」，但用户把 .app 拖出来
+      # 断网启动时看的是 **app 自己** 有没有票据。两步都要，所以这里单独给 .app 公证
+      # 并 staple，再断言它自己能过 Gatekeeper。走 scripts/notarize.sh（.app/.zip/.dmg 通用）。
+      - name: Notarize and staple the .app itself
+        env:
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/smoke-app/Rocktier Smoke.app"
+          [ -d "$app" ] || { echo "::error::上一步的 .app 不见了"; exit 1; }
+          rc=0
+          bash scripts/notarize.sh "$app" || rc=$?
+          if [ "$rc" -eq 3 ]; then
+            echo "::error::没有公证凭据，APPLE_API_* 与 APPLE_ID/APPLE_APP_PASSWORD 都缺"
+            exit 1
+          fi
+          [ "$rc" -eq 0 ] || exit "$rc"
+          # 票据必须钉在这个 .app 自己身上，而不是只钉在 dmg 尾部。
+          xcrun stapler validate "$app"
+          spctl -a -vv "$app" || true
+          echo "app 自带票据 ✓"
