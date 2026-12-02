@@ -421,7 +421,14 @@ button:focus-visible, select:focus-visible, input:focus-visible,
   font-size: 11px;
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  /* 两行上限而不是一刀切省略号：跳过原因、错误串在 160pt 卡片里常超 40 字符，
+     nowrap 只剩「WebP not smaller, sk…」，等于给了原因又没给（D-214 ②）。 */
+  line-height: 1.35;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 /* 状态行只在非待机时出现：待机的瓦片只留名字，界面不吵 */
 .file-status {

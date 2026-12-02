@@ -290,3 +290,60 @@ test("底栏主按钮 height 必须为 30px（与空态 CTA 同高，层级正�
   assert.ok(m, "找不到 .btn-primary 规则");
   assert.match(m[1], /height:\s*30px/, "主按钮仍是 24px，次操作比主操作还高");
 });
+
+// ─── 2026-12-02 D-214 ②③：跳过要说清原因，变大不许叫「Saved」──────
+// 装机跑真实 HEIC 时暴露：①三种成因（更大 / 超体积 / 超像素）全渲染成同一句
+// 「WebP not smaller, skipped」；②无损 HEIC 2.4 MB→11 MB 界面写 `Saved 11055 KB`，
+// 语义方向反了。判据只看源码文本，零依赖。
+
+const rust = read("src-tauri/src/lib.rs");
+
+test("跳过必须分因：后端不许再发裸 \"skipped\" reason", () => {
+  assert.doesNotMatch(
+    rust,
+    /emit_progress\(app_handle,\s*src_path,\s*"skipped",\s*"skipped"/,
+    "还有跳过路径复用裸 \"skipped\"，用户看不出是哪种原因",
+  );
+  assert.match(rust, /"skipped_bigger"/, "缺「产出更大」的跳过原因");
+  assert.match(rust, /"skipped_same_file"/, "缺「输出即源文件」的跳过原因");
+});
+
+test("三种跳过原因各配中英词条", () => {
+  for (const key of ["msg-skipped-bigger", "msg-skipped-same"]) {
+    const hits = [...i18n.matchAll(new RegExp(`"${key}":\\s*"`, "g"))];
+    assert.equal(hits.length, 2, `${key} 中英词条不齐（${hits.length} 条）`);
+  }
+});
+
+test("跳过文案要能一屏看全：英文不超过 40 字符", () => {
+  for (const key of ["msg-skipped", "msg-skipped-bigger", "msg-skipped-same"]) {
+    const m = i18n.match(new RegExp(`"${key}":\\s*"([^"]+)"`));
+    assert.ok(m, `缺词条 ${key}`);
+    assert.ok(m[1].length <= 40, `${key} 长 ${m[1].length} 字符，卡片里会被截断`);
+  }
+});
+
+test("变大时不许说 Saved：后端要发 grew 前缀且 delta 不许 clamp 成 0", () => {
+  assert.match(rust, /"grew:\{\}kb"/, "后端没有 grew 消息前缀");
+  assert.doesNotMatch(rust, /saved_bytes\s*=\s*\(original_size\s*-\s*new_size\)\.max\(0\)/,
+    "delta 被 max(0) 吃掉，前端拿不到「变大了多少」");
+});
+
+test("变大时瓦片显示 原图 → 产物 + 加号徽标", () => {
+  const i = app.indexOf("function pctBadge");
+  assert.ok(i !== -1, "找不到 pctBadge");
+  const fn = app.slice(i, i + 600);
+  assert.match(fn, /savedPct\s*<\s*0/, "pctBadge 没处理负百分比");
+  assert.match(fn, /\+\$\{/, "变大没有 +N% 的加号徽标");
+  const j = app.indexOf("function sizeLineText");
+  assert.ok(j !== -1, "找不到 sizeLineText");
+  assert.match(app.slice(j, j + 700), /savedBytes\s*<\s*0|savedBytes\s*!==\s*0/,
+    "sizeLineText 只认正 delta，变大时落回 message 分支");
+});
+
+test("状态行允许两行，长了不再一刀切掉", () => {
+  const m = css.match(/\.file-size\s*\{([^}]*)\}/);
+  assert.ok(m, "找不到 .file-size 规则");
+  assert.doesNotMatch(m[1], /white-space:\s*nowrap/, "仍是 nowrap，长文案必然被省略号吃掉");
+  assert.match(css, /-webkit-line-clamp:\s*2/, "没有两行上限");
+});

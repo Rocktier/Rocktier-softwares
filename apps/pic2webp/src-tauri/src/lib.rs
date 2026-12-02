@@ -975,7 +975,7 @@ fn convert_single_file(
         stats.skip_count += 1;
         stats.total_original += original_size;
         stats.total_converted += original_size;
-        emit_progress(app_handle, src_path, "skipped", "skipped", 0, 0);
+        emit_progress(app_handle, src_path, "skipped", "skipped_same_file", 0, 0);
         let _ = app_handle.emit("convert-stats", stats.clone());
         return;
     }
@@ -1141,7 +1141,7 @@ fn convert_single_file(
         stats.skip_count += 1;
         stats.total_original += original_size;
         stats.total_converted += original_size;
-        emit_progress(app_handle, src_path, "skipped", "skipped", 0, 0);
+        emit_progress(app_handle, src_path, "skipped", "skipped_bigger", 0, 0);
     } else if let Err(e) = write_atomically(&output_str, &encoded_mem) {
         stats.fail_count += 1;
         emit_progress(app_handle, src_path, "failed", &format!("write_fail:{}", e), 0, 0);
@@ -1152,10 +1152,19 @@ fn convert_single_file(
         let same_as_source = is_same_file(src_path, Path::new(&output_str));
         stats.total_original += original_size;
         stats.total_converted += new_size;
-        let saved_bytes = (original_size - new_size).max(0);
+        // delta 必须**有符号**：HEIC/AVIF 这类「本来就会变大」的路径走不到上面的
+        // skipped_bigger 分支，会真的写盘成功。旧代码 max(0) 把负增量抹成 0，
+        // 前端于是退回 message 分支显示 `Saved 11055 KB` —— 2.4 MB 变 11 MB 却
+        // 报「省了 11 MB」，方向完全反了（D-214 ③）。负数一路传到前端，
+        // 由 sizeLineText 渲染成 `原图 → 产物`、pctBadge 渲染成 `+N%`。
+        let saved_bytes = original_size - new_size;
         let saved_pct = if original_size > 0 { (saved_bytes * 100 / original_size) as i32 } else { 0 };
         stats.success_count += 1;
-        let done_msg = format!("saved:{}kb", new_size / 1024);
+        let done_msg = if saved_bytes >= 0 {
+            format!("saved:{}kb", new_size / 1024)
+        } else {
+            format!("grew:{}kb", new_size / 1024)
+        };
         emit_progress(app_handle, src_path, "done", &done_msg, saved_bytes, saved_pct);
 
         if request.delete_source && !same_as_source

@@ -315,8 +315,12 @@ function folderNote(f) {
 
 function sizeLineText(f) {
   if (f.isFolder) return folderNote(f);
-  if (f.savedBytes > 0 && f.size > 0 && f.size > f.savedBytes) {
-    return `${formatBytes(f.size)} → ${formatBytes(f.size - f.savedBytes)}`;
+  // 正负都要显示「原图 → 产物」：变大时 savedBytes 是负数（后端不再 max(0)
+  // 抹平），`size - savedBytes` 依然等于真实产物大小。旧代码只认正数，
+  // 变大时落回 message 分支，把 11 MB 的产物写成 `Saved 11055 KB`（D-214 ③）。
+  if (f.size > 0 && f.savedBytes !== 0) {
+    const out = f.size - f.savedBytes;
+    if (out > 0) return `${formatBytes(f.size)} → ${formatBytes(out)}`;
   }
   if (f.savedBytes > 0) return t("saved-bytes", { size: formatBytes(f.savedBytes) });
   if (f.message) return translateBackendMessage(f.message) || "";
@@ -325,8 +329,10 @@ function sizeLineText(f) {
 }
 
 // 缩略图角标（设计稿签名元素）：完成后一枚 −N%；待转/跳过是中性灰状态字。
+// 产物比原图大时给 `+N%`，绝不能用负号冒充「省了」（D-214 ③）。
 function pctBadge(f) {
   if (f.isFolder) return null;
+  if (f.savedPct < 0) return { cls: "pct-badge", text: `+${Math.abs(f.savedPct)}%` };
   if (f.savedPct > 0) return { cls: "pct-badge", text: `−${f.savedPct}%` };
   if (f.status === "skipped") return { cls: "pct-badge muted", text: t("badge-skipped") };
   if (f.status === "pending" || f.status === "converting") {
@@ -447,7 +453,7 @@ function renderFiles() {
       </div>
       <div class="file-meta">
         <div class="file-name" title="${esc(name)}">${esc(name)}</div>
-        <div class="file-size">${esc(sizeLineText(f))}</div>
+        <div class="file-size" title="${esc(sizeLineText(f))}">${esc(sizeLineText(f))}</div>
         ${statusHtml(f)}
       </div>
       ${retryBtn}
