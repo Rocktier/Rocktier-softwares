@@ -1674,7 +1674,37 @@ fn initial_file(state: State<InitialFile>) -> Option<String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app = tauri::Builder::default()
+    // 单实例（2026-12-02）：第二个实例与第一个共用同一个 EBWebView 用户数据目录，
+    // WebView2 会初始化失败 —— Windows 安装版实测：第二次启动的窗口停在 160x28、
+    // JS 完全不执行、点关闭（WM_CLOSE / SC_CLOSE / CloseWindow / Alt+F4）毫无反应，
+    // 只能 taskkill。改成把 argv 转交给已运行实例，并把它唤到前台。
+    #[cfg(desktop)]
+    let builder = tauri::Builder::default().plugin(tauri_plugin_single_instance::init(
+        |app, argv, _cwd| {
+            if let Some(win) = app.get_webview_window("main") {
+                let _ = win.unminimize();
+                let _ = win.show();
+                let _ = win.set_focus();
+            }
+            if let Some(path) = argv
+                .iter()
+                .skip(1)
+                .find(|a| is_supported_path(Path::new(a)))
+            {
+                if let Some(state) = app.try_state::<InitialFile>()
+                    && let Ok(mut slot) = state.0.lock()
+                {
+                    *slot = Some(path.clone());
+                }
+                // 热启动走 open-file：前端 src/app.js 已在 listen 这个事件。
+                let _ = app.emit("open-file", path);
+            }
+        },
+    ));
+    #[cfg(not(desktop))]
+    let builder = tauri::Builder::default();
+
+    let app = builder
         .on_menu_event(|app, event| {
             // 菜单「退出」走窗口关闭，而不是 app.exit：后者绕过 CloseRequested 守卫，
             // 转换进行中会连问都不问就退。取不到窗口时用 app.exit 兜底，保证不是死键。
@@ -1714,6 +1744,22 @@ pub fn run() {
                 let _ = LICENSE_DIR.set(dir);
             }
             let _ = APP_HANDLE.set(app.handle().clone());
+            // 兜底（2026-12-02 Windows 实测）：窗口尺寸恢复 / WebView2 初始化异常时
+            // 会得到 160x28 这种远小于 minWidth(640)/minHeight(440) 的窗口 —— 渲染区
+            // 接近 0，JS 不执行，用户看到一个既没内容也关不掉的空壳。这里钳回配置尺寸，
+            // 让窗口至少是可用的；真正的原因（WebView2 起不来）由单实例插件挡在前面。
+            if let Some(win) = app.get_webview_window("main")
+                && let Ok(size) = win.inner_size()
+            {
+                let sf = win.scale_factor().unwrap_or(1.0);
+                let (w, h) = (f64::from(size.width) / sf, f64::from(size.height) / sf);
+                if w < 640.0 || h < 440.0 {
+                    let _ = win.set_size(tauri::Size::Logical(tauri::LogicalSize::new(
+                        860.0_f64.max(w),
+                        620.0_f64.max(h),
+                    )));
+                }
+            }
             // 双击关联图片冷启动（Windows/Linux）：argv 里的路径先缓冲起来。
             app.manage(InitialFile(Mutex::new(file_from_args())));
             // tao#1235：把冷启动队列里的文档搬进托管状态（setup 晚于

@@ -137,6 +137,20 @@ jobs:
         run: npm run tauri build
 
       # 微软商店包：tauri-windows-bundle 读取 apps/pic2webp/src-tauri/gen/windows/（清单模板 + 自有磁贴）
+      #
+      # 渠道常量坑（2026-12-02）：ROCKTIER_CHANNEL 是 option_env! 编译期常量，cargo 不因
+      # 环境变量变化重编。上一步 npm run tauri build 已经用 direct 渠道（带自研试用墙）
+      # 编好了二进制，这一步只加 env 是**静默复用那份 direct 二进制** —— 产出的包名叫
+      # "微软商店包"、实际带付费墙，商店 10.8.2 / 10.8.4 会拒。所以必须先 cargo clean。
+      # clean 会连 NSIS 一起删掉，故先把 NSIS 挪进 artifacts/ 再 clean。
+      - name: Stash NSIS before channel switch (Windows)
+        if: matrix.os == 'windows'
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          cp apps/pic2webp/src-tauri/target/release/bundle/nsis/*.exe artifacts/
+          ls -l artifacts/
+
       - name: Build MSIX for Microsoft Store (Windows)
         if: matrix.os == 'windows'
         # 商店渠道固定 ROCKTIER_CHANNEL=store：不开自研试用拦截（微软 10.8.2 / 10.8.4），
@@ -144,7 +158,10 @@ jobs:
         env:
           ROCKTIER_CHANNEL: store
         working-directory: apps/pic2webp
-        run: npm run tauri:windows:build
+        run: |
+          set -euo pipefail
+          cargo clean
+          npm run tauri:windows:build
 
       # ──────────────────────────────────────────────
       #  测试构建产物上传 (main 分支)
@@ -163,7 +180,7 @@ jobs:
         with:
           name: Pic2WebP-windows-x64
           path: |
-            apps/pic2webp/src-tauri/target/release/bundle/nsis/*.exe
+            artifacts/*.exe
             apps/pic2webp/src-tauri/target/msix/*.msix*
           if-no-files-found: error
 
