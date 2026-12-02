@@ -946,8 +946,7 @@ fn convert_single_file(
 
     // ── Build output filename & path ──
     let out_ext = output_ext(request);
-    let filename = build_output_name(stem, out_ext, &request.naming_mode, quality);
-    let output_path = dedup_output_path(build_output_path(&filename, request, parent, src_path), used_outputs);
+    let output_path = resolve_output_path(src_path, stem, request, parent, quality, used_outputs);
     let output_str = output_path.to_string_lossy().to_string();
 
     let work_path = Path::new(src_path).to_path_buf();
@@ -957,6 +956,7 @@ fn convert_single_file(
     // 继续走就是拿用户的原始文件做一次不可逆的重编码（还可能是无损→有损），
     // 而且没有任何退路。在写盘之前直接跳过——旧代码只在写完之后才用
     // `same_as_source` 阻止删源，那时原件已经被覆盖了。
+    // 非 overwrite 的撞名已在上面改名绕过，能走到这里的只剩 overwrite。
     if is_same_file(src_path, &output_path) {
         stats.skip_count += 1;
         stats.total_original += original_size;
@@ -1272,6 +1272,38 @@ fn is_same_file(a: &str, b: &Path) -> bool {
         if cfg!(target_os = "windows") { s.to_lowercase() } else { s }
     };
     norm(a) == norm(&b.to_string_lossy())
+}
+
+/// 决定这一张的最终输出路径：命名规则 → 撞源改名 → 同批去重。
+///
+/// 为什么要单独成一段：`basename`（GUI 写死的模式）+ 同目录 + `.webp` 输入时，
+/// 命名规则算出来的就是源文件本身。旧代码把这种情况直接送进「输出即源文件」的
+/// 跳过分支，于是**所有** .webp 输入在默认设置下一个产物都不出 —— 2026-12-02
+/// 用户报的「导入 webp 之后不管有没有压缩必要都不压缩」就是这一条。
+///
+/// 现在的分工：撞名就退让成 `photo-webp.webp` 继续转，原件不动；`overwrite`
+/// 相反，那是用户明确要覆盖，仍交给调用方跳过（拿原件做不可逆重编码的风险不改）。
+/// 判据见 tests 里 `webp_input_does_not_overwrite_itself`。
+fn resolve_output_path(
+    src_path: &str,
+    stem: &str,
+    request: &ConvertRequest,
+    parent: &Path,
+    quality: i32,
+    used_outputs: &mut std::collections::HashSet<String>,
+) -> PathBuf {
+    let out_ext = output_ext(request);
+    let filename = build_output_name(stem, out_ext, &request.naming_mode, quality);
+    let mut path = build_output_path(&filename, request, parent, src_path);
+
+    if request.naming_mode != "overwrite" && is_same_file(src_path, &path) {
+        let alt = build_output_name(stem, out_ext, "webp-suffix", quality);
+        path = build_output_path(&alt, request, parent, src_path);
+    }
+
+    // 去重放在改名之后：先 dedup 会把撞名的那个名字占进 used 集合，
+    // 同批里另一张 `photo.jpg` 明明能正常出 `photo.webp`，却会被挤成 `photo-2.webp`。
+    dedup_output_path(path, used_outputs)
 }
 
 fn build_output_name(stem: &str, ext: &str, naming_mode: &str, quality: i32) -> String {
@@ -1852,6 +1884,61 @@ fn build_menu(app: tauri::AppHandle, lang: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 2026-12-02 用户报「导入 webp 之后不管有没有压缩必要都不压缩」的回归钉子。
+    ///
+    /// GUI 的命名模式写死 `basename`，`.webp` 输入算出来的输出就是它自己，
+    /// 旧代码在写盘前直接跳过 —— 整类输入零产出。这里钉住「必须退让改名」。
+    #[test]
+    fn webp_input_does_not_overwrite_itself() {
+        let mut used = std::collections::HashSet::new();
+        let req = ConvertRequest {
+            naming_mode: "basename".into(),
+            quality: 80,
+            ..Default::default()
+        };
+        let parent = Path::new("/tmp/rt-resolve-test");
+        let src = "/tmp/rt-resolve-test/photo.webp";
+        let out = resolve_output_path(src, "photo", &req, parent, 80, &mut used);
+        assert_eq!(
+            out.file_name().and_then(|n| n.to_str()),
+            Some("photo-webp.webp"),
+            "basename + .webp 输入必须退让改名，否则会被当成「输出即源文件」跳过"
+        );
+        assert!(!is_same_file(src, &out), "改名后的输出不能仍是源文件");
+    }
+
+    /// 非同行扩展名输入不受影响：`photo.jpg` 照旧产出 `photo.webp`。
+    #[test]
+    fn other_extensions_keep_their_basename() {
+        let mut used = std::collections::HashSet::new();
+        let req = ConvertRequest {
+            naming_mode: "basename".into(),
+            quality: 80,
+            ..Default::default()
+        };
+        let parent = Path::new("/tmp/rt-resolve-test");
+        let out = resolve_output_path("/tmp/rt-resolve-test/photo.jpg", "photo", &req, parent, 80, &mut used);
+        assert_eq!(out.file_name().and_then(|n| n.to_str()), Some("photo.webp"));
+    }
+
+    /// `overwrite` 是用户明确要求覆盖，仍指向源文件（由调用方跳过写盘）。
+    #[test]
+    fn overwrite_mode_still_targets_the_source() {
+        let mut used = std::collections::HashSet::new();
+        let req = ConvertRequest {
+            naming_mode: "overwrite".into(),
+            quality: 80,
+            ..Default::default()
+        };
+        let parent = Path::new("/tmp/rt-resolve-test");
+        let src = "/tmp/rt-resolve-test/photo.webp";
+        let out = resolve_output_path(src, "photo", &req, parent, 80, &mut used);
+        assert!(
+            is_same_file(src, &out),
+            "overwrite 模式仍指向源文件，不可逆重编码的风险交给调用方回避"
+        );
+    }
 
     #[test]
     fn disk_probe_walks_up_from_missing_path() {
