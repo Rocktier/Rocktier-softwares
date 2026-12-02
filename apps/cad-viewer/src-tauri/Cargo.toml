@@ -44,7 +44,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # DXF files exported from Chinese AutoCAD are usually ANSI/GBK, not UTF-8.
 encoding_rs = "0.8"
-tauri-plugin-single-instance = "2.4.4"
+# ~2.4.4：2.5.x 要求 tauri >= 2.12，会把各款 tauri 顶上去并拖出 windows-core 双版本
+# （D-217）。八款写法必须一致，否则 family-deps 闸门报红。
+tauri-plugin-single-instance = "~2.4.4"
 # 授权回执的 Ed25519 离线验签（license.rs，FAMILY-LICENSE.md §2）
 ed25519-dalek = "2"
 
