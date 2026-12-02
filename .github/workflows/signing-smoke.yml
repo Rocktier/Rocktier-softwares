@@ -65,7 +65,10 @@ jobs:
           cp /bin/echo "$RUNNER_TEMP/probe"
           codesign -s "$identity" --options runtime --timestamp -fv "$RUNNER_TEMP/probe"
           codesign -dvvv "$RUNNER_TEMP/probe" 2>&1 | tee "$RUNNER_TEMP/probe.txt"
-          grep -q "Signature=Developer ID Application" "$RUNNER_TEMP/probe.txt"
+          # 2026-12-02 订正：`codesign -dvvv` 打的是 `Authority=Developer ID Application: ...`，
+          # 从来不打 `Signature=...`（那是 `spctl -a -vv` 的措辞）。这条断言一直是坏的，
+          # 只是 job 卡在 label 解析上从没执行到，所以没人发现。
+          grep -q "Authority=Developer ID Application" "$RUNNER_TEMP/probe.txt"
           grep -q "Timestamp=" "$RUNNER_TEMP/probe.txt"
 
       - name: Notarize and staple a throwaway DMG
