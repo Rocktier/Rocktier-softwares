@@ -212,3 +212,54 @@ test("core-foundation 只能在 macOS 目标段，不能进通用依赖", () => 
     "macOS 目标段里没找到 core-foundation，HEIC 解不了",
   );
 });
+
+/**
+ * 像素上限与提示文案必须同步。
+ *
+ * 阈值是 lib.rs 的 `MAX_PIXELS`，而文案里写死了「150 MP / 1.5 亿像素」。
+ * 改一个不改另一个，用户看到的数字就是假的 —— 与上一轮「变大却标成
+ * Saved 11055 KB」是同一类问题：数字没错，但它描述的事和实际发生的事不是一回事。
+ *
+ * 同时钉住「两道闸用不同前缀」：体积超限曾与像素超限共用 `too_large:`，
+ * 结果 `too_large:120MB` 被渲染成「尺寸过大（120MB）」，量纲都对不上。
+ */
+test("像素上限 MAX_PIXELS 与跳过文案里的数字一致", () => {
+  const lib = readFileSync(join(repo, "src-tauri/src/lib.rs"), "utf8");
+  const m = lib.match(/const MAX_PIXELS:\s*u64\s*=\s*([\d_]+)\s*;/);
+  assert.ok(m, "src-tauri/src/lib.rs 里找不到 MAX_PIXELS 常量");
+  const pixels = Number(m[1].replace(/_/g, ""));
+
+  assert.ok(
+    pixels >= 48_770_000,
+    `MAX_PIXELS = ${pixels}，容不下 iPhone 48MP（8064×6048 ≈ 4877 万）`,
+  );
+
+  const i18n = readFileSync(join(repo, "src/i18n.js"), "utf8");
+  const mp = pixels / 1_000_000;      // 150
+  const yi = pixels / 100_000_000;    // 1.5
+  assert.ok(
+    i18n.includes(`${mp} MP limit`),
+    `英文文案没写「${mp} MP limit」，与 MAX_PIXELS 不一致`,
+  );
+  assert.ok(
+    i18n.includes(`${yi} 亿像素上限`),
+    `中文文案没写「${yi} 亿像素上限」，与 MAX_PIXELS 不一致`,
+  );
+});
+
+test("体积超限单独走 file_too_large 前缀，不复用像素超限的文案", () => {
+  const lib = readFileSync(join(repo, "src-tauri/src/lib.rs"), "utf8");
+  assert.match(
+    lib,
+    /format!\("file_too_large:\{\}MB"/,
+    'lib.rs 的体积超限没有用 file_too_large: 前缀，会复用「尺寸过大」的文案',
+  );
+
+  const i18n = readFileSync(join(repo, "src/i18n.js"), "utf8");
+  assert.ok(i18n.includes('"msg-file-too-large"'), "i18n 里没有 msg-file-too-large");
+  assert.match(
+    i18n,
+    /\/\^file_too_large:\(\.\+\)\$\//,
+    "i18n 规则表里没有 file_too_large 的映射 — 会落到原始错误串",
+  );
+});

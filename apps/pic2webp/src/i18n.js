@@ -112,7 +112,8 @@ const dict = {
     "msg-open-fail": "Cannot open image: {e}",
     "msg-decode-fail": "Decode failed: {e}",
     "msg-ext-mismatch": "This file is named .{ext} but is actually {actual} data. It was read as {actual} — rename it to .{actual} to stop seeing this.",
-    "msg-too-large": "Image too large ({e}), skipped",
+    "msg-too-large": "Image too large ({e}) — over the 150 MP limit, skipped",
+    "msg-file-too-large": "File too large ({e}) — over the 100 MB limit, skipped",
     "msg-gif-fail": "Animated GIF conversion failed",
     "msg-format-fail": "Unrecognized image format: {e}",
     "msg-heic-unsupported": "HEIC/HEIF is only supported in the macOS build. Convert it to JPEG first, or run Pic2WebP on a Mac.",
@@ -274,7 +275,8 @@ const dict = {
     "msg-open-fail": "无法打开图片: {e}",
     "msg-decode-fail": "解码失败: {e}",
     "msg-ext-mismatch": "此文件扩展名是 .{ext}，实际内容是 {actual} 格式。已按 {actual} 读取 —— 改名为 .{actual} 即可不再看到此提示。",
-    "msg-too-large": "图片尺寸过大（{e}），已跳过",
+    "msg-too-large": "图片过大（{e}），超过 1.5 亿像素上限，已跳过",
+    "msg-file-too-large": "文件过大（{e}），超过 100 MB 上限，已跳过",
     "msg-gif-fail": "动图 GIF 转换失败",
     "msg-format-fail": "图片格式无法识别：{e}",
     "msg-heic-unsupported": "HEIC/HEIF 只有 macOS 版支持。请先转成 JPEG，或在 Mac 上使用本应用。",
@@ -466,6 +468,9 @@ export function translateBackendMessage(message) {
     // 也不知道「改个扩展名就能用」—— 所以给一条可操作的提示。
     { regex: /^ext_mismatch:([a-z]+):([a-z0-9]+)$/, key: "msg-ext-mismatch", extract: (m) => ({ actual: m[1], ext: m[2] }) },
     { regex: /^delete_fail:(.+)$/, key: "msg-delete-fail", extract: (m) => ({ e: m[1] }) },
+    // 体积超限与像素超限是两道独立的闸，文案不能共用：共用时 `too_large:120MB`
+    // 会渲染成「尺寸过大（120MB）」，量纲对不上（见 lib.rs MAX_PIXELS 注释）。
+    { regex: /^file_too_large:(.+)$/, key: "msg-file-too-large", extract: (m) => ({ e: m[1] }) },
     { regex: /^too_large:(.+)$/, key: "msg-too-large", extract: (m) => ({ e: m[1] }) },
     { regex: /^gif_convert_fail$/, key: "msg-gif-fail" },
     { regex: /^format_fail:(.+)$/, key: "msg-format-fail", extract: (m) => ({ e: m[1] }) },

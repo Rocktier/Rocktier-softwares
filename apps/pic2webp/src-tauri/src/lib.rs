@@ -556,6 +556,20 @@ fn encode_webp(img: &image::DynamicImage, quality: i32, lossless: bool) -> Resul
     }
 }
 
+/// 单张像素上限。解码后是一张 RGBA8 位图，占用 = 像素 × 4 字节：
+/// 1.5 亿像素 ≈ 600 MB，加上缩放后的新图和编码缓冲，峰值约 1.8 GB。
+///
+/// 这个数能开到这么大，前提是**转换是串行的**（`run_conversion` 里
+/// `for src_path in all_files.iter()`，一张转完才开下一张），所以内存峰值
+/// 就是单张峰值，不存在多张叠加。若哪天改成并行，这个常量必须跟着除并发数。
+///
+/// 2026-12-02 从 25_000_000 提到 1.5 亿：原值成立的理由是「100 MB 位图在 8 GB
+/// 机器上要留余量」，但漏算了串行这件事，是个过度保守的数字。代价是一张
+/// iPhone 48MP（8064×6048 ≈ 4877 万）直接判超限，报 `too_large` 拒掉——
+/// 而实测 48MP 峰值只有 ~560 MB，完全跑得动。
+/// 另有一道独立的闸：`file_size > 100 MB` 按体积先拦，两道闸互补而非重复。
+const MAX_PIXELS: u64 = 150_000_000;
+
 /// AVIF 编码走 ravif（纯 Rust 的 AV1 编码器，底层 rav1e），不引 C 工具链 ——
 /// 商店沙盒构建（MAS / MSIX）与直发用同一条路径。
 ///
@@ -787,7 +801,7 @@ mod macos_heic {
                 CGImageRelease(cg);
                 return Err("heic_decode_fail".to_string());
             }
-            if width as u64 * height as u64 > 25_000_000 {
+            if width as u64 * height as u64 > crate::MAX_PIXELS {
                 CGImageRelease(cg);
                 return Err(format!("too_large:{}x{}", width, height));
             }
@@ -971,9 +985,11 @@ fn convert_single_file(
 
     let file_size = std::fs::metadata(src_path).map(|m| m.len()).unwrap_or(0);
     if file_size > 100_000_000 {
-        // 过大被跳过：计入 skip，不计入体积统计，也不是失败
+        // 过大被跳过：计入 skip，不计入体积统计，也不是失败。
+        // 前缀与像素超限那条**必须分开**：两者都被前端渲染成一行提示，共用
+        // `too_large:` 时体积超限会显示成「尺寸过大（120MB）」——量纲都对不上。
         stats.skip_count += 1;
-        emit_progress(app_handle, src_path, "skipped", &format!("too_large:{}MB", file_size / 1_000_000), 0, 0);
+        emit_progress(app_handle, src_path, "skipped", &format!("file_too_large:{}MB", file_size / 1_000_000), 0, 0);
         let _ = app_handle.emit("convert-stats", stats.clone());
         return;
     }
@@ -990,7 +1006,7 @@ fn convert_single_file(
         ImageReader::open(&work_path).ok().and_then(|r| r.into_dimensions().ok())
     };
     if let Some((w, h)) = dims
-        && w as u64 * h as u64 > 25_000_000
+        && w as u64 * h as u64 > MAX_PIXELS
     {
             stats.skip_count += 1;
             emit_progress(app_handle, src_path, "skipped", &format!("too_large:{}x{}", w, h), 0, 0);
