@@ -882,6 +882,26 @@ button:focus-visible, select:focus-visible, input:focus-visible,
   font-size: 11px;
   color: var(--text-tertiary);
 }
+/* 展开/收起（2026-12-02）：原来这里只有一行字，现在是个按钮 —— 视觉上仍低调，
+   但要有可点感（下划线 + hover 提亮），键盘也能 Tab 到。
+   颜色用中性文字档而不是 accent：11px 的 accent 正文在浅色底上过不了 4.5:1。 */
+.fail-more-btn {
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--text-secondary);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.fail-more-btn:hover { color: var(--text-primary); }
+.fail-more-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
 
 /* ───────── 空格预览浮层 ───────── */
 .ql-overlay {

@@ -370,3 +370,19 @@ test("每个声明的扩展名都在钩子里写了 OpenWithProgids", () => {
     assert.ok(hooks.includes(del), `卸载没清 ${ext} → ${name}`);
   }
 });
+
+// ─── 2026-12-02 失败明细「前 50 条」不可展开 ─────────────────────────
+// 1000 张批量跑完失败 200 张时，列表只显示 50 条 + 一句「另有 150 项，导出清单可看全部」。
+// 用户要先导出 txt、再回头找——而左边文件列表本来就能定位。改成可展开。
+
+test("失败明细支持展开全部，不再硬截 50 条", () => {
+  assert.match(app, /failListExpanded/, "没有展开状态，仍是写死 50 条");
+  assert.doesNotMatch(app, /items\.slice\(0,\s*50\)/, "slice 仍写死 50");
+});
+
+test("展开与收起都有中英词条", () => {
+  for (const key of ["fail-show-all", "fail-collapse"]) {
+    const hits = [...i18n.matchAll(new RegExp(`"${key}":\\s*"`, "g"))];
+    assert.equal(hits.length, 2, `${key} 中英不齐（${hits.length}）`);
+  }
+});

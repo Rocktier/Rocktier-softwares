@@ -1125,6 +1125,8 @@ function failedEntries() {
 // 展开状态放在模块级：renderFailList 会在批次结束时被重新调用，
 // 用户刚展开的清单不该因为一次重绘又收回去。
 let failListOpen = false;
+// 「看全部」同理（2026-12-02）：截断只是默认视图，不是能力上限。
+let failListExpanded = false;
 
 /**
  * 渲染失败明细的开关与列表。
@@ -1144,6 +1146,7 @@ function renderFailList() {
     list.hidden = true;
     list.replaceChildren();
     failListOpen = false;
+    failListExpanded = false;
     toggle.setAttribute("aria-expanded", "false");
     return;
   }
@@ -1155,7 +1158,7 @@ function renderFailList() {
   if (!failListOpen) return;
 
   const frag = document.createDocumentFragment();
-  for (const it of items.slice(0, 50)) {
+  for (const it of items.slice(0, failListExpanded ? items.length : 50)) {
     const li = document.createElement("li");
     li.className = "fail-item";
     // 点失败行 → 滚到左侧对应源文件行并闪一下（2026-12-01）。
@@ -1187,9 +1190,21 @@ function renderFailList() {
     frag.append(li);
   }
   if (items.length > 50) {
+    // 2026-12-02：原来这里只是一句「另有 n 项，导出清单可看全部」——
+    // 逼用户先导出 txt 再回头找。左边文件列表本来就能点，直接给个展开。
     const more = document.createElement("li");
     more.className = "fail-more";
-    more.textContent = t("fail-more", { n: items.length - 50 });
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "fail-more-btn";
+    btn.textContent = failListExpanded
+      ? t("fail-collapse")
+      : t("fail-show-all", { n: items.length });
+    btn.addEventListener("click", () => {
+      failListExpanded = !failListExpanded;
+      renderFailList();
+    });
+    more.append(btn);
     frag.append(more);
   }
   list.replaceChildren(frag);
@@ -1286,6 +1301,7 @@ function clearAllFiles() {
   updateConvertBtn();
   // 清空 = 这一批的结果作废，失败明细不能留在界面上指向已经不在列表里的文件。
   failListOpen = false;
+  failListExpanded = false;
   renderFailList();
 }
 

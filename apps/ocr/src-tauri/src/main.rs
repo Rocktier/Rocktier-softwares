@@ -227,12 +227,25 @@ fn main() {
         // 单实例（2026-12-02）：Windows 上二次启动共用同一个 EBWebView 用户目录，
         // 第二个 WebView2 起不来 —— 窗口停在 160x28、JS 不执行、四种关窗方式全失效。
         // 与 cad-viewer / pic2webp 同款：argv 转交已运行实例并唤到前台。
-        // 注意本回调只负责唤前台，不接管 argv 里的文件（各款自己的打开链路不同）。
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+        // argv 里带的文件转交给已运行实例（前端已有 opened-file / open-file 监听）。
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             if let Some(win) = app.get_webview_window("main") {
                 let _ = win.unminimize();
                 let _ = win.show();
                 let _ = win.set_focus();
+            }
+            // 第二实例带来的文件：写进 InitialFile（与冷启动同一槽），再发事件让已挂载的
+            // 前端接住。此前只唤前台、不接管 argv，双击文件等于没反应（2026-12-02 补）。
+            let handed = argv
+                .iter()
+                .skip(1)
+                .find(|a| std::path::Path::new(a.as_str()).is_file())
+                .cloned();
+            if let Some(path) = handed {
+                if let Some(state) = app.try_state::<InitialFile>() {
+                    *state.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(path.clone());
+                }
+                let _ = app.emit("open-file", path);
             }
         }))
         .plugin(tauri_plugin_opener::init())
