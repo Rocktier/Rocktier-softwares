@@ -56,15 +56,19 @@ export function declaredExts(product) {
 
 /**
  * 清单里实际声明的 FileType。
- * MSIX 的扩展名声明长这样：
- *   <uap:Extension Category="windows.fileTypeAssociation">
- *     <uap:FileTypeAssociations>
- *       <uap:FileType Extension="jpg" ... />      ← 另一种写法
- * 或  <FileType Name=".jpg" />
- * 两种都收（见 D-188 的实测清单里就是 FileType=".jpg" 这一种）。
+ * MSIX 的扩展名声明有三种写法，都要认：
+ *   <uap:FileType>.jpg</uap:FileType>            ← tauri-windows-bundle 实际产物（元素）
+ *   <uap:FileType Name=".jpg" />                 ← 早期清单
+ *   <uap:FileType Extension="jpg" />             ← 另一种变体
+ * 第三种缺了就等于闸门对着真实产物瞎着：2026-12-02 之前这里只认后两种，
+ * 而打包器 0.1.29 一直发的是**元素**形式（见 D-216 同批的 store-msix 断言）。
  */
 export function manifestExts(xml) {
   const out = new Set();
+  // <uap:FileType>.jpg</uap:FileType>
+  for (const m of xml.matchAll(/<uap:FileType>\.([A-Za-z0-9]+)<\/uap:FileType>/g)) {
+    out.add(m[1].toLowerCase());
+  }
   // <FileType Name=".jpg" />
   for (const m of xml.matchAll(/FileType\s+Name\s*=\s*"\.([A-Za-z0-9]+)"/g)) {
     out.add(m[1].toLowerCase());
@@ -108,6 +112,18 @@ function selftest() {
     ["缺一个 → 红", checkManifest(missing, expected).length > 0],
     ["多一个 → 红", checkManifest(extra, expected).length > 0],
     ["另一种写法（Extension=）也认", manifestExts('<uap:FileType Extension="jpg" />').includes("jpg")],
+    // 打包器 0.1.29 的真实产物是元素形式；不认它就等于闸门永远绿
+    [
+      "元素形式（<uap:FileType>.jpg</uap:FileType>）也认",
+      manifestExts("<uap:FileType>.jpg</uap:FileType>").includes("jpg"),
+    ],
+    [
+      "整段元素形式清单能判齐",
+      checkManifest(
+        "<uap:SupportedFileTypes><uap:FileType>.jpg</uap:FileType><uap:FileType>.jpeg</uap:FileType><uap:FileType>.png</uap:FileType></uap:SupportedFileTypes>",
+        expected,
+      ).length === 0,
+    ],
   ];
   let bad = 0;
   for (const [name, pass] of cases) {

@@ -164,8 +164,14 @@ jobs:
               echo "::error::${base}: Version mismatch (expected ${VERSION}.0)"; exit 1; }
 
             while IFS= read -r ext; do
-              grep -Fq "FileType=\".${ext}\"" "$m" || {
-                echo "::error::${base}: AppxManifest 缺 .${ext} 关联 —— 配置声明了，包里没有"; exit 1; }
+              # 清单里是**元素**形式 `<uap:FileType>.jpg</uap:FileType>`，不是属性形式。
+              # 2026-11-25 写的 `FileType=".${ext}"` 从未匹配过任何东西 —— 只是那几次
+              # 都死在更早的 exit 9，断言根本没执行到（2026-12-02 打点后暴露）。
+              grep -q "<uap:FileType>\.${ext}</uap:FileType>" "$m" || {
+                echo "::error::${base}: AppxManifest 缺 .${ext} 关联 —— 配置声明了，包里没有"
+                echo "  清单里实际声明的类型："
+                grep -o "<uap:FileType>[^<]*</uap:FileType>" "$m" | sed 's/^/    /' | head -20
+                exit 1; }
             done < artifacts/expected-exts.txt
           done
 
