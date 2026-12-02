@@ -1,0 +1,119 @@
+name: Family lockfile sync
+
+# 依赖变更（Cargo.toml 加/删/改一条）之后，对应款的 Cargo.lock 必须跟上。
+# 不跟上就等于让 runner 现场解析：同一份源码不同日子编出的二进制不同，出问题也回放不了。
+#
+# ⚠️ 为什么必须放在 CI：本机零 Rust 是硬约束（准则 §14 #7 / #10，2026-12-02 第三次点名）。
+# 以前是靠人手动在本机跑 `cargo metadata` 改 lock —— 2026-12-02 就是这么干的，代价是
+# 7.2 GB target + 1.5 GB registry。以后只走这条：改完 manifest 推上来，手动 Run 一次。
+#
+# 用 `cargo metadata` 而不是 `cargo generate-lockfile`：
+#   前者只补缺失条目、保留既有 pin（ort / ort-sys 手工钉在 rc.15、single-instance 钉 ~2.4.4）
+#   后者整体重解析，会顺手把别的依赖升上去 —— 那不是这条作业该管的事。
+#
+# 工具链按该款自己的 pin 走（cad-viewer / pdf 在仓库根钉了 1.98.0，不钉就是 stable）：
+# metadata 只解析不编译，理论上与 rustc 版本无关，但用同一套 toolchain 能省一类
+# 「解析时选了某 crate 的 edition2024 特性、CI 那版 rustc 不认」的怪事。
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: '哪一款（apps/ 下的目录名）'
+        required: true
+        type: choice
+        options:
+          - cad-viewer
+          - compressor
+          - journal
+          - markdown
+          - ocr
+          - pdf
+          - pic2webp
+          - write
+      commit:
+        description: '解析完直接把 Cargo.lock 提交回当前分支'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+# 同一款同时只跑一个，避免两个 job 各自提交一次
+concurrency:
+  group: lockfile-${{ inputs.app }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Resolve ${{ inputs.app }} / Cargo.lock
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 工具链（按该款 pin，缺省 stable）
+        run: |
+          set -euo pipefail
+          ch=stable
+          f="apps/${{ inputs.app }}/rust-toolchain.toml"
+          if [ -f "$f" ]; then
+            ch=$(sed -n 's/^channel[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' "$f" | head -1)
+            echo "该款钉了 toolchain: $ch"
+          fi
+          rustup toolchain install "$ch" --profile minimal --no-self-update
+          rustup override set "$ch"
+
+      - name: 校验目标存在
+        run: |
+          set -euo pipefail
+          d="apps/${{ inputs.app }}/src-tauri"
+          test -f "$d/Cargo.toml" || { echo "::error::$d/Cargo.toml 不存在"; exit 1; }
+          test -f "$d/Cargo.lock" || { echo "::error::$d/Cargo.lock 不存在"; exit 1; }
+
+      - name: 解析并写回 lock
+        working-directory: apps/${{ inputs.app }}/src-tauri
+        run: |
+          set -euo pipefail
+          cp Cargo.lock Cargo.lock.before
+          cargo metadata --format-version 1 > /dev/null
+          echo "--- Cargo.lock diff ---"
+          diff -u Cargo.lock.before Cargo.lock && echo "(无变化)" || true
+          rm Cargo.lock.before
+
+      - name: 核对 tauri 版本没被顶上去
+        working-directory: apps/${{ inputs.app }}/src-tauri
+        run: |
+          set -euo pipefail
+          # 加一个插件就把 tauri 从 2.11.x 顶到 2.12.x 是已知事故形态（D-193 / D-217），
+          # 会连带 windows-core 双版本报 E0599。锁文件里 tauri 的版本必须还在 2.11 或 2.12
+          # 的原位 —— 一旦跨到别的大版本而 manifest 没动，就是解析失控，别提交。
+          v=$(awk '/^name = "tauri"$/{getline; print $3}' Cargo.lock | tr -d '"')
+          echo "tauri in lock = ${v}"
+          case "$v" in
+            2.11.*|2.12.*) ;;
+            *) echo "::error::tauri 解析到 ${v}，超出预期区间（2.11/2.12），拒绝提交"; exit 1 ;;
+          esac
+
+      - name: 有变化才提交
+        if: ${{ inputs.commit }}
+        run: |
+          set -euo pipefail
+          f="apps/${{ inputs.app }}/src-tauri/Cargo.lock"
+          if git diff --quiet -- "$f"; then
+            echo "lock 已是最新，无需提交"
+            exit 0
+          fi
+          git diff --stat -- "$f"
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add "$f"
+          git commit -m "chore(${{ inputs.app }}): Cargo.lock 跟上 manifest（CI 生成）[skip ci]"
+          git push origin "HEAD:${{ github.ref_name }}"
+
+      - name: 不提交时把 lock 传出来
+        if: ${{ !inputs.commit }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cargo.lock-${{ inputs.app }}
+          path: apps/${{ inputs.app }}/src-tauri/Cargo.lock
+          if-no-files-found: error
