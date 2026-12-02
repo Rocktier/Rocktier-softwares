@@ -347,3 +347,26 @@ test("状态行允许两行，长了不再一刀切掉", () => {
   assert.doesNotMatch(m[1], /white-space:\s*nowrap/, "仍是 nowrap，长文案必然被省略号吃掉");
   assert.match(css, /-webkit-line-clamp:\s*2/, "没有两行上限");
 });
+
+// ─── 2026-12-02 阶段 312：NSIS 装完「打开方式」里看不到本程序 ──────
+// 实测 1.10.3：`.jpg` 默认值 = `Rocktier JPEG`，但 OpenWithProgids 键不存在，
+// Windows 的「打开方式」候选只认那个键。钩子文件里每个扩展名与 ProgID 必须
+// 与 tauri.conf.json 的声明逐字对得上，否则写进去的是不存在的 ProgID。
+
+const conf = JSON.parse(read("src-tauri/tauri.conf.json"));
+const hooks = read("src-tauri/windows/hooks.nsh");
+
+test("NSIS 钩子已接进 tauri.conf", () => {
+  assert.equal(conf.bundle.windows.nsis.installerHooks, "windows/hooks.nsh");
+});
+
+test("每个声明的扩展名都在钩子里写了 OpenWithProgids", () => {
+  const pairs = conf.bundle.fileAssociations.flatMap((a) => (a.ext ?? []).map((e) => [e, a.name]));
+  assert.ok(pairs.length >= 8, `只声明了 ${pairs.length} 个扩展名`);
+  for (const [ext, name] of pairs) {
+    const line = `WriteRegStr SHCTX "Software\\Classes\\.${ext}\\OpenWithProgids" "${name}" ""`;
+    assert.ok(hooks.includes(line), `钩子缺 ${ext} → ${name}`);
+    const del = `DeleteRegValue SHCTX "Software\\Classes\\.${ext}\\OpenWithProgids" "${name}"`;
+    assert.ok(hooks.includes(del), `卸载没清 ${ext} → ${name}`);
+  }
+});
