@@ -45,7 +45,7 @@ case "$target" in
     kind_target="dmg"
     ;;
   *)
-    echo "不认识的类型: $target（只处理 .app / .zip / .dmg）" >&2
+    echo "不认识的类型: ${target}（只处理 .app / .zip / .dmg）" >&2
     exit 64
     ;;
 esac
