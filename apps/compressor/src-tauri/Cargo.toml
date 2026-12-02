@@ -19,6 +19,9 @@ tauri-plugin-dialog = "2.0"
 # windows-core 出现 0.61/0.62 两份后报 `cast: method not found in ICoreWebView2Settings`。
 # 八款必须同一写法，闸门 `family-deps` 会比对。
 tauri-plugin-window-state = "~2.4"
+# 钉 ~2.4.4 而不是 "2.4.4"：2.5.x 要求 tauri >= 2.12，会像 11-30 那样
+# 把 tauri 从 2.11.5 顶到 2.12.7，连带 windows-core 双版本报 E0599（D-193 同型）。
+tauri-plugin-single-instance = "~2.4.4"
 tauri-plugin-fs = "2.0"
 tauri-plugin-opener = "2"
 # 没有 tauri-plugin-updater：更新走 services/updates.ts 的手动检查，

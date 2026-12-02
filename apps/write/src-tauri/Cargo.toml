@@ -21,6 +21,9 @@ tauri-plugin-dialog = "2.0"
 # 的 minor 对不上，CI 直接拦下 —— 这正是四款没出 macOS 包时那条
 # "tauri (v2.12.7) : @tauri-apps/api (v2.11.1)" 的真因。~2.4 允许 2.4.x 补丁。
 tauri-plugin-window-state = "~2.4"
+# 钉 ~2.4.4 而不是 "2.4.4"：2.5.x 要求 tauri >= 2.12，会像 11-30 那样
+# 把 tauri 从 2.11.5 顶到 2.12.7，连带 windows-core 双版本报 E0599（D-193 同型）。
+tauri-plugin-single-instance = "~2.4.4"
 tauri-plugin-fs = "2.0"
 # Required by tauri::generate_context! (macro references ::serde_json directly)
 serde = { version = "1.0", features = ["derive"] }

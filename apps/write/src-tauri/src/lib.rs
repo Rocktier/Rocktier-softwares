@@ -1045,6 +1045,17 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         // 2026-11-25：窗口尺寸/位置记忆（8 款此前全缺，HIG 清单一条）。
         .plugin(tauri_plugin_window_state::Builder::default().build())
+        // 单实例（2026-12-02）：Windows 上二次启动共用同一个 EBWebView 用户目录，
+        // 第二个 WebView2 起不来 —— 窗口停在 160x28、JS 不执行、四种关窗方式全失效。
+        // 与 cad-viewer / pic2webp 同款：argv 转交已运行实例并唤到前台。
+        // 注意本回调只负责唤前台，不接管 argv 里的文件（各款自己的打开链路不同）。
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            if let Some(win) = app.get_webview_window("main") {
+                let _ = win.unminimize();
+                let _ = win.show();
+                let _ = win.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_fs::init());
     // 刻意不注册 updater 插件：更新只做「告诉用户有新版本 + 给下载页链接」
