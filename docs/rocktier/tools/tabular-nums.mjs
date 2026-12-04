@@ -50,6 +50,8 @@ const TARGETS = [
   { app: "compressor", file: "src/styles.css", sel: ".statusbar", why: "n/m 个文件 · 省 x MB" },
   { app: "compressor", file: "src/styles.css", sel: ".size", why: "压缩前后体积" },
   { app: "compressor", file: "src/styles.css", sel: ".savepct", why: "压缩率 -62%" },
+  { app: "compressor", file: "src/styles.css", sel: ".rs-flow", why: "本轮总览：原始 → 输出 → 百分比" },
+  { app: "compressor", file: "src/styles.css", sel: ".rs-time", why: "本轮耗时" },
   // ── CAD：状态栏坐标 + 图层面板条目数 ──
   { app: "cad-viewer", file: "src/app.css", sel: ".statusbar", why: "光标坐标·缩放" },
   { app: "cad-viewer", file: "src/app.css", sel: ".panel-title .count", why: "面板条目数" },

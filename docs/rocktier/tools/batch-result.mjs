@@ -12,7 +12,11 @@
 //     ② Compressor：有失败原因展开块；
 //     ③ OCR：失败分得清类别（文件坏 / 引擎没就绪 / 许可过期 / 其他），
 //        且分类接进了状态栏那条路径；
-//     ④ PDF：合并、拆分各自有带数量的结果回执。
+//     ④ PDF：合并、拆分各自有带数量的结果回执；
+//     ⑤ 三款批量/单件都有「本轮耗时」与「去哪找产物」的入口（2026-12-04，
+//        计划 §三.4 的后半段：进度与失败原因属于「过程可追溯」，
+//        总览与产物入口属于「结果可带走」—— 状态栏那条消息下一次操作就被冲掉，
+//        而「省了多少、花了多久、文件在哪」是用户回头还想看的三件事）。
 //
 //   判据全部是「符号必须存在」级别，刻意不猜实现方式 —— 换一种写法只要
 //   这四个能力还在就仍然是绿的。负对照由 --self-test 提供：把每条的必需
@@ -114,6 +118,43 @@ const CHECKS = [
       { s: "errLicense", n: 2 },
       { s: "errOther", n: 2 },
     ],
+  },
+  {
+    id: "compressor/本轮总览",
+    dir: "compressor",
+    file: "src/App.tsx",
+    // 体积对比（原始 → 输出）、耗时、产物入口三件；少一件这张卡就只剩一个数。
+    must: ['className="run-summary"', "fmtDuration(", 'invoke("open_dir"'],
+  },
+  {
+    id: "compressor/总览样式",
+    dir: "compressor",
+    file: "src/styles.css",
+    must: [".run-summary", ".rs-flow", ".rs-open"],
+  },
+  {
+    id: "pic2webp/本轮耗时与产物入口",
+    dir: "pic2webp",
+    file: "src/index.html",
+    must: ['id="kv-elapsed"', 'id="stat-elapsed"', 'id="open-out-dir"'],
+  },
+  {
+    id: "pic2webp/耗时与入口接线",
+    dir: "pic2webp",
+    file: "src/app.js",
+    must: ["function fmtDuration(", 'invoke("open_dir"', "function updateRunResult("],
+  },
+  {
+    id: "ocr/耗时与显示入口",
+    dir: "ocr",
+    file: "ui/index.html",
+    must: ['id="stat-elapsed"', 'id="reveal-out"'],
+  },
+  {
+    id: "ocr/耗时与入口接线",
+    dir: "ocr",
+    file: "ui/app.js",
+    must: ["function fmtDuration(", 'invoke("reveal_path"', "lastRunMs"],
   },
   {
     id: "pdf/合并结果有回执",

@@ -20,6 +20,11 @@ import "./core-command-palette.js";
 let files = [];
 let selectedDir = null;
 let isConverting = false;
+/* 本轮开跑时刻（performance.now()）与上一轮耗时。三处「开跑」入口共用一份 ——
+   主转换、重试全部、重试单个；不共用就得各自记一份，漏一处就少个耗时。 */
+let runStartedAt = 0;
+/* null = 还没跑过（或正在跑）。用 0 当哨兵不行：一批一张图也可能真在 0.4ms 内跑完。 */
+let lastRunMs = null;
 let stats = null;
 const BATCH_WARN_COUNT = 200;
 const LARGE_FILE_BYTES = 50 * 1024 * 1024; // 50 MB
@@ -91,6 +96,10 @@ const statusDot = $("#status-dot");
 const statusText = $("#status-text");
 const statusMeta = $("#status-meta");
 const fileSummary = $("#file-summary");
+/* 右栏「本轮结果」两件：耗时行与打开输出目录。都是跑完才出现。 */
+const kvElapsed = $("#kv-elapsed");
+const statElapsed = $("#stat-elapsed");
+const openOutDirBtn = $("#open-out-dir");
 
 // ─── Build convert request ─────────────────────────────────────────
 function buildRequest(fileList, { recursive, baseDir } = {}) {
@@ -115,6 +124,18 @@ function buildRequest(fileList, { recursive, baseDir } = {}) {
 }
 
 // ─── Format helpers ─────────────────────────────────────────────────
+
+/* 耗时。三位有效数字即可 —— 批量转换的耗时取决于磁盘与图源，
+   「1.8 秒」与「1.83 秒」对用户没有区别，后者只是噪音。 */
+function fmtDuration(ms) {
+  if (!Number.isFinite(ms) || ms < 0) return "—";
+  if (ms < 1000) return Math.max(1, Math.round(ms)) + (getLang() === "zh" ? " 毫秒" : " ms");
+  const sec = ms / 1000;
+  if (sec < 60) return sec.toFixed(1) + (getLang() === "zh" ? " 秒" : " s");
+  const m = Math.floor(sec / 60);
+  const rest = Math.round(sec - m * 60);
+  return getLang() === "zh" ? `${m} 分 ${rest} 秒` : `${m} min ${rest} s`;
+}
 
 function formatBytes(bytes, decimals = 1) {
   if (bytes < 1024) return `${bytes} B`;
@@ -594,6 +615,10 @@ function updateStatusbar() {
         ? t("statusbar-final-saved-pct", { saved, pct })
         : t("statusbar-final-saved", { saved }));
     }
+    // 耗时放最后：它是「顺带知道」的信息，前面几段才是用户要核对的结果。
+    if (lastRunMs !== null) {
+      parts.push(t("statusbar-final-elapsed", { d: fmtDuration(lastRunMs) }));
+    }
     statusText.textContent = parts.length
       ? t("statusbar-final", { parts: parts.join(" · ") })
       : t("statusbar-idle");
@@ -860,6 +885,31 @@ function progressPorts() {
 // 重试只统计本次批次，界面统计要叠加，否则之前成功的文件会从面板上消失
 let retryBase = null;
 
+/* 上一轮产物的落点。优先取真实输出路径的父目录 —— selectedDir 是「用户选的」，
+   而 recursive 模式下产物会落在子目录里，两者可能不是同一个地方。 */
+function runOutputDir() {
+  const hit = files.find((f) => f.outputPath);
+  if (hit) {
+    const p = hit.outputPath;
+    const i = Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\"));
+    if (i > 0) return p.slice(0, i);
+  }
+  return selectedDir || null;
+}
+
+/* 右栏的「本轮结果」两件：耗时行 + 打开输出目录。
+   跑完才出现 —— 转换中挂着上一轮的耗时，用户会以为那是本轮进度。 */
+function updateRunResult() {
+  const finished = lastRunMs !== null;
+  if (kvElapsed) kvElapsed.hidden = !finished;
+  if (statElapsed && finished) statElapsed.textContent = fmtDuration(lastRunMs);
+  if (openOutDirBtn) {
+    const dir = finished ? runOutputDir() : null;
+    openOutDirBtn.hidden = !dir;
+    openOutDirBtn.dataset.dir = dir || "";
+  }
+}
+
 function updateStats(s) {
   stats = s;
   const b = retryBase || { success_count: 0, skip_count: 0, fail_count: 0, saved: 0 };
@@ -932,6 +982,9 @@ async function startConvert() {
   if (!(await confirmDiskSpace())) return;
 
   isConverting = true;
+  runStartedAt = performance.now();
+  lastRunMs = null;
+  updateRunResult();
   updateConvertBtn();
 
   for (const f of files) {
@@ -1020,6 +1073,9 @@ async function retrySingleFile(path) {
 
   // Enter converting state so the button becomes "cancel" and concurrent starts are blocked
   isConverting = true;
+  runStartedAt = performance.now();
+  lastRunMs = null;
+  updateRunResult();
   updateConvertBtn();
 
   f.status = "pending";
@@ -1236,6 +1292,9 @@ async function retryAllFailed() {
   renderFiles();
 
   isConverting = true;
+  runStartedAt = performance.now();
+  lastRunMs = null;
+  updateRunResult();
   updateConvertBtn();
 
   // 递归打开：失败列表里可能有目录行（它代表展开后失败的那些文件），
@@ -1413,6 +1472,14 @@ if (retryAllBtn) {
 document.getElementById("export-failed-btn")
   ?.addEventListener("click", exportFailedList);
 
+/* 打开输出目录。用 open_dir 而不是 reveal：reveal 是把条目在父目录里选中，
+   对一个文件夹用它，用户会落在上一层 —— 与按钮上写的「打开」相反。 */
+openOutDirBtn?.addEventListener("click", () => {
+  const dir = openOutDirBtn.dataset.dir;
+  if (!dir) return;
+  invoke("open_dir", { path: dir }).catch((e) => console.warn("open_dir failed:", e));
+});
+
 document.getElementById("fail-toggle")?.addEventListener("click", () => {
   failListOpen = !failListOpen;
   renderFailList();
@@ -1461,6 +1528,10 @@ async function setupListeners() {
 
   await listen("convert-done", (event) => {
     isConverting = false;
+    /* 耗时只认本轮：runStartedAt 为 0 说明本轮是从中途接上的（不该发生），
+       给 0 而不是拿「上次开跑到此刻」编一个数。 */
+    lastRunMs = runStartedAt ? Math.max(0, performance.now() - runStartedAt) : null;
+    runStartedAt = 0;
   for (const f of files) {
     // 取消时后端不再为被中断的文件补发状态，否则会永久卡在"转换中"
     if (f.status === "converting") f.status = "pending";
@@ -1501,6 +1572,7 @@ async function setupListeners() {
     // 没人再调 updateProgress()，于是 `4/4 (100%)` 一直挂到下次转换（D-121）。
     updateProgress();
     setDockProgress(null);
+    updateRunResult();
   });
 }
 
@@ -1779,6 +1851,8 @@ async function init() {
   window.addEventListener("lang-changed", () => {
     renderFiles();
     updateConvertBtn();
+    // 耗时是算出来的字符串（「1.8 秒」/「1.8 s」），data-i18n 管不到它。
+    updateRunResult();
   });
 
   updateConvertBtn();

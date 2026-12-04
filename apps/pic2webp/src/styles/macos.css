@@ -653,6 +653,9 @@ button:focus-visible, select:focus-visible, input:focus-visible,
   gap: 8px;
   font-size: 11px;
 }
+/* .kv 是 display:flex，作者样式压过 UA 的 [hidden]，
+   不加这一条「耗时」行会在没跑过的时候也占一行空位。 */
+.kv[hidden] { display: none; }
 .kv .k { color: var(--text-secondary); }
 .kv .v {
   color: var(--text-primary);

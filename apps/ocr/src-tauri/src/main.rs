@@ -288,6 +288,7 @@ fn main() {
             commands::ocr_cancel,
             menu::build_menu,
             menu::open_url,
+            menu::reveal_path,
             license_status,
             commands::report_machine_fingerprint,
             store_receipt,

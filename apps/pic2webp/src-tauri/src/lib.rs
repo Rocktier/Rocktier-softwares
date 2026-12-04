@@ -452,6 +452,19 @@ fn open_url(app: AppHandle, url: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// Open the output folder in Finder/Explorer.
+///
+/// 与 `open_url` 分开而不是复用：那条有 host 白名单，只放行 rocktier.com
+/// 与 mailto，本地路径过不去；而「转换完了去哪找文件」是批量转换绕不开的
+/// 一步 —— 底栏的路径按钮是**选**目录，不是打开它。
+#[tauri::command]
+fn open_dir(app: AppHandle, path: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .open_path(path, None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
 /// Generate a base64 thumbnail for a file
 #[tauri::command]
 fn generate_thumbnail(path: String, size: Option<u32>) -> Result<String, String> {
@@ -1853,6 +1866,7 @@ pub fn run() {
             check_disk_space, is_dir, generate_thumbnail, build_menu,
             export_failed_list,
             open_url,
+            open_dir,
             report_machine_fingerprint,
             license_status, store_receipt, clear_receipt,
             store_default_output_dir,

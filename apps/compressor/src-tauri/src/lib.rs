@@ -429,6 +429,18 @@ fn reveal_path(app: tauri::AppHandle, path: String) -> Result<(), String> {
     app.opener().reveal_item_in_dir(&path).map_err(|e| e.to_string())
 }
 
+/// Open a folder in Finder/Explorer (used by the run summary's
+/// "open output folder"). Distinct from `reveal_path`: that one selects the
+/// item inside its parent, which for a folder means you land one level up —
+/// the opposite of what a button labelled "open the output folder" promises.
+#[tauri::command]
+fn open_dir(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .open_path(path, None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
 /// 引擎输出路径，复刻 Go 引擎的 outputFile()（main.go）："base_compressed" + ext。
 fn compressed_output_path(input: &str) -> std::path::PathBuf {
     let p = Path::new(input);
@@ -836,6 +848,7 @@ pub fn run() {
             batch_compress,
             list_files,
             reveal_path,
+            open_dir,
             file_size,
             check_output_conflicts,
             build_menu,

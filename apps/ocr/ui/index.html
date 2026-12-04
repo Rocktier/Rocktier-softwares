@@ -260,7 +260,10 @@
     }
     .result-note { font-size: 12.5px; color: var(--text-secondary); line-height: 1.7; }
     .result-note b { color: var(--text-primary); font-weight: 600; }
-    .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    /* 5 项（页数 / 识别 / 跳过 / 行数 / 耗时）。auto-fit 而不是写死 4 列：
+       写死时第 5 项会掉到第二行单独占一格，看着像漏了一项。 */
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; }
+    .stat[hidden] { display: none; }
     .stat {
       padding: 8px 10px; border: none;
       /* raise 玻璃：玻璃面板里「抬起来的那一枚」，与 MD 的选中分段同一档。
@@ -279,6 +282,8 @@
       color: var(--text-secondary); word-break: break-all; min-width: 0;
     }
     .out-path[data-state="empty"] { color: var(--text-tertiary); }
+    #reveal-out { flex: none; font-size: 11.5px; padding: 2px 8px; }
+    #reveal-out[hidden] { display: none; }
     .result-actions {
       display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
       padding-top: 12px; border-top: 1px solid var(--glass-hairline);
@@ -725,10 +730,14 @@
           <div class="stat"><dt data-i18n="statOcr">Recognised</dt><dd id="stat-ocr">0</dd></div>
           <div class="stat"><dt data-i18n="statSkipped">Skipped</dt><dd id="stat-skip">0</dd></div>
           <div class="stat"><dt data-i18n="statLines">Lines</dt><dd id="stat-lines">0</dd></div>
+          <div class="stat" id="stat-elapsed-wrap" hidden><dt data-i18n="statElapsed">Elapsed</dt><dd id="stat-elapsed">—</dd></div>
         </dl>
         <div class="result-out">
           <span class="out-label" data-i18n="outputLabel">Output</span>
           <span class="out-path" id="out-path" data-state="empty"></span>
+          <!-- 导出成功却找不到文件是这一步最常见的卡点：路径是一长串等宽字，
+               肉眼在一屏里认不出结尾。给一个直接跳过去的入口。 -->
+          <button id="reveal-out" data-i18n="revealOut" hidden>Show in Finder</button>
         </div>
         <div class="result-actions">
           <span class="actions-label" data-i18n="exportLabel">Export</span>

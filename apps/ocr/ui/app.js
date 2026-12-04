@@ -20,6 +20,8 @@ let running = false;
 let job = null;
 // 真实落盘路径：只有导出成功后才存在，界面上不预填、不猜。
 let outPath = null;
+/* 本轮识别耗时（毫秒）。null = 还没跑过；0 是合法值，不能当哨兵。 */
+let lastRunMs = null;
 
 // phase: idle（未选文件）| ready（已选）| running | done | cancelled | failed
 const ui = { phase: "idle", page: 0, total: 0, error: "" };
@@ -31,6 +33,17 @@ function isSupported(name) {
 
 function baseName(p) {
   return (p || "").split(/[\\/]/).pop() || p || "";
+}
+
+/* 识别耗时。三位有效数字：这本 PDF 花 8.2 秒还是 8.24 秒，对用户没区别。 */
+function fmtDuration(ms) {
+  if (ms === null || ms === undefined || !isFinite(ms) || ms < 0) return "—";
+  if (ms < 1000) return Math.max(1, Math.round(ms)) + (getLang() === "zh" ? " 毫秒" : " ms");
+  var sec = ms / 1000;
+  if (sec < 60) return sec.toFixed(1) + (getLang() === "zh" ? " 秒" : " s");
+  var m = Math.floor(sec / 60);
+  var rest = Math.round(sec - m * 60);
+  return getLang() === "zh" ? m + " 分 " + rest + " 秒" : m + " min " + rest + " s";
 }
 
 // invoke 的 Err 可能是字符串、Error 实例或序列化对象；对对象直接拼接只会
@@ -149,6 +162,10 @@ function render() {
     el("stat-ocr").textContent = job.pages_ocr;
     el("stat-skip").textContent = job.pages_skipped;
     el("stat-lines").textContent = job.lines;
+    const elapsedWrap = el("stat-elapsed-wrap");
+    elapsedWrap.hidden = lastRunMs === null;
+    if (lastRunMs !== null) el("stat-elapsed").textContent = fmtDuration(lastRunMs);
+
     el("done").innerHTML = job.already_searchable
       ? t("already")
       : job.kind === "image"
@@ -156,6 +173,9 @@ function render() {
         : t("recognised", job);
 
     const out = el("out-path");
+    /* 「在 Finder 中显示」跟着 outPath 同显同隐：没有产物时它无事可做。 */
+    const revealBtn = el("reveal-out");
+    revealBtn.hidden = !outPath;
     if (outPath) {
       out.textContent = outPath;
       out.title = outPath;
@@ -277,6 +297,7 @@ function setPath(p) {
   inputPath = p;
   job = null;
   outPath = null;
+  lastRunMs = null;
   ui.phase = "ready";
   ui.page = 0;
   ui.total = 0;
@@ -495,8 +516,10 @@ if (cmdPalette) {
 el("go").addEventListener("click", async () => {
   if (!inputPath || running) return;
   running = true;
+  const startedAt = performance.now();
   job = null;
   outPath = null;
+  lastRunMs = null;
   ui.phase = "running";
   ui.page = 0;
   ui.total = 0;
@@ -508,6 +531,9 @@ el("go").addEventListener("click", async () => {
   try {
     const s = await invoke("ocr_process", { input: inputPath, dpi: 200, preprocess: prepOpts() });
     job = s;
+    /* 耗时只记成功的这一轮。失败/取消记下来的数会把「跑完要多久」这件事说假：
+       取消是在第 3 页停的，那 0.8 秒不是这本 PDF 的成本。 */
+    lastRunMs = Math.max(0, performance.now() - startedAt);
     ui.phase = "done";
     log(t('recognisedLog', s));
     // 只有真的请求了「拉直」才汇报几何结果：只开去摩尔纹时说「页面本来就端正」
@@ -598,6 +624,15 @@ el("copy").addEventListener("click", async () => {
     log(t('copyFailed') + errMsg(err));
     el("status").textContent = t('failed') + errMsg(err);
   }
+});
+
+// 在 Finder 中显示刚导出的文件。导出成功却找不到它是这一步最常见的卡点 ——
+// 路径是一长串等宽字，肉眼在一屏里认不出结尾。
+el("reveal-out").addEventListener("click", () => {
+  if (!outPath) return;
+  invoke("reveal_path", { path: outPath }).catch((err) => {
+    log(t('exportFailed') + errMsg(err));
+  });
 });
 
 // 导出可搜索 PDF：把已识别的文字层写进原文档的一份副本。

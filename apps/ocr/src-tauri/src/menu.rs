@@ -291,3 +291,14 @@ pub fn open_url(app: AppHandle, url: String) -> Result<(), String> {
         .open_url(url, None::<&str>)
         .map_err(|e| e.to_string())
 }
+
+/// 导出完成后的「在 Finder 中显示」。与上面的 open_url 分开：
+/// 那条有 host 白名单，本地路径过不去；导出成功却找不到文件，
+/// 是批量/单人都会立刻撞上的一步。
+#[tauri::command]
+pub fn reveal_path(app: AppHandle, path: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .reveal_item_in_dir(&path)
+        .map_err(|e| e.to_string())
+}

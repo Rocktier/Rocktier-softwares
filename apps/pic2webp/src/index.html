@@ -160,6 +160,12 @@
           <div class="kv"><span class="k" data-i18n="success">Done</span><span class="v" id="stat-success">0</span></div>
           <div class="kv"><span class="k" data-i18n="skip">Skip</span><span class="v" id="stat-skip">0</span></div>
           <div class="kv"><span class="k" data-i18n="fail">Failed</span><span class="v" id="stat-fail">0</span></div>
+          <!-- 耗时：状态栏那条会在下一次操作时被冲掉，右栏这份留着。
+               只在跑完一轮之后出现 —— 空着的 "— · Elapsed" 是噪音。 -->
+          <div class="kv" id="kv-elapsed" hidden><span class="k" data-i18n="elapsed">Elapsed</span><span class="v" id="stat-elapsed">—</span></div>
+          <!-- 打开输出目录：底栏那个路径按钮是**选**目录，转换完想去看产物还是得自己找。
+               只在真有成功产物时出现（全是「已跳过」时没有可看的东西）。 -->
+          <button id="open-out-dir" class="btn-secondary" hidden data-i18n="open-out-dir">Open output folder</button>
           <button id="retry-all-btn" class="btn-secondary" hidden data-i18n="retry-all">Retry All Failed</button>
           <!-- 失败清单导出：1000 张的批次里，用户要的不是「重试」而是「哪几个没成」。
                与重试按钮同显同隐（都只在有失败时出现）。 -->

@@ -61,6 +61,21 @@ const SUPPORTED_EXT = [
   ".jpg", ".jpeg", ".png", ".tif", ".tiff",
 ];
 
+/** 一次批量跑完之后的账：只服务「结果总览」那一块，不参与行状态。 */
+type RunSummary = {
+  /** 这一轮真正处理完的文件数（成功，含「已是最优」）；失败数单独给。 */
+  done: number;
+  failed: number;
+  /** 原始总量 / 输出总量，单位字节。只统计真产出了输出的文件 ——
+      把「已是最优」（无 outputPath）算进去会让百分比偏乐观。 */
+  orig: number;
+  comp: number;
+  /** 这一轮的实际耗时（毫秒）。 */
+  ms: number;
+  /** 输出目录；全是「已是最优」时为 null（没有产物可打开）。 */
+  dir: string | null;
+};
+
 function fmtBytes(n: number): string {
   if (!n) return "0 B";
   const u = ["B", "KB", "MB", "GB"];
@@ -70,6 +85,13 @@ function fmtBytes(n: number): string {
 
 function basename(p: string): string {
   return p.split(/[/\\]/).pop() || p;
+}
+
+/** 输出目录：压缩产物一律落在原文件旁边，所以任取一个输出路径的父目录即可。
+ *  自己切而不引 node:path —— 前端跑在 webview 里，没有 node 内置模块。 */
+function dirnameOf(p: string): string {
+  const i = Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\"));
+  return i > 0 ? p.slice(0, i) : p;
 }
 
 function isSupported(p: string): boolean {
@@ -132,6 +154,11 @@ export default function App() {
   /* 正在处理的那一行：红点只挂在它旁边（家族签名：点永不单独编码状态）。 */
   const [currentPath, setCurrentPath] = useState<string | null>(null);
   const [status, setStatus] = useState("");
+  /* 上一轮批量跑完的总览（体积对比 + 耗时 + 输出目录）。
+     为什么要单独记一份而不从 files 现算：耗时和「这一轮跑了多少」都只属于
+     一次运行，混在行数据里会让「重试失败项」把上一轮的耗时算进新的一轮。
+     换一批文件（addPaths / 清空）时清掉 —— 屏上的文件和屏上的总览必须是同一批。 */
+  const [runSummary, setRunSummary] = useState<RunSummary | null>(null);
   const [dragOver, setDragOver] = useState(false);
   // 授权（家族 L6）：状态记账 + 对话框开关。null = 尚未取到（或浏览器 dev）。
   const [license, setLicense] = useState<LicenseInfo | null>(null);
@@ -264,6 +291,9 @@ export default function App() {
       if (prev.some((f) => f.path === p)) return prev;
       return [...prev, { path: p, name: basename(p), status: "pending" }];
     });
+    /* 列表进来了新东西，上一轮的总览就不再描述屏上这一批了 ——
+       「省了 68%」配着一批还没跑的文件，是这张卡片最坏的读法。 */
+    setRunSummary(null);
     // Input sizes up front: know what you are shrinking before you run.
     invoke<number>("file_size", { path: p })
       .then((sz) => setFiles((prev) => prev.map((f) => (f.path === p ? { ...f, size: sz } : f))))
@@ -315,6 +345,8 @@ export default function App() {
     // 压缩进行中不摘行：行集合是循环外的快照，摘掉后引擎仍会写出该文件。
     if (busyRef.current) return;
     setFiles((prev) => prev.filter((f) => f.path !== path));
+    // 同上：摘掉一行，上一轮的账就对不上屏上这批了。
+    setRunSummary(null);
   };
 
   const openAdd = async () => {
@@ -383,6 +415,15 @@ export default function App() {
     }
     cancelRef.current = false;
     setBusy(true);
+    /* 新一轮一起跑，上一轮的总览就该让位：它描述的是旧的一批，
+       在新一批跑到一半时继续挂在右栏上等于给了个错数。 */
+    setRunSummary(null);
+    /* 计时从真正开跑那一刻起，不含前面的冲突确认与文件扫描 —— 用户按的是
+       「开始压缩」，把等待他自己点确认的时间算进去会让耗时不实。 */
+    const startedAt = performance.now();
+    /* 这一轮的输出目录：取第一个真产出了输出的文件所在目录。
+       压缩产物一律落在原文件旁边，任取一个就代表了这一批的落点。 */
+    let outDir: string | null = null;
     let ok = 0;
     let fail = 0;
     let orig = 0;
@@ -415,7 +456,10 @@ export default function App() {
         if (r.error) fail++;
         else {
           ok++;
-          if (r.outputPath) produced++;
+          if (r.outputPath) {
+            produced++;
+            if (!outDir) outDir = dirnameOf(r.outputPath);
+          }
           orig += r.originalSize;
           comp += r.compressedSize;
         }
@@ -469,6 +513,16 @@ export default function App() {
       );
     }
     setStatus(msg);
+    /* 总览只在「真跑过东西」时留下：取消到 0 个完成、或全都没待办的
+       早退分支不会走到这里，所以不需要额外的空判。 */
+    setRunSummary({
+      done: ok,
+      failed: fail,
+      orig: produced > 0 ? orig : 0,
+      comp: produced > 0 ? comp : 0,
+      ms: performance.now() - startedAt,
+      dir: outDir,
+    });
     busyRef.current = false;
     setBusy(false);
   };
@@ -597,6 +651,16 @@ export default function App() {
     PROFILE_I18N[lang]?.[p.name]?.[0] ?? p.label;
   const profileDesc = (p: Profile) =>
     PROFILE_I18N[lang]?.[p.name]?.[1] ?? p.description;
+  /* 总览里的耗时。三位有效数字就够了：批量压缩本身的耗时取决于磁盘与
+     文件内容，「1.8 秒」和「1.83 秒」对用户没有区别，后者只是噪音。 */
+  const fmtDuration = (ms: number) => {
+    if (!Number.isFinite(ms) || ms < 0) return "—";
+    if (ms < 1000) return t(`${Math.max(1, Math.round(ms))} 毫秒`, `${Math.max(1, Math.round(ms))} ms`);
+    const sec = ms / 1000;
+    if (sec < 60) return t(`${sec.toFixed(1)} 秒`, `${sec.toFixed(1)} s`);
+    const m = Math.floor(sec / 60);
+    return t(`${m} 分 ${Math.round(sec - m * 60)} 秒`, `${m} min ${Math.round(sec - m * 60)} s`);
+  };
   const qualityLabel = (q: "low" | "medium" | "high") =>
     q === "low" ? t("更小", "Smaller") : q === "medium" ? t("均衡", "Balanced") : t("更佳", "Better");
   const activeProfile = selProfile ?? profiles[0];
@@ -952,6 +1016,51 @@ export default function App() {
             </span>
             <span className="cap">{summaryCap}</span>
           </section>
+
+          {/* R3 §三.4：这一轮的总览。状态栏那条消息会在下一次操作时被冲掉，
+              而「到底省了多少、花了多久、产物在哪」是用户回头还想看的三件事。
+              只在跑完（非 busy）且真有本轮数据时出现。 */}
+          {runSummary && !busy ? (
+            <section className="run-summary" aria-live="polite">
+              <div className="rs-head">
+                <span className="rs-title">{t("本轮结果", "This run")}</span>
+                <span className="rs-time">{fmtDuration(runSummary.ms)}</span>
+              </div>
+              {runSummary.orig > 0 ? (
+                <div className="rs-flow">
+                  <span className="rs-from">{fmtBytes(runSummary.orig)}</span>
+                  <span className="rs-arrow" aria-hidden="true">
+                    →
+                  </span>
+                  <span className="rs-to">{fmtBytes(runSummary.comp)}</span>
+                  <span className="rs-pct">
+                    −{Math.max(0, Math.round(100 - (runSummary.comp / runSummary.orig) * 100))}%
+                  </span>
+                </div>
+              ) : (
+                <p className="rs-note">
+                  {runSummary.failed > 0 && runSummary.done === 0
+                    ? t("本轮没有产出新文件", "Nothing was written this run")
+                    : t(
+                        "没有产出新文件 —— 原文件已是最优",
+                        "Nothing written — the originals were already optimal",
+                      )}
+                </p>
+              )}
+              {runSummary.dir ? (
+                <button
+                  className="secondary rs-open"
+                  onClick={() => {
+                    /* 打不开目录只影响这一步，不改总览本身 —— 失败静默即可：
+                       用户点开 Finder 立刻就知道成没成。 */
+                    void invoke("open_dir", { path: runSummary.dir }).catch(() => {});
+                  }}
+                >
+                  {t("打开输出目录", "Open output folder")}
+                </button>
+              ) : null}
+            </section>
+          ) : null}
 
           {/* 只重跑失败项。有失败才出现 —— 常态下多一个按钮只是噪音，
               而压缩失败（加密 PDF、损坏文件）恰恰是最需要「再来一次」的场景：
