@@ -3710,8 +3710,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "rocktier-core"
+version = "0.1.0"
+
+[[package]]
 name = "rocktier-ocr"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -3721,6 +3725,7 @@ dependencies = [
  "ocr-engine",
  "ocr-preprocess",
  "pdfium-render",
+ "rocktier-core",
  "serde",
  "serde_json",
  "tauri",
