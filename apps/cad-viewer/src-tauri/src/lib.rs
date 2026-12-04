@@ -16,6 +16,9 @@ pub mod license;
 // 试用地基与机器指纹来自家族共享 crate（2026-12-04）：原先 8 款各抄一份 520 行，
 // 改一处漏七处。re-export 成同名模块，`crate::trial::xxx` 的调用点一行不动。
 pub use rocktier_core::trial;
+// 系统共享菜单（macOS）：逻辑在 `crates/rocktier-core`，8 款共用一份 ——
+// 「投递主线程 + 回传结果 + 平台分叉」这三十行若各写一遍就是 8 个漂移点。
+rocktier_core::share_sheet_command!(share_items);
 
 pub mod menu;
 pub mod model;
@@ -139,7 +142,8 @@ pub fn run() {
             commands::store_receipt,
             commands::clear_receipt,
             build_menu,
-            opened_files
+            opened_files,
+            share_items
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

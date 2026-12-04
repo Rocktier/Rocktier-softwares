@@ -25,6 +25,9 @@ pub mod license;
 // 试用地基与机器指纹来自家族共享 crate（2026-12-04）：原先 8 款各抄一份 520 行，
 // 改一处漏七处。re-export 成同名模块，`crate::trial::xxx` 的调用点一行不动。
 pub use rocktier_core::trial;
+// 系统共享菜单（macOS）：逻辑在 `crates/rocktier-core`，8 款共用一份 ——
+// 「投递主线程 + 回传结果 + 平台分叉」这三十行若各写一遍就是 8 个漂移点。
+rocktier_core::share_sheet_command!(share_items);
 
 /* ── 授权：试用与激活（见 license.rs 的模块说明）────────────────────── */
 
@@ -1870,6 +1873,7 @@ pub fn run() {
             report_machine_fingerprint,
             license_status, store_receipt, clear_receipt,
             store_default_output_dir,
+            share_items,
         ])
         // 冷启动竞态补发：Opened 事件可能落在「前端查询 initial_file 之后、
         // 监听器挂载之前」的空窗里。页面加载完成时若仍有待开文档，再补发一次 ——
