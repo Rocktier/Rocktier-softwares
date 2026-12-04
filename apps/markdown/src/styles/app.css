@@ -903,10 +903,6 @@ html.is-mac .toolbar {
   color: var(--text-secondary);
 }
 
-.status-state .dot-live {
-  flex: none;
-}
-
 .status-file {
   max-width: 220px;
   overflow: hidden;

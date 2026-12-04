@@ -1,12 +1,13 @@
-/* ROCKTIER — Nothing OS-inspired tokens */
+/* ROCKTIER — Apple Tahoe Liquid Glass & Quiet Precision tokens */
 
 /* Geist — family brand typeface (self-hosted, SIL OFL 1.1; see /fonts/OFL.txt) */
 @font-face{font-family:"Geist";src:url("../fonts/Geist-Variable.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
 @font-face{font-family:"Geist Mono";src:url("../fonts/GeistMono-Variable.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
 
 :root{
-  --bg:#000000;
-  --bg2:#0a0a0a;
+  --bg:#0A0B0D;
+  --bg2:#121317;
+  --warn:#FF9F0A;
   --card:rgba(255,255,255,0.03);
   --card-hover:rgba(255,255,255,0.06);
   --border:rgba(255,255,255,0.08);

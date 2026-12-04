@@ -252,9 +252,9 @@
     <div class="brand">
       <BrandMark />
       <span class="brand-word">Rocktier CAD Viewer</span>
-      <!-- 家族契约 §一.4：产品名后的一句话自述（05-cad 设计稿 .mark .suffix）。
-           原驻此处的 dot-live 无伴随文字，违反「红点永远配文字」——已移入
-           状态栏，只在进行中态出现。 -->
+      <span class="breath-lamp" data-state={app.loading ? "busy" : "idle"} role="status" aria-hidden="true">
+        <span class="breath-lamp-core"></span>
+      </span>
       <span class="brand-suffix">{t("tagline")}</span>
     </div>
 
@@ -280,37 +280,37 @@
       <!-- 家族唯一主题按钮：.icon-btn（28×28 + 40×40 命中区），两态 light⇄dark，
            图标只做太阳 / 月亮（2026-11-15 用户令：取消「跟随系统」）。
            此前 CAD 只有显示菜单里的「主题」入口，界面上根本没有按钮。 -->
-      <button
-        class="icon-btn"
-        data-mode={uiTheme}
-        title={`${t("themeBtn")} · ${themeLabel()}`}
-        aria-label={`${t("themeBtn")}: ${themeLabel()}`}
-        onclick={toggleUiTheme}
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-        </svg>
-      </button>
-      <!-- 语言切换收成 地球图标按钮（2026-11-15 用户令）：中英两门对切。
-           保留 invoke("build_menu")：切换语言必须同步重建原生菜单，
-           否则工具栏是英文、菜单还是中文。 -->
-      <button
-        class="icon-btn"
-        title={t("langLabel")}
-        aria-label={t("langLabel")}
-        onclick={() => {
-          const next = app.lang === "en" ? "zh" : "en";
-          setLang(next);
-          invoke("build_menu", { lang: next }).catch(() => {});
-        }}
-      >
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" />
-          <ellipse cx="12" cy="12" rx="3.8" ry="9" />
-          <path d="M3 12h18" />
-        </svg>
-      </button>
+      <div class="cap-group">
+        <button
+          class="icon-btn"
+          data-mode={uiTheme}
+          title={`${t("themeBtn")} · ${themeLabel()}`}
+          aria-label={`${t("themeBtn")}: ${themeLabel()}`}
+          onclick={toggleUiTheme}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+          </svg>
+        </button>
+        <span class="cap-sep" aria-hidden="true"></span>
+        <button
+          class="icon-btn"
+          title={t("langLabel")}
+          aria-label={t("langLabel")}
+          onclick={() => {
+            const next = app.lang === "en" ? "zh" : "en";
+            setLang(next);
+            invoke("build_menu", { lang: next }).catch(() => {});
+          }}
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <ellipse cx="12" cy="12" rx="3.8" ry="9" />
+            <path d="M3 12h18" />
+          </svg>
+        </button>
+      </div>
       <button class="ghost" title={t("about")} aria-label={t("about")} onclick={() => (app.aboutOpen = true)}>i</button>
     </div>
   </header>
@@ -413,11 +413,9 @@
           {/each}
         </span>
       {/if}
-      <!-- 说人话（家族 §三.3）：进行中 = 呼吸点 + 文字（点永远不单独编码状态）；
-           结束 = 结果句（图层、耗时都来自真实 meta，不编造）。 -->
       {#if app.loading}
         <span class="status-item">
-          <i class="dot-live" role="img" aria-label={t("opening")}></i>{t("opening")}{#if app.progress.pct >= 0} {Math.round(app.progress.pct)}%{/if}
+          {t("opening")}{#if app.progress.pct >= 0} {Math.round(app.progress.pct)}%{/if}
         </span>
       {:else}
         <!-- 单布局时布局名并入结果句（多布局走上方 tabs），信息不丢 -->
@@ -446,7 +444,7 @@
     {:else}
       {#if app.loading}
         <span class="status-item">
-          <i class="dot-live" role="img" aria-label={t("opening")}></i>{t("opening")}{#if app.progress.pct >= 0} {Math.round(app.progress.pct)}%{/if}
+          {t("opening")}{#if app.progress.pct >= 0} {Math.round(app.progress.pct)}%{/if}
         </span>
       {:else}
         <!-- Offline is a feature, not a fault — neutral dot, red stays for in-progress. -->

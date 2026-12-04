@@ -105,12 +105,13 @@ test("数值层确实换成了 macOS 档（圆角 / 时长 / 系统色）", () =
   assert.match(css, /--red:\s*#ff3b30/i);
 });
 
-test("红点三档语义齐备", () => {
-  assert.match(css, /\.dot-live\.idle\s*\{[^}]*animation:\s*none/);
-  assert.match(css, /@keyframes\s+dotSettle/);
-  assert.match(css, /2\.4s/);
-  // 呼吸与收束都必须能被 prefers-reduced-motion 关掉
-  assert.match(css, /prefers-reduced-motion[\s\S]*\.dot-live\s*\{\s*animation:\s*none/);
+test("唯一抬头呼吸灯三档语义齐备", () => {
+  const tokens = readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8");
+  assert.match(tokens, /\.breath-lamp\[data-state="busy"\]/);
+  assert.match(tokens, /\.breath-lamp\[data-state="done"\]/);
+  assert.match(tokens, /@keyframes\s+dot-breath-idle/);
+  assert.match(tokens, /@keyframes\s+dot-breath-busy/);
+  assert.match(tokens, /prefers-reduced-motion[\s\S]*\.breath-lamp-core\s*\{\s*animation:\s*none\s*!important/);
 });
 
 test("数值层不得复刻 .icon-btn 基座（家族闸门规则 2b）", () => {

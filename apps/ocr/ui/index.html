@@ -632,6 +632,10 @@
     <div class="brand">
       <img class="brand-mark" src="./favicon.png" alt="" />
       <h1 data-i18n="title">Rocktier OCR</h1>
+      <!-- 唯一抬头呼吸灯（2026-12-05 Apple Tahoe 规范） -->
+      <span class="breath-lamp" id="live" data-state="idle" role="status" aria-hidden="true">
+        <span class="breath-lamp-core"></span>
+      </span>
       <span class="brand-sub" data-i18n="tagline">Scans into text</span>
     </div>
     <span class="spacer"></span>
@@ -641,15 +645,15 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z"/><path d="M13 3v6h6"/><path d="M12 12v5M9.5 14.5 12 17l2.5-2.5"/></svg>
       <span id="pick-label">Choose file</span>
     </button>
-    <button id="rocktier.lang" class="icon-btn" title="中文 / EN" aria-label="中文 / EN">
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="3.8" ry="9"/><path d="M3 12h18"/></svg>
-    </button>
-    <!-- 家族唯一主题按钮：.icon-btn（28×28 + 40×40 命中区），两态 light⇄dark，
-         图标只做太阳 / 月亮（2026-11-15 用户令：取消「跟随系统」）。
-         此前用 ☾ / ☀ 字符冒充图标：字形覆盖取决于系统字体，且各字形基线不一致。 -->
-    <button id="rocktier.theme" class="icon-btn" data-mode="dark" title="Theme" aria-label="Theme">
-      <svg class="sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-    </button>
+    <div class="cap-group">
+      <button id="rocktier.lang" class="icon-btn" title="中文 / EN" aria-label="中文 / EN">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="3.8" ry="9"/><path d="M3 12h18"/></svg>
+      </button>
+      <span class="cap-sep" aria-hidden="true"></span>
+      <button id="rocktier.theme" class="icon-btn" data-mode="dark" title="Theme" aria-label="Theme">
+        <svg class="sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </div>
   </header>
 
   <main>
@@ -758,8 +762,6 @@
   </main>
 
   <footer class="statusbar">
-    <!-- 红点只在识别进行中出现，且必须伴同进度文字（家族 §一.2） -->
-    <span class="dot-live" id="live" hidden aria-hidden="true"></span>
     <span class="status-text" id="status" role="status" aria-live="polite"></span>
     <span class="progress" id="bar-wrap" hidden aria-hidden="true"><i id="bar"></i></span>
     <span class="spacer"></span>

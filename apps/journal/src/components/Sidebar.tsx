@@ -72,7 +72,9 @@ export default function Sidebar({ currentView, onViewChange, onLock }: Props) {
       <div className="sidebar-header">
         <JnLogo size={28} />
         <span className="sidebar-brand">Rocktier Journal</span>
-        <span className="dot-live" aria-hidden="true" />
+        <span className="breath-lamp" data-state="idle" role="status" aria-hidden="true">
+          <span className="breath-lamp-core" />
+        </span>
       </div>
       <div className="sidebar-tagline">{t("common.tagline")}</div>
 

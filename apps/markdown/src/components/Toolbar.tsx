@@ -58,10 +58,13 @@ export const Toolbar = memo(function Toolbar({
             <line x1="5.5" y1="1.5" x2="5.5" y2="14.5" />
           </svg>
         </button>
-        {/* 品牌收成 18px 图标：标题栏的主角是文档名，不是产品名（lenso 设计稿） */}
+        {/* 品牌收成 18px 图标 + 唯一抬头呼吸灯（2026-12-05 Apple Tahoe 规范） */}
         <img className="toolbar-mark" src="/favicon.png" alt="" />
+        <span className="breath-lamp" data-state={modified ? "busy" : "idle"} role="status" aria-hidden="true">
+          <span className="breath-lamp-core" />
+        </span>
         <div className="doc-title" title={filePath || displayName}>
-          <span className="name">{displayName}{modified && <span className="dot-live" role="img" aria-label={t("doc.unsaved")} />}</span>
+          <span className="name">{displayName}{modified ? " *" : ""}</span>
           <span className="path">{dirLabel}</span>
         </div>
       </div>

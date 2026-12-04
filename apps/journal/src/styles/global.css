@@ -117,10 +117,8 @@ body {
   height: 12px;
   border-radius: 50%;
   background: var(--red);
-  /* 家族例外（2026-10-04 用户裁定）：锁屏标题旁的签名点用母版 12-16px 档，
-     比标准 .dot-live（8px）大一档——它是 Journal 的签名时刻，优先于家族默认。
-     动画仍取自 tokens.css 母版 dotpulse，勿在本文件再造 keyframes。 */
-  animation: dotpulse 3s var(--ease) infinite;
+  /* Journal 锁屏页签名点：使用 tokens.css 的慢呼吸曲线 */
+  animation: dot-breath-idle 4s var(--ease) infinite;
 }
 
 .brand-dot.small {

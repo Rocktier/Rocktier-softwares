@@ -112,8 +112,10 @@ export const Toolbar = memo(function Toolbar({
       <div className="brand">
         <img className="brand-mark" src="/favicon.png" alt="" />
         <h1 className="brand-name">Rocktier Write</h1>
+        <span className="breath-lamp" data-state={modified ? "busy" : "idle"} role="status" aria-hidden="true">
+          <span className="breath-lamp-core" />
+        </span>
         <span className="brand-tag">{t("topbar.tagline")}</span>
-        <span className="dot-live" aria-hidden="true" />
       </div>
 
       <div className="doc-title">

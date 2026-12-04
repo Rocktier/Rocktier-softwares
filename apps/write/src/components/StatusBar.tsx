@@ -79,10 +79,6 @@ export const StatusBar = memo(function StatusBar({
       {saveState && (
         <>
           <span className="sep" />
-          {/* 红点只配「未保存」：已保存/草稿已存都是结束态，说结果不带点。 */}
-          {saveState === "unsaved" && (
-            <span className="dot-live" role="img" aria-label={t("status.unsavedTitle")} />
-          )}
           <span
             className={`status-item status-save${saveState === "unsaved" ? " unsaved" : ""}`}
             title={

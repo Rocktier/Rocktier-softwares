@@ -783,7 +783,10 @@ export default function App() {
             deep 让子树整体可拖，button / select 等控件仍会阻断（Tauri 的 isDragRegion
             先看 CLICKABLE_TAGS）。2026-11-14 Pic2WebP 同款改动。 */}
         <div className="titlebar-drag-region" data-tauri-drag-region="deep">
-          <span className="brand-dot" />
+          {/* 唯一抬头呼吸灯（2026-12-05 Apple Tahoe 规范）：空闲 4s / 忙碌 1.6s */}
+          <span className="breath-lamp" data-state={busy ? "busy" : "idle"} role="status" aria-hidden="true">
+            <span className="breath-lamp-core" />
+          </span>
           {/* 页面主标题：产品名即 h1 —— 工具壳没有文档概念，标题序列从产品名开始
               （2026-10-25 审计 D-78：Compressor 整屏 0 个标题） */}
           <h1 className="title-text">Rocktier Compressor</h1>
@@ -796,34 +799,33 @@ export default function App() {
             </svg>
             {t("添加文件", "Add files")}
           </button>
-          {/* 家族唯一主题按钮：.icon-btn（28×28 + 40×40 命中区），两态 light⇄dark。
-              2026-11-15 二次简化：固定一枚太阳，颜色随主题走（currentColor）。
-              Compressor 此前没有任何主题入口，这一枚是新增的。 */}
-          <button
-            className="icon-btn"
-            data-mode={themeMode}
-            onClick={cycleTheme}
-            title={`${t("主题", "Theme")} \u00b7 ${themeLabel}`}
-            aria-label={`${t("主题", "Theme")}: ${themeLabel}`}
-          >
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="4" />
-              <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-            </svg>
-          </button>
-          {/* 语言切换收成地球图标按钮（2026-11-15 用户令：去 A 只留地球）：en/zh 对切。 */}
-          <button
-            className="icon-btn"
-            onClick={() => setLang(lang === "en" ? "zh" : "en")}
-            aria-label={t("语言", "Language")}
-            title={t("语言", "Language")}
-          >
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" />
-              <ellipse cx="12" cy="12" rx="3.8" ry="9" />
-              <path d="M3 12h18" />
-            </svg>
-          </button>
+          <div className="cap-group">
+            <button
+              className="icon-btn"
+              data-mode={themeMode}
+              onClick={cycleTheme}
+              title={`${t("主题", "Theme")} \u00b7 ${themeLabel}`}
+              aria-label={`${t("主题", "Theme")}: ${themeLabel}`}
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+              </svg>
+            </button>
+            <span className="cap-sep" aria-hidden="true" />
+            <button
+              className="icon-btn"
+              onClick={() => setLang(lang === "en" ? "zh" : "en")}
+              aria-label={t("语言", "Language")}
+              title={t("语言", "Language")}
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <ellipse cx="12" cy="12" rx="3.8" ry="9" />
+                <path d="M3 12h18" />
+              </svg>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -899,10 +901,7 @@ export default function App() {
                   </div>
                   <div className={"state" + (f.status === "done" ? " done" : f.status === "error" ? " error" : "")}>
                     {isProcessing ? (
-                      <>
-                        <span className="dot-live" role="img" aria-label={t("正在处理", "Processing")} />
-                        <span>{t("正在处理", "Processing")}</span>
-                      </>
+                      <span>{t("正在处理", "Processing")}</span>
                     ) : f.status === "done" ? (
                       <>
                         <span className="done-mark" aria-hidden="true">✓</span>
@@ -1122,9 +1121,6 @@ export default function App() {
       </div>
 
       <footer className="statusbar">
-        {busy ? (
-          <span className="dot-live" role="img" aria-label={t("正在压缩", "Compressing")} />
-        ) : null}
         <span className="status-text" role="status" aria-live="polite" title={status || t("就绪", "Ready")}>{status || t("就绪", "Ready")}</span>
         <span className="spacer" />
         {/* 取消只能在两个文件之间生效：正在跑的那个会做完。说「正在取消」

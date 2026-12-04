@@ -368,8 +368,7 @@ function pctBadge(f) {
 
 function statusHtml(f) {
   if (f.status === "converting") {
-    // 红点旁边永远有文字（家族口径 §一.2）
-    return `<span class="file-status status-converting busy"><span class="dot-live" aria-hidden="true"></span>${statusLabel(f.status)}</span>`;
+    return `<span class="file-status status-converting busy">${statusLabel(f.status)}</span>`;
   }
   return `<span class="file-status status-${f.status}">${statusLabel(f.status)}</span>`;
 }
@@ -393,9 +392,7 @@ function updateFolderRowDom(owner) {
     const cls = `file-status status-${owner.status}` + (owner.status === "converting" ? " busy" : "");
     if (badge.className !== cls) {
       badge.className = cls;
-      badge.innerHTML = owner.status === "converting"
-        ? `<span class="dot-live" aria-hidden="true"></span>${statusLabel(owner.status)}`
-        : statusLabel(owner.status);
+      badge.textContent = statusLabel(owner.status);
     }
   }
   const size = item.querySelector(".file-size");
@@ -560,24 +557,30 @@ function updateFileSummary() {
 }
 
 /**
- * 红点三档状态 —— 全窗口唯一持续动的元素。
- *
- * 待机：静态常亮（品牌签名在，但不呼吸、不抢注意力）
- * 转换中：2.4s 呼吸（曲线在 macos.css .dot-live）
- * 完成：480ms 收束回 1.00，然后回到待机静止
- *
- * 三档都只动 opacity，且 prefers-reduced-motion 下全静态（状态交给进度条与文案）。
+ * 唯一抬头呼吸灯三档状态（2026-12-05 Apple Tahoe 规范）：
+ * 空闲 4s 慢呼吸 / 转换中 1.6s 快呼吸 / 完成常亮 3s 后回空闲。
+ * prefers-reduced-motion 下由 tokens.css 自动降级为静态常亮。
  */
+let settleTimer = null;
 function syncDot(busy) {
   if (!statusDot) return;
   statusDot.hidden = false;
-  statusDot.classList.toggle("idle", !busy);
+  if (busy) {
+    if (settleTimer) { clearTimeout(settleTimer); settleTimer = null; }
+    statusDot.dataset.state = "busy";
+  } else if (statusDot.dataset.state !== "done") {
+    statusDot.dataset.state = "idle";
+  }
 }
 
 function settleDot() {
   if (!statusDot) return;
-  statusDot.classList.add("settle");
-  setTimeout(() => statusDot.classList.remove("settle"), 480);
+  if (settleTimer) clearTimeout(settleTimer);
+  statusDot.dataset.state = "done";
+  settleTimer = setTimeout(() => {
+    statusDot.dataset.state = "idle";
+    settleTimer = null;
+  }, 3000);
 }
 
 function updateStatusbar() {
@@ -711,10 +714,7 @@ function updateFileProgress(filePath, status, message, savedBytes, savedPct, out
   if (item) {
     const badge = item.querySelector(".file-status");
     badge.className = `file-status status-${status}` + (status === "converting" ? " busy" : "");
-    // 转换中：红点 + 文字一起出现（家族口径：红点旁永远有文字）
-    badge.innerHTML = status === "converting"
-      ? `<span class="dot-live" aria-hidden="true"></span>${statusLabel(status)}`
-      : statusLabel(status);
+    badge.textContent = statusLabel(status);
     const size = item.querySelector(".file-size");
     size.textContent = sizeLineText(f);
     const pct = item.querySelector(".pct-badge");

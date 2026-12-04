@@ -100,8 +100,8 @@ html.is-mac .topbar {
   pointer-events: none;
 }
 
-/* 品牌名右侧的家族红点（对齐官网字标句点；动画与尺寸来自 tokens.css 的 .dot-live） */
-.brand .dot-live {
+/* 唯一抬头呼吸灯（2026-12-05 Apple Tahoe 规范） */
+.brand .breath-lamp {
   margin-left: 2px;
   pointer-events: none;
 }
@@ -373,12 +373,6 @@ html.is-mac .topbar {
   font-variant-numeric: tabular-nums;
   /* 纯展示的百分比小牌，悬在正文顶上 17px —— 不挡第一行文字的点击与光标定位 */
   pointer-events: none;
-}
-
-.goalbar-head .dot-live {
-  width: 8px;
-  height: 8px;
-  animation: dotpulse 3s var(--ease) infinite;
 }
 
 .goalbar-head b {

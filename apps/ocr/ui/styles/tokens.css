@@ -745,7 +745,9 @@
   }
 }
 
-/* ── 品牌红点：呼吸动画（激活 / 进行中）───────────────────────────────── */
+/* ── 唯一抬头呼吸灯（2026-12-05 Apple Tahoe 家族修订）─────────────────────
+   全屏仅在顶栏标题旁保留一颗硬件工作态呼吸灯（空闲 4s 慢呼吸 / 忙碌 1.6s 快呼吸），
+   不再用于列表项、按钮或汇总卡状态编码；列表状态改用 ✓ / 进度条 / --warning 橙色。 */
 
 @keyframes dotpulse {
   0%,
@@ -755,6 +757,87 @@
   50% {
     opacity: 0.4;
   }
+}
+
+@keyframes dot-breath-idle {
+  0%,
+  100% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes dot-breath-busy {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+}
+
+.breath-lamp {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: rgba(255, 74, 61, 0.14);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.breath-lamp-core {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--red);
+  animation: dot-breath-idle 4s var(--ease) infinite;
+}
+
+.breath-lamp[data-state="busy"] {
+  background: rgba(255, 74, 61, 0.24);
+  box-shadow: 0 0 0 3px rgba(255, 74, 61, 0.12);
+}
+
+.breath-lamp[data-state="busy"] .breath-lamp-core {
+  animation: dot-breath-busy 1.6s var(--ease) infinite;
+}
+
+.breath-lamp[data-state="done"] .breath-lamp-core {
+  animation: none;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .breath-lamp-core {
+    animation: none !important;
+    opacity: 1;
+  }
+}
+
+/* Tahoe 玻璃胶囊分组原语（顶栏操作区） */
+.cap-group {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--bg-card-hover);
+  border: 1px solid var(--border);
+  gap: 2px;
+}
+
+.cap-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--border);
+  flex: none;
 }
 
 .dot-live {

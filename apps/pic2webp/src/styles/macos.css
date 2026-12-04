@@ -225,21 +225,10 @@ button:focus-visible, select:focus-visible, input:focus-visible,
   text-overflow: ellipsis;
 }
 
-/* 红点：一个元素，三档状态（待机静态 / 转换中呼吸 / 完成收束）。
-   形状与呼吸曲线的唯一来源在母版 .dot-live；这里只覆盖周期与谷值 ——
-   母版是 3s / 0.4，macOS 档改成 2.4s / 0.28（两段不等速，像真呼吸）。 */
-.dot-live {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--red);
+/* 唯一抬头呼吸灯：周期与降级由母版 tokens.css .breath-lamp 统一控制 */
+.tb-center .breath-lamp {
   flex: none;
-  display: inline-block;
-  animation: dotpulse 2.4s cubic-bezier(0.4, 0, 0.5, 1) infinite;
 }
-.dot-live[hidden] { display: none; }
-/* 待机 = 静止。品牌签名仍在，但不呼吸、不抢注意力。 */
-.dot-live.idle { animation: none; opacity: 1; }
 
 /* ───────── 工具栏控件 ───────── */
 .popup, .quality-menu {
@@ -1007,18 +996,9 @@ button:focus-visible, select:focus-visible, input:focus-visible,
 }
 .file-item.locate-flash { animation: locateFlash 900ms var(--ease); }
 
-/* 红点收束：呼吸 → 常亮，一次 480ms。声明在 .idle 之后，
-   因为落定那一刻两个类会同时存在，靠顺序让收束胜出。 */
-@keyframes dotSettle {
-  from { opacity: 0.28; }
-  to { opacity: 1; }
-}
-.dot-live.settle { animation: dotSettle 480ms ease-out; }
-
 /* ───────── 动效降级 ───────── */
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; }
-  .dot-live { animation: none !important; }
   .spinner { animation: none !important; border-top-color: var(--accent); }
   .ql-overlay, .ql-frame, .file-item { transition: none !important; }
 }

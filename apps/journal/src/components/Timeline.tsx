@@ -81,6 +81,17 @@ export default function Timeline() {
 
   const today = new Date();
   const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const todayMmDd = todayStr.slice(5);
+  const todayYear = todayStr.slice(0, 4);
+
+  // 那年今日（On This Day）：筛选往年同月同日条目，按年份倒序
+  const onThisDay = useMemo(
+    () =>
+      summaries
+        .filter((s) => s.date.slice(5) === todayMmDd && s.date.slice(0, 4) !== todayYear)
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    [summaries, todayMmDd, todayYear],
+  );
 
   const moodMap: Record<string, string> = {
     happy: "😀", neutral: "😐", sad: "😢", angry: "😡", tired: "😴", custom: "❓",
@@ -91,7 +102,6 @@ export default function Timeline() {
       <div className="timeline-view">
         <h2>{t("sidebar.timeline")}</h2>
         <div className="timeline-loading">
-          <span className="brand-dot small" />
           <span>{t("timeline.loading")}</span>
         </div>
       </div>
@@ -102,6 +112,36 @@ export default function Timeline() {
     <div className="timeline-view">
       <h2>{t("sidebar.timeline")}</h2>
       <p className="timeline-subtitle">{tp("timeline.subtitle", summaries.length)}</p>
+
+      {onThisDay.length > 0 && (
+        <section className="timeline-section" style={{ marginBottom: 16 }}>
+          <h3 className="timeline-month-label">
+            {locale.startsWith("zh") ? "那年今日" : "On This Day"}
+          </h3>
+          <div className="timeline-entries">
+            {onThisDay.map((entry) => (
+              <button
+                key={`otd-${entry.date}`}
+                className="timeline-entry"
+                onClick={() => loadPreview(entry.date)}
+              >
+                <span className="timeline-entry-date">{entry.date.slice(0, 4)}</span>
+                <div className="timeline-entry-content">
+                  <p className="timeline-entry-title">
+                    {entry.title || t("editor.untitled")}
+                  </p>
+                  <span className="timeline-entry-words">{tp("calendar.words", entry.word_count)}</span>
+                </div>
+                {entry.mood && (
+                  <span className="timeline-entry-mood" title={entry.custom_mood || undefined}>
+                    {moodMap[entry.mood] || "❓"}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {grouped.length === 0 && (
         <div className="timeline-empty">

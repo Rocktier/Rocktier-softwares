@@ -53,7 +53,6 @@ export const StatusBar = memo(function StatusBar({
   return (
     <footer className="status-bar" role="status" aria-live="polite">
       <span className="status-state">
-        {busy && <span className="dot-live" role="img" aria-label={stateText} />}
         <span>{stateText}</span>
       </span>
       <span className="sep" />

@@ -1172,7 +1172,6 @@ export default function App() {
         >
           <i className="fill" style={{ width: `${goalPct}%` }} />
           <span className="goalbar-head" style={{ left: `${Math.min(96, Math.max(4, goalPct))}%` }}>
-            <span className="dot-live" aria-hidden="true" />
             <b>{goalPct}%</b>
           </span>
         </div>

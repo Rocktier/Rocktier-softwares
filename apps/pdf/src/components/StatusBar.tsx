@@ -49,7 +49,6 @@ export function StatusBar({
 
   return (
     <div className="statusbar" role="status" aria-live="polite">
-      {busy ? <span className="dot-live" aria-hidden="true" /> : null}
       <span className={error ? 'status-text error' : 'status-text'}>{label}</span>
 
       {doc?.dirty ? <span className="status-text warn">{t('status.unsaved')}</span> : null}

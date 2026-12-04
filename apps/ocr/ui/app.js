@@ -134,7 +134,7 @@ function render() {
   status.title = status.textContent;
 
   // 红点只在识别进行中出现，且旁边一定有进度文字（家族 §一.2）
-  el("live").hidden = !isRunning;
+  el("live").dataset.state = isRunning ? "busy" : "idle";
   // 已经选好文件后就不该再劝「选择文件」：那块位置这时候属于文件名。
   const dropCta = document.querySelector(".drop-cta");
   if (dropCta) dropCta.hidden = !!inputPath;

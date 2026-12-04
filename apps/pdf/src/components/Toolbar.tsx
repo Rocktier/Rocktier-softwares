@@ -173,6 +173,9 @@ export function Toolbar({
         <div className="brand">
           <Logo size={22} />
           <span className="brand-name">Rocktier PDF</span>
+          <span className="breath-lamp" data-state={busy ? 'busy' : 'idle'} role="status" aria-hidden="true">
+            <span className="breath-lamp-core" />
+          </span>
         </div>
         <span className="brand-tagline">{t('tagline')}</span>
 
