@@ -25,7 +25,7 @@
  */
 
 import { readFileSync, readdirSync, existsSync } from "node:fs";
-import { join, dirname } from "node:path";
+import { join, dirname, resolve, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -61,7 +61,9 @@ function parseCargoToml(file) {
     const val = m[2].split("#")[0].trim();
     const v = /version\s*=\s*"([^"]+)"/.exec(val);
     const raw = v ? v[1] : val.replace(/"/g, "");
-    out.set(name, { raw, norm: normVersion(raw), section });
+    /* path 依赖单独记下来，供判据 5 校验目录是否真的存在（2026-12-04 加） */
+    const p = /path\s*=\s*"([^"]+)"/.exec(val);
+    out.set(name, { raw, norm: normVersion(raw), section, path: p ? p[1] : null });
   }
   return out;
 }
@@ -100,6 +102,37 @@ for (const [name, byApp] of [...table].sort(([a], [b]) => a.localeCompare(b))) {
 }
 
 console.log(`已扫 ${apps.length} 款 Cargo.toml，${declCount} 条依赖声明，${table.size} 个包名`);
+
+/* ---------- 判据 5：path 依赖必须指向真实存在的 crate 目录 ----------
+   由来（2026-12-04）：把 8 份 trial.rs 抽成共享 crate 时，path 写成
+   `../../crates/rocktier-core`。src-tauri 在 `apps/<app>/` 之下，退两级只到
+   `apps/`，要退三级才到仓库根 —— 于是解析成 `apps/crates/rocktier-core`，
+   8 款全错。本机没有 cargo（家族铁律不装），本地闸门全绿，推 CI 后
+   macOS 四个 job + Windows 构建一起红，回来才发现是一个 `../` 的问题。
+   cargo 的报错是「no matching package named `rocktier-core` found / location
+   searched: .../apps/crates/rocktier-core」—— 它不告诉你少退了一级。
+   这条判据就是把「路径算术」变成合并前必红。 */
+const pathProblems = [];
+for (const app of apps) {
+  const toml = join(APPS_DIR, app, "src-tauri", "Cargo.toml");
+  for (const [name, info] of parseCargoToml(toml)) {
+    if (!info.path) continue;
+    const target = resolve(dirname(toml), info.path);
+    if (!existsSync(join(target, "Cargo.toml"))) {
+      pathProblems.push(
+        `${app}  ${name} = { path = "${info.path}" } → 解析为 ${relative(ROOT, target) || "."}` +
+          `（该目录下没有 Cargo.toml）`
+      );
+    }
+  }
+}
+if (pathProblems.length) {
+  console.log(`\n✗ ${pathProblems.length} 处 path 依赖指不到 crate 目录\n`);
+  for (const p of pathProblems) console.log("  " + p);
+  console.log("\n修法：path 相对的是**该 Cargo.toml 所在目录**（apps/<app>/src-tauri/），");
+  console.log("      到仓库根要退三级：../../../crates/<name>");
+  process.exit(1);
+}
 
 if (!problems.length) {
   console.log(`✓ 八款共同声明的依赖版本一致（${table.size} 个包名逐个按 cargo 语义比对）`);
