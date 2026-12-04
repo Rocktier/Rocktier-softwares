@@ -432,6 +432,8 @@
   font-size: 12px;
   color: var(--danger);
   padding: 0 4px;
+  /* 「已选 3 处」随框选实时变化，1 与 8 不等宽会让右侧按钮横移（计划 §三.5）。 */
+  font-variant-numeric: tabular-nums;
 }
 
 /* 确认弹层里的警示块：danger 边框 + 加粗标题 + 完整文字说明——
@@ -920,8 +922,13 @@
 }
 
 /* ── Utility ──────────────────────────────────────────────────── */
+/* 等宽数字：`.mono` 是全款通用的「数字与路径」类（查找栏计数 `3 / 12`、
+   页码、尺寸都在用）。只给 font-family 不够 —— GeistMono 的 0 与 1 宽度
+   本就一致，但 `1` 与 `8` 在部分字重下仍有 0.02em 差，逐帧更新时整行会
+   横向呼吸。计划 §三.5 要求这类区域强制 tabular-nums。 */
 .mono {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .muted {

@@ -366,6 +366,10 @@ html.is-mac .topbar {
   border-top: 0;
   background: var(--bg-elevated);
   white-space: nowrap;
+  /* 牌上只有「37%」这一个数字，且随打字数逐帧变。比例字宽下 1 与 8 不同宽，
+     百分比会左右抽动，而这块牌子是 transform: translateX(-50%) 定位的 ——
+     宽度一变，牌子整体就横移。计划 §三.5。 */
+  font-variant-numeric: tabular-nums;
   /* 纯展示的百分比小牌，悬在正文顶上 17px —— 不挡第一行文字的点击与光标定位 */
   pointer-events: none;
 }

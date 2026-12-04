@@ -835,6 +835,9 @@ body {
 
 .panel-title .count {
   color: var(--text3);
+  /* 图层/标注面板的条目数（「3」「12」）随增删即时变。父级 .panel-title 是
+     space-between 两端对齐，数字列宽一变右侧就跟着挪（计划 §三.5）。 */
+  font-variant-numeric: tabular-nums;
 }
 
 .panel-search {

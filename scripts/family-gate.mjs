@@ -196,6 +196,16 @@ const GATES = [
      四款键表派备齐共享层会返回的 10 个 license 键（缺键时界面直接显示原始键名）。
      自解析仓库根，**不能吃农场** —— 农场里没有 packages/，且软链会改变相对路径基准。 */
   { id: "core-ui-contract", file: "core-ui-contract.mjs", args: [], crossProduct: true },
+  /* tabular-nums（2026-12-04，计划 §三.5）：会逐帧变的数字必须等宽。
+     母版 tokens.css 早有一条「数字一律等宽」，挂的却是 `.num / .status-bar /
+     .file-path / .progress-value` 这四个**规范名**；8 款里只有 markdown 与 write
+     的状态栏真叫 `.status-bar`，其余叫 `.statusbar` / `.bottombar`，还有一款
+     根本没有状态栏。那条规则在 6 款里一条都选不中，数字照样按比例字宽排。
+     后果不是丑，是抖：进度每帧刷新时 1 与 8 字宽不同，整行横向呼吸；
+     两端对齐的布局（compressor / cad-viewer）还会带着右侧控件一起挪。
+     判据是一张 17 行的表，每行一个「会变的数字区域」；只看该选择器有没有
+     tabular-nums，换类名、挪文件、拆成两条规则都仍然绿。自带 --self-test。 */
+  { id: "tabular-nums", file: "tabular-nums.mjs", args: [FARM], crossProduct: true },
 ];
 
 const selected = onlyGates.length ? GATES.filter((g) => onlyGates.includes(g.id)) : GATES;
