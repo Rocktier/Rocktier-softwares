@@ -150,7 +150,9 @@ body {
 }
 
 .app-head {
-  height: 56px;
+  /* 走工具条令牌（52），与家族其余款顶栏等高 —— 原先硬编码 56 是全家族独一份，
+     切 app 时顶栏会跳 4px。下面第二行 `.toolbar` 也是 52，两行同高。 */
+  height: var(--toolbar-h);
   flex: none;
   display: flex;
   align-items: center;

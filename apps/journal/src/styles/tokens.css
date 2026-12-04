@@ -1005,13 +1005,14 @@ body,
    模糊是滚动掉帧的主因（Intel 核显 + 高分屏尤甚）。拿系统「减少动态效果」
    当降级信号：低配机器上它常被打开，好机器上不会误触发，也不需要采 FPS。
    这里压的是 backdrop-filter 的模糊半径本身，**不改 --glass-blur 令牌** ——
-   玻璃令牌只允许在 glass.css 里定义（scan-glass-revert 判据③）。 */
+   玻璃令牌只允许在 glass.css 里定义（scan-glass-revert 判据③）。
+   `.inspector` 已从列表移出（2026-12-04）：pic2webp 的右栏改成实色内容区，
+   不再是玻璃 —— 留在列表里等于在低端机上**反而**给它加一层模糊。 */
 @media (prefers-reduced-motion: reduce) {
   .topbar,
   .toolstrip,
   .statusbar,
   .rail,
-  .inspector,
   .panel,
   .modal,
   .sheet,

@@ -146,15 +146,16 @@
     #drop {
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       gap: 12px; padding: 34px 26px; text-align: center;
-      /* panel 玻璃（D-158 §1）：拖放区是这个应用唯一的「浮起容器」，也是唯一
-         值得透光的块。虚线边落到发丝边一档 —— 玻璃上的 1px 实线会显脏；
-         hover / over 只改边色与投影，不动玻璃本身。 */
+      /* 实色，不是玻璃（2026-12-04 裁定）：拖放区占的是整个主区，属内容区。
+         D-158 §1 的玻璃只用于 chrome 与浮层 —— 内容区挂 backdrop-filter，
+         每个滚动帧都要多一层合成，而透光在这里换不来任何信息层次。
+         `--surface-2`（#22242A）是 glass-panel 的实色等价物（原值
+         rgba(34,34,40)），观感上唯一的变化是「不再透出背后的柔光」。
+         虚线边仍取发丝边一档；hover / over 只改边色与投影。 */
       border: 1px dashed var(--glass-hairline-strong);
       border-radius: var(--glass-radius);
-      background: linear-gradient(180deg, var(--glass-panel-a) 0%, var(--glass-panel-b) 100%);
+      background: var(--surface-2);
       box-shadow: inset 0 0 0 0.5px var(--glass-hairline), var(--glass-shadow);
-      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
       cursor: pointer;
       transition: background .15s, border-color .15s, box-shadow .15s;
     }
@@ -241,14 +242,12 @@
     .result {
       display: flex; flex-direction: column; gap: 14px;
       padding: 16px 18px;
-      /* panel 玻璃。D-158 §9 对 OCR 的要求是「panel 透明度要比 MD 更低」——
-         这里不靠改令牌（glass.css 与七款逐字节一致），而是把密度高的数字
-         放进 .stat 的 raise 浮片上，panel 只当外圈与标题区，正文不压在玻璃上。 */
+      /* 实色，不是玻璃（2026-12-04 裁定，与 #drop 同一批）：结果面板同属内容区。
+         D-158 §9 原本要求「panel 透明度比 MD 更低」，靠把密度高的数字放进
+         .stat 的 raise 浮片来满足 —— 改实色后这条约束自然成立，浮片照旧。 */
       border-radius: var(--glass-radius);
-      background: linear-gradient(180deg, var(--glass-panel-a) 0%, var(--glass-panel-b) 100%);
+      background: var(--surface-2);
       box-shadow: inset 0 0 0 0.5px var(--glass-hairline-strong), var(--glass-shadow);
-      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
     }
     .result[hidden] { display: none; }
     .result-head { display: flex; align-items: baseline; gap: 10px; min-width: 0; }

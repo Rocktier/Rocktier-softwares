@@ -73,11 +73,15 @@ body {
 }
 
 /* ---------- Title bar ---------- */
+/* 类名沿用 titlebar（这一层同时是窗口拖拽区，语义没错），但高度取的是
+   **工具条那一档** —— 与 pdf `.topbar` / markdown `.toolbar` / write `.topbar`
+   等高，切 app 时顶栏不跳。`--titlebar-h` 是 44（pic2webp 那种真标题栏），
+   不适用这里：原先硬编码 52px 与令牌 44 并存，读代码的人会以为漏用了令牌。 */
 .titlebar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 52px;
+  height: var(--toolbar-h);
   /* titleBarStyle=Overlay：红绿灯悬浮在内容上，左侧必须让出灯位 */
   padding: 0 16px 0 76px;
   /* chrome 玻璃（D-158 §1）：实色 → 半透，backdrop-filter 才有内容可透 */
