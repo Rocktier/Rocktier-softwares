@@ -21,6 +21,7 @@
  *   ⑤ literal-color-registry       字面色必须落在登记范围内
  *   ⑥ extended-theme               扩展主题（sepia / contrast）完整性与对比度
  *   ⑦ product-light-drift          产品浅色块自定的令牌，实际表面上也要达 AA
+ *   ⑧ private-token-pairing        产品自造的私有颜色令牌必须两档成对
  *
  * ⑦ 的由来（2026-11-29）：Pic2WebP 在 `macos.css` 里用 `:root, :root[data-theme="light"]`
  *   声明了一整套 Apple 系统灰（--text-tertiary: #86868b）。这种写法落在 **light 作用域**，
@@ -29,6 +30,15 @@
  *   判据⑦ 补的就是这个洞：产品自己改过的浅色令牌，必须拿**产品自己的表面 + 母版窗口底色**
  *   重算一次对比度。同时 SURFACE_TOKENS 补入 --canvas —— 窗口底色才是小字最常压的那层，
  *   原先只算 --bg-primary 等于把地板抬高了一档（#FAFAFC 5.22 对 #e6e6eb 4.37）。
+ *
+ * ⑧ 的由来（2026-12-04，家族优化计划 §一.1）：② 只认母版令牌名、⑦ 只认母版文本令牌，
+ *   产品自造方言（compressor 的 --surface/--brand、cad-viewer 的 --bg/--text）两道都跳过。
+ *   只写深色档 → 浅色档静默回落 → 黑字压近黑底。判据见下方 ⑧ 段注释。
+ *
+ * ⚠ 直接跑 `node tools/contrast-gate.mjs .` 在 monorepo 根下是**空跑全绿**：
+ *   REPOS 里是旧八仓目录名（`Rocktier PDF` …），要靠 `.family-root/` 软链农场才找得到
+ *   产品目录，`git -C <不存在的目录> ls-files` 失败后 trackedStyleFiles 返回 []，
+ *   ②⑤⑦⑧ 全部无对象可查。正确入口是 `node scripts/family-gate.mjs --only contrast`。
  *
  * 用法: node tools/contrast-gate.mjs [root]
  * 退出码: 0 = PASS, 1 = FAIL
@@ -572,6 +582,67 @@ lines.push("⑦ 产品浅色档自定令牌的对比度（按产品自己的表�
   }
   if (drift.length) fail(`${drift.length} 处浅色自定值达不到 AA：\n    ` + drift.slice(0, 12).join("\n    "));
   else ok("产品浅色块没有「按白底标定、实际压灰底」的漂移");
+}
+
+/* ---------- 判据 ⑧ 产品私有颜色令牌的两档配对 ---------- */
+
+/* 由来（2026-12-04，家族优化计划 §一.1「主题与 CSS 级联隔离」）：
+   判据② 只看得见「母版有的令牌被产品重声明」，判据⑦ 只看得见「母版有的文本
+   令牌被产品改成别的浅色值」。产品若自造一套方言（compressor 的 --surface /
+   --brand、cad-viewer 的 --bg / --text），名字不在母版里，② 和 ⑦ 都跳过它 ——
+   一旦只写深色档，浅色档就静默落回深色值，屏幕上就是「黑字压近黑底」。
+   compressor 2026-10 那次实测 1.05~1.22:1 正是这么来的，当时靠人工发现。
+
+   判据⑧ 补成机器判据：产品自造的**颜色类**私有令牌，必须出现在可选浅色的块里。
+   两档同值属设计意图的（品牌色不随主题变）走 PRIVATE_TWO_TIER_ALLOW 登记，
+   登记项要在这里写清理由，与判据⑤的白名单同一个纪律。
+
+   只查颜色类值：--radius / --font / --dur 这类结构性令牌不存在「回落到深色」的问题。 */
+const PRIVATE_TWO_TIER_ALLOW = new Map([
+  ["--brand", "compressor 品牌红：品牌色不随主题变，两档同值是设计意图"],
+  ["--brand-hover", "--brand 的悬停档，同上"],
+]);
+lines.push("");
+lines.push("⑧ 产品私有颜色令牌的两档配对（自造方言不得只写深色档）");
+{
+  const COLORISH = /^(?:#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|(?:linear|radial|conic)-gradient\()/i;
+  const rows = [];
+  for (const [id, rel] of Object.entries(REPOS)) {
+    const dir = join(root, rel);
+    let files;
+    try { files = trackedStyleFiles(dir); } catch { continue; }
+    for (const f of files) {
+      if (/(^|\/)tokens\.css$/.test(f)) continue; // 母版镜像：判据①②⑦ 已按母版算过
+      let css;
+      try { css = stripComments(readFileSync(f, "utf8")); } catch { continue; }
+      const all = blocks(css);
+      /* 浅色可见集合：light 块 + `:root, :root[data-theme="light"]` 这种复合写法
+         （blocks() 已把含 light 的选择器整体归为 light，所以两档同值写法天然在内）。 */
+      const lightish = new Set();
+      for (const b of all) if (b.scope === "light") for (const k of b.tokens.keys()) lightish.add(k);
+      const relPath = relative(dir, f).replace(/\\/g, "/");
+      for (const b of all) {
+        if (b.scope !== "root" && b.scope !== "dark") continue;
+        for (const [k, v] of b.tokens) {
+          if (masterRoot.has(k)) continue;   // 母版令牌：② / ⑦ 管
+          if (/^var\(/.test(v)) continue;    // 别名映射（--paper: var(--bg-primary)），不是自定值
+          if (!COLORISH.test(v)) continue;   // 结构性令牌：不存在两档问题
+          if (lightish.has(k)) continue;     // 浅色档已声明
+          if (PRIVATE_TWO_TIER_ALLOW.has(k)) continue;
+          const line = css.slice(0, b.start).split("\n").length;
+          rows.push(`${id} ${relPath}:${line}  私有颜色令牌 ${k}: ${v} 只在深色档声明`);
+        }
+      }
+    }
+  }
+  if (rows.length) {
+    fail(
+      `${rows.length} 处私有颜色令牌缺浅色档声明（浅色档会静默回落到深色值）：\n    ` +
+        rows.slice(0, 12).join("\n    ")
+    );
+  } else {
+    ok("产品私有颜色令牌均两档成对（或属已登记的两档同值品牌色）");
+  }
 }
 
 /* ---------- 输出 ---------- */

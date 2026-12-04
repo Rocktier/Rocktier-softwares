@@ -13,6 +13,9 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+# 家族共享 crate（试用地基 / 机器指纹）。8 款原先各抄一份 520 行，
+# 2026-12-04 抽为 crates/rocktier-core：编译期只有一份，改一处即全家族生效。
+rocktier-core = { path = "../../crates/rocktier-core" }
 tauri = { version = "2", features = [] }
 tauri-plugin-fs = "2"
 tauri-plugin-dialog = "2"

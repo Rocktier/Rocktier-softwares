@@ -18,7 +18,9 @@ use tauri::{Emitter, Manager, WindowEvent};
 pub const APP_KEY: &str = "Rocktier.RocktierMarkdown";
 
 pub mod license;
-mod trial;
+// 试用地基与机器指纹来自家族共享 crate（2026-12-04）：原先 8 款各抄一份 520 行，
+// 改一处漏七处。re-export 成同名模块，`crate::trial::xxx` 的调用点一行不动。
+pub use rocktier_core::trial;
 
 /* ── 授权：试用与激活（见 license.rs 的模块说明）────────────────────── */
 

@@ -1,0 +1,15 @@
+[package]
+name = "rocktier-core"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77"
+description = "Rocktier 家族共享的 Rust 侧逻辑：试用地基与机器指纹"
+license = "LicenseRef-Proprietary"
+
+# 为什么不用 workspace：8 款 app 是各自独立的 Cargo 项目（各带 Cargo.lock，
+# 由 checks.yml 用 --locked 校验）。这里只作为 path 依赖被引用，不设
+# [workspace] 段，避免把 8 个独立 crate 强制收编进一个 workspace。
+
+[lib]
+name = "rocktier_core"
+path = "src/lib.rs"

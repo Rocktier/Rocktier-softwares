@@ -3087,12 +3087,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "rocktier-core"
+version = "0.1.0"
+
+[[package]]
 name = "rocktier-write"
 version = "1.5.0"
 dependencies = [
  "base64 0.22.1",
  "docx-rs",
  "ed25519-dalek",
+ "rocktier-core",
  "serde",
  "serde_json",
  "tauri",

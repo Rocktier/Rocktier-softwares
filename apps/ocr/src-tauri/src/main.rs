@@ -13,7 +13,9 @@ pub const APP_KEY: &str = "Rocktier.RocktierOCR";
 
 // 授权：试用状态与回执验签。写命令的拦截在 commands.rs，界面在 LicenseDialog。
 mod license;
-mod trial;
+// 试用地基与机器指纹来自家族共享 crate（2026-12-04）：原先 8 款各抄一份 520 行，
+// 改一处漏七处。re-export 成同名模块，`crate::trial::xxx` 的调用点一行不动。
+pub use rocktier_core::trial;
 mod menu;
 mod pdf;
 

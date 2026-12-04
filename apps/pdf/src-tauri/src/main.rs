@@ -15,7 +15,9 @@ pub const APP_KEY: &str = "Rocktier.RocktierPDF";
 
 // 授权：试用状态与回执验签。写命令的拦截在 commands.rs，界面在 LicenseDialog。
 mod license;
-mod trial;
+// 试用地基与机器指纹来自家族共享 crate（2026-12-04）：原先 8 款各抄一份 520 行，
+// 改一处漏七处。re-export 成同名模块，`crate::trial::xxx` 的调用点一行不动。
+pub use rocktier_core::trial;
 // PDF → Markdown：结构推断内核（纯逻辑，单测覆盖），取字符在 pdf_to_markdown
 mod mdconv;
 // 页面裁剪与文档属性：/CropBox 与 Info 字典的 lopdf 改写（见模块说明）

@@ -2935,6 +2935,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "ed25519-dalek",
+ "rocktier-core",
  "serde",
  "serde_json",
  "tauri",
@@ -2947,6 +2948,10 @@ dependencies = [
  "url",
  "walkdir",
 ]
+
+[[package]]
+name = "rocktier-core"
+version = "0.1.0"
 
 [[package]]
 name = "rustc-hash"
