@@ -74,7 +74,9 @@ jobs:
       - name: Contract gate
         run: node docs/rocktier/tools/core-ui-contract.mjs
       - name: Unit tests
-        run: node --experimental-strip-types --test packages/core-ui/tests/*.test.ts
+        # 两个 glob 并列：.ts 是共享层逻辑（靠 Node 剥类型跑），.mjs 是原生 JS 版
+        # 面板渲染器的逻辑（ocr / pic2webp 那一路）。少写一个就有一半没跑。
+        run: node --experimental-strip-types --test packages/core-ui/tests/*.test.ts packages/core-ui/tests/*.test.mjs
 
   pdf:
     name: Tests & Lints (PDF)
@@ -116,6 +118,9 @@ jobs:
       - name: Frontend typecheck
         working-directory: apps/pdf
         run: npx tsc --noEmit
+      - name: Frontend unit tests
+        working-directory: apps/pdf
+        run: npm test
       - name: Glass contrast (lenso material)
         working-directory: apps/pdf
         run: npm run verify:glass
@@ -201,6 +206,9 @@ jobs:
           for f in ui/*.js; do
             node --check "$f"
           done
+      - name: Frontend unit tests
+        working-directory: apps/ocr
+        run: npm test
       - name: Glass contrast (lenso material)
         working-directory: apps/ocr
         run: npm run verify:glass
@@ -330,6 +338,9 @@ jobs:
       - name: Type check + build
         working-directory: apps/cad-viewer
         run: npm run build
+      - name: Frontend unit tests
+        working-directory: apps/cad-viewer
+        run: npm test
       - name: Glass contrast (lenso material)
         working-directory: apps/cad-viewer
         run: npm run verify:glass
@@ -364,6 +375,9 @@ jobs:
       - name: Type check & build
         working-directory: apps/compressor
         run: npm run build
+      - name: Frontend unit tests
+        working-directory: apps/compressor
+        run: npm test
       - name: Go engine tests
         working-directory: apps/compressor/compress-engine
         run: |
@@ -403,6 +417,9 @@ jobs:
       - name: Frontend build
         working-directory: apps/journal
         run: npm run build
+      - name: Frontend unit tests
+        working-directory: apps/journal
+        run: npm test
       - name: Glass contrast (lenso material)
         working-directory: apps/journal
         run: npm run verify:glass

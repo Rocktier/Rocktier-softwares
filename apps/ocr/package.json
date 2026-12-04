@@ -5,6 +5,7 @@
   "description": "Make scans searchable, on your own machine.",
   "scripts": {
     "tauri": "tauri",
+    "test": "node --test tests/command-palette.test.mjs",
     "tauri:windows:build": "tauri-windows-bundle build --runner npm",
     "family:check": "node ../../scripts/family-gate.mjs --product ocr",
     "verify:glass": "node scripts/verify-glass-contrast.mjs --selftest"
