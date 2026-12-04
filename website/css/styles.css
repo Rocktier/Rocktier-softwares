@@ -333,7 +333,7 @@ body{font-family:var(--font);color:var(--text);line-height:var(--lh);-webkit-fon
 /* dot-matrix typewriter for the hero display title */
 @keyframes blink{50%{opacity:0}}
 
-/* 品牌红点：hero 上唯一的装饰性红点（Lenso 里红点只作状态，这里保留一枚品牌点缀） */
+/* 品牌红点：hero 上唯一的装饰性红点（应用内红点仅作顶栏工作态呼吸灯） */
 @keyframes pulse{50%{opacity:.4}}
 
 /* sections */
