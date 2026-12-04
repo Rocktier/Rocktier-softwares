@@ -46,7 +46,8 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  height: 52px;
+  /* 走令牌而不是写死 52：值一样，但「顶栏高度」在家族里只有一处真源。 */
+  height: var(--toolbar-h);
   padding: 0 16px;
   /* macOS Overlay 标题栏：红绿灯落在 webview 左上角，品牌位需要让出安全区。
      Windows 无该 env，回落 16px。 */
