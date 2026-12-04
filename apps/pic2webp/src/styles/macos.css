@@ -674,6 +674,9 @@ button:focus-visible, select:focus-visible, input:focus-visible,
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   flex: none;
+  /* 底栏「3/8 · 已省 1.2MB · 12.4s」转换中逐帧刷新，比例字宽会让整行抖动。
+     母版 tokens.css 的等宽规则挂 `.status-bar`，本款类名是 `.bottombar`（计划 §三.5）。 */
+  font-variant-numeric: tabular-nums;
 }
 .bb-status {
   flex: 1;

@@ -310,6 +310,10 @@
       backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
       -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
       font-size: 12px; color: var(--text-secondary);
+      /* 状态栏「3/10 页 · 12.4s」逐帧刷新。母版 tokens.css 的等宽规则挂
+         `.status-bar` / `.file-path` / `.progress-value`，本款用的是
+         `.statusbar` / `.status-text` / `.status-note`，一条都选不到（计划 §三.5）。 */
+      font-variant-numeric: tabular-nums;
     }
     .status-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .progress {

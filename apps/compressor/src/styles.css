@@ -723,6 +723,10 @@ body {
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   font-size: 12px;
   color: var(--text-muted);
+  /* 状态栏里的「3/12 个文件 · 省 8.4MB」会逐帧跳，比例字宽一变行就抖。
+     母版 tokens.css 的等宽规则挂的是 `.status-bar`，而本款状态栏类名是
+     `.statusbar`（无连字符），那条规则选不到 —— 在这里就地声明（计划 §三.5）。 */
+  font-variant-numeric: tabular-nums;
   flex: none;
 }
 .status-text {
