@@ -143,6 +143,17 @@ export const zh: Strings = {
     editor: {
       placeholder: '开始编写 Markdown…',
     },
+    cmdk: {
+      placeholder: '输入命令或快捷键…',
+      empty: '没有匹配的命令',
+      groupFile: '文件',
+      groupView: '视图',
+      groupRecent: '最近打开',
+      groupApp: '应用',
+      openRecent: '打开 {name}',
+      langToEn: 'Switch to English',
+      langToZh: '切换为中文',
+    },
     license: {
       title: '许可与激活',
       loading: '正在检查…',

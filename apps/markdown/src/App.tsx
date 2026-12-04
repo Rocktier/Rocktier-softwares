@@ -59,7 +59,9 @@ interface TabMeta {
 type CloseChoice = "save" | "discard" | "cancel";
 import { resolvePath, baseDirOf } from "./services/path";
 import { WELCOME_DOCUMENT, type MarkdownDocument, type ViewMode } from "./types/index";
-import { t, useUiLang } from "./i18n";
+import { setUiLang, t, useUiLang } from "./i18n";
+import { CommandPalette } from "./components/CommandPalette";
+import type { PaletteCommand } from "./family-core";
 import { dropRecent, parseRecent, pushRecent } from "./recent";
 
 /* 2026-10-04 键改名：家族命名空间统一用「.」，此前 MD 用的是 "rocktier-md-…"（连字符）。
@@ -952,6 +954,49 @@ export default function App() {
     }
   }, [forgetRecent, openMarkdownPath, showToast]);
 
+  /* 命令面板（⌘K）的命令清单。**与菜单动作分发是同一批函数** —— 面板里
+     「导出 PDF」和菜单里那条走的是同一个 doExportPdf，不会各自演化。
+     最近文件用完整路径作 keywords，搜目录名也能命中。 */
+  const paletteCommands = useMemo<PaletteCommand[]>(() => {
+    const fileGroup = t("cmdk.groupFile");
+    const viewGroup = t("cmdk.groupView");
+    const appGroup = t("cmdk.groupApp");
+    const items: PaletteCommand[] = [
+      { id: "new", title: t("sc.new"), hint: "⌘N", group: fileGroup, keywords: ["new"], run: doNew },
+      { id: "open", title: t("sc.open"), hint: "⌘O", group: fileGroup, keywords: ["open"], run: doOpen },
+      { id: "save", title: t("sc.save"), hint: "⌘S", group: fileGroup, keywords: ["save"], run: doSave },
+      { id: "save-as", title: t("sc.saveAs"), hint: "⌘⇧S", group: fileGroup, keywords: ["save", "as"], run: doSaveAs },
+      { id: "export-pdf", title: t("toolbar.export"), hint: "⌘⇧P", group: fileGroup, keywords: ["export", "pdf"], run: doExportPdf },
+      { id: "export-html", title: t("toolbar.exportHtml"), group: fileGroup, keywords: ["export", "html"], run: doExportHtml },
+      { id: "find", title: t("sc.find"), hint: "⌘F", group: viewGroup, keywords: ["find", "replace"], run: toggleFindReplace },
+      { id: "sidebar", title: t("toolbar.toggleSidebar"), group: viewGroup, keywords: ["sidebar", "outline"], run: () => setSidebar((v) => !v) },
+      { id: "theme", title: t("toolbar.theme"), group: viewGroup, keywords: ["theme", "dark", "light", "sepia"], run: cycleTheme },
+    ];
+    /* 语言命令只列「切过去」那一条，不列当前语言 —— 列两条等于让人点自己。 */
+    items.push(
+      lang === "zh"
+        ? { id: "lang-en", title: t("cmdk.langToEn"), group: appGroup, keywords: ["language", "english"], run: () => setUiLang("en") }
+        : { id: "lang-zh", title: t("cmdk.langToZh"), group: appGroup, keywords: ["language", "chinese"], run: () => setUiLang("zh") },
+    );
+    items.push(
+      { id: "license", title: t("license.title"), group: appGroup, keywords: ["license", "activate"], run: openLicense },
+      { id: "check-updates", title: t("update.check"), group: appGroup, keywords: ["update", "version"], run: () => { setUpdateOpen(true); void runUpdateCheck(); } },
+    );
+    for (const path of recent) {
+      items.push({
+        id: `recent:${path}`,
+        title: t("cmdk.openRecent", { name: baseName(path) }),
+        group: t("cmdk.groupRecent"),
+        keywords: [path],
+        run: () => void openRecentPath(path),
+      });
+    }
+    return items;
+  }, [
+    lang, recent, doNew, doOpen, doSave, doSaveAs, doExportPdf, doExportHtml,
+    toggleFindReplace, cycleTheme, openLicense, runUpdateCheck, openRecentPath,
+  ]);
+
   // Drag-and-drop file open (browser dev fallback; desktop uses onDragDropEvent)
   const onDrop = useCallback(async (e: React.DragEvent) => {
     e.preventDefault();
@@ -1386,6 +1431,7 @@ export default function App() {
           </dl>
         </div>
       )}
+      <CommandPalette commands={paletteCommands} />
       {toast && (
         <div
           className={`${toast.tone === "info" ? "toast" : `toast toast--${toast.tone}`}${toastLeaving ? " rt-leaving" : ""}`}

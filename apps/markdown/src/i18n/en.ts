@@ -142,6 +142,17 @@ export const en = {
     editor: {
       placeholder: 'Start writing Markdown...',
     },
+    cmdk: {
+      placeholder: 'Type a command, or a shortcut…',
+      empty: 'No matching command',
+      groupFile: 'File',
+      groupView: 'View',
+      groupRecent: 'Recent',
+      groupApp: 'App',
+      openRecent: 'Open {name}',
+      langToEn: 'Switch to English',
+      langToZh: '切换为中文',
+    },
     license: {
       title: 'License',
       loading: 'Checking…',
