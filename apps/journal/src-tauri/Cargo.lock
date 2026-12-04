@@ -3150,10 +3150,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rocktier-core"
-version = "0.1.0"
-
-[[package]]
 name = "rocktier-journal"
 version = "0.2.18"
 dependencies = [
@@ -3164,7 +3160,6 @@ dependencies = [
  "ed25519-dalek",
  "pbkdf2 0.12.2",
  "rand",
- "rocktier-core",
  "serde",
  "serde_json",
  "sha2",

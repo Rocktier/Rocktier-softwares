@@ -3321,10 +3321,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rocktier-core"
-version = "0.1.0"
-
-[[package]]
 name = "rocktier-pdf-editor"
 version = "1.3.0"
 dependencies = [
@@ -3338,7 +3334,6 @@ dependencies = [
  "lopdf",
  "pdfium-render",
  "rand",
- "rocktier-core",
  "serde",
  "serde_json",
  "tauri",
