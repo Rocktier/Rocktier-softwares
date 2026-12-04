@@ -2992,11 +2992,12 @@ dependencies = [
 
 [[package]]
 name = "rocktier-cad-viewer"
-version = "0.2.19"
+version = "0.2.20"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
  "encoding_rs",
+ "rocktier-core",
  "serde",
  "serde_json",
  "tauri",
@@ -3006,6 +3007,10 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-window-state",
 ]
+
+[[package]]
+name = "rocktier-core"
+version = "0.1.0"
 
 [[package]]
 name = "rustc-hash"
