@@ -973,6 +973,7 @@ export function App() {
       { id: 'save', title: t('toolbar.save'), hint: '⌘S', group: fileGroup, keywords: ['save'], run: () => void save() },
       { id: 'save-as', title: t('toolbar.saveAs'), hint: '⌘⇧S', group: fileGroup, keywords: ['save', 'as'], run: () => void saveAs() },
       { id: 'export-markdown', title: t('toolbar.markdown'), group: fileGroup, keywords: ['markdown', 'export'], run: () => { if (pdf.doc) setDialog('markdown'); } },
+      ...(HAS_SHARE_SHEET ? [{ id: 'share', title: t('cmdk.share'), group: fileGroup, keywords: ['share', 'airdrop', 'send'], run: () => void shareCurrent() }] : []),
       { id: 'undo', title: t('toolbar.undo'), group: editGroup, keywords: ['undo'], run: () => void pdf.stepHistory('undo') },
       { id: 'redo', title: t('toolbar.redo'), group: editGroup, keywords: ['redo'], run: () => void pdf.stepHistory('redo') },
       { id: 'find', title: t('toolbar.find'), hint: '⌘F', group: editGroup, keywords: ['find', 'search'], run: () => { if (pdf.doc) setFindOpen(true); } },
@@ -988,15 +989,6 @@ export function App() {
       { id: 'zoom-actual', title: t('zoom.actual'), group: viewGroup, keywords: ['zoom', 'actual', '100'], run: () => setZoom(1) },
       { id: 'theme', title: t('toolbar.theme'), group: viewGroup, keywords: ['theme', 'dark', 'light'], run: cycleTheme },
     ];
-    if (HAS_SHARE_SHEET) {
-      items.push({
-        id: 'share',
-        title: t('cmdk.share'),
-        group: fileGroup,
-        keywords: ['share', 'airdrop', 'send'],
-        run: () => void shareCurrent(),
-      });
-    }
     /* 语言命令只列「切过去」那一条。 */
     items.push(
       lang === 'zh'

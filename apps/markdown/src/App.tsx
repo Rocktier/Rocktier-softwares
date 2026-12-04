@@ -982,19 +982,11 @@ export default function App() {
       { id: "save-as", title: t("sc.saveAs"), hint: "⌘⇧S", group: fileGroup, keywords: ["save", "as"], run: doSaveAs },
       { id: "export-pdf", title: t("toolbar.export"), hint: "⌘⇧P", group: fileGroup, keywords: ["export", "pdf"], run: doExportPdf },
       { id: "export-html", title: t("toolbar.exportHtml"), group: fileGroup, keywords: ["export", "html"], run: doExportHtml },
+      ...(HAS_SHARE_SHEET ? [{ id: "share", title: t("cmdk.share"), group: fileGroup, keywords: ["share", "airdrop", "send"], run: () => void shareCurrent() }] : []),
       { id: "find", title: t("sc.find"), hint: "⌘F", group: viewGroup, keywords: ["find", "replace"], run: toggleFindReplace },
       { id: "sidebar", title: t("toolbar.toggleSidebar"), group: viewGroup, keywords: ["sidebar", "outline"], run: () => setSidebar((v) => !v) },
       { id: "theme", title: t("toolbar.theme"), group: viewGroup, keywords: ["theme", "dark", "light", "sepia"], run: cycleTheme },
     ];
-    if (HAS_SHARE_SHEET) {
-      items.push({
-        id: "share",
-        title: t("cmdk.share"),
-        group: fileGroup,
-        keywords: ["share", "airdrop", "send"],
-        run: () => void shareCurrent(),
-      });
-    }
     /* 语言命令只列「切过去」那一条，不列当前语言 —— 列两条等于让人点自己。 */
     items.push(
       lang === "zh"

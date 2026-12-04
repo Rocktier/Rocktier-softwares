@@ -1706,6 +1706,11 @@ const commandPalette = globalThis.FamilyCommandPalette
             },
           },
           { id: "clear", title: t("mi-clear-all"), group: fileGroup, keywords: ["clear", "empty", "remove"], run: () => menuActions.clear() },
+          // 系统共享菜单只有 macOS 有（判据与家族其余款一致：/Mac/i 测 UA）。
+          // 位置必须在文件组内：追加到数组末尾会让面板底部再出现一次「文件」标题。
+          ...(/Mac/i.test(navigator.userAgent)
+            ? [{ id: "share", title: t("share-output"), group: fileGroup, keywords: ["share", "airdrop", "send"], run: () => shareOutputs() }]
+            : []),
           { id: "inspector", title: t("inspector"), group: viewGroup, keywords: ["inspector", "size", "details"], run: () => inspectorBtn?.click() },
           { id: "theme", title: t("themeBtn"), group: viewGroup, keywords: ["theme", "dark", "light"], run: () => menuActions.theme() },
           {
@@ -1718,10 +1723,6 @@ const commandPalette = globalThis.FamilyCommandPalette
           { id: "check-updates", title: t("update.check"), group: appGroup, keywords: ["update", "version"], run: () => menuActions["check-updates"]() },
           { id: "website", title: t("cmdk.website"), group: appGroup, keywords: ["website", "home"], run: () => menuActions.website() },
           { id: "feedback", title: t("cmdk.feedback"), group: appGroup, keywords: ["feedback", "mail", "contact"], run: () => menuActions.feedback() },
-          // 系统共享菜单只有 macOS 有（判据与家族其余款一致：/Mac/i 测 UA）。
-          ...(/Mac/i.test(navigator.userAgent)
-            ? [{ id: "share", title: t("share-output"), group: fileGroup, keywords: ["share", "airdrop", "send"], run: () => shareOutputs() }]
-            : []),
         ];
       },
       labels: () => ({ placeholder: t("cmdk.placeholder"), empty: t("cmdk.empty") }),

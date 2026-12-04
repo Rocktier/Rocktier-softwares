@@ -488,6 +488,12 @@ var cmdPalette = (function () {
         { id: "export-docx", title: t("exportDocx"), group: fileGroup, keywords: ["export", "word", "docx"], run: function () { exportIfReady("docx"); } },
         { id: "export-txt", title: t("exportTxt"), group: fileGroup, keywords: ["export", "txt", "text"], run: function () { exportIfReady("txt"); } },
         { id: "export-pdf", title: t("exportPdf"), group: fileGroup, keywords: ["export", "pdf", "searchable"], run: function () { exportIfReady("pdf"); } },
+        // 系统共享菜单只有 macOS 有（判据与家族其余款一致：/Mac/i 测 UA）。
+        // 位置必须在文件组内：追加到数组末尾会让面板底部再出现一次「文件」标题
+        // （分组标题是跟着实项走的，见 core-ui 的 .cmdk-group 渲染）。
+        ...(/Mac/i.test(navigator.userAgent)
+          ? [{ id: "share", title: t("shareOut"), group: fileGroup, keywords: ["share", "airdrop", "send"], run: function () { shareOut(); } }]
+          : []),
         { id: "theme", title: t("cmdk.theme"), group: viewGroup, keywords: ["theme", "dark", "light"], run: function () { el("rocktier.theme").click(); } },
         { id: "lang", title: getLang() === "zh" ? "Switch to English" : t("cmdk.langToZh"), group: appGroup, keywords: ["language", "english", "chinese"], run: function () { toggleLang(); } },
         { id: "license", title: t("cmdk.license"), group: appGroup, keywords: ["license", "activate"], run: function () { openLicenseDialog(); } },
@@ -495,10 +501,6 @@ var cmdPalette = (function () {
         { id: "website", title: t("cmdk.website"), group: appGroup, keywords: ["website", "home"], run: function () { invoke("open_url", { url: "https://rocktier.com/" }).catch(function () {}); } },
         { id: "feedback", title: t("cmdk.feedback"), group: appGroup, keywords: ["feedback", "mail", "contact"], run: function () { invoke("open_url", { url: "mailto:hello@rocktier.com" }).catch(function () {}); } },
       ];
-      // 系统共享菜单只有 macOS 有（判据与家族其余款一致：/Mac/i 测 UA）。
-      if (/Mac/i.test(navigator.userAgent)) {
-        list.push({ id: "share", title: t("shareOut"), group: fileGroup, keywords: ["share", "airdrop", "send"], run: function () { shareOut(); } });
-      }
       return list;
     },
     labels: function () {

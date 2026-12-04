@@ -1092,6 +1092,7 @@ export default function App() {
       { id: "save", title: t("toolbar.save"), hint: "⌘S", group: fileGroup, keywords: ["save"], run: doSave },
       { id: "save-as", title: t("toolbar.saveAs"), hint: "⌘⇧S", group: fileGroup, keywords: ["save", "as"], run: doSaveAs },
       { id: "export-pdf", title: t("menu.exportPdf"), group: fileGroup, keywords: ["export", "pdf"], run: doExportPdf },
+      ...(HAS_SHARE_SHEET ? [{ id: "share", title: t("cmdk.share"), group: fileGroup, keywords: ["share", "airdrop", "send"], run: () => void shareCurrent() }] : []),
       { id: "find", title: t("toolbar.find"), hint: "⌘F", group: editGroup, keywords: ["find", "replace"], run: toggleFindReplace },
       { id: "to-traditional", title: t("cmdk.toTraditional"), group: editGroup, keywords: ["traditional", "繁体", "s2t"], run: () => void convertVariant("s2t") },
       { id: "to-simplified", title: t("cmdk.toSimplified"), group: editGroup, keywords: ["simplified", "简体", "t2s"], run: () => void convertVariant("t2s") },
@@ -1100,15 +1101,6 @@ export default function App() {
       { id: "focus", title: t("toolbar.focusCycle"), group: viewGroup, keywords: ["focus"], run: cycleFocus },
       { id: "typewriter", title: t("toolbar.typewriterCycle"), group: viewGroup, keywords: ["typewriter", "scroll"], run: () => setTypewriter((v) => !v) },
     ];
-    if (HAS_SHARE_SHEET) {
-      items.push({
-        id: "share",
-        title: t("cmdk.share"),
-        group: fileGroup,
-        keywords: ["share", "airdrop", "send"],
-        run: () => void shareCurrent(),
-      });
-    }
     /* 语言命令只列「切过去」那一条。 */
     items.push(
       lang === "zh"
