@@ -106,6 +106,13 @@ const zh: Dict = {
   measureSnapped: "两端已吸附到几何",
   // 状态栏结果句：打开完成后说结果
   loaded: "已加载",
+  // 命令面板（⌘K）
+  cmdkPlaceholder: "输入命令…",
+  cmdkEmpty: "没有匹配的命令",
+  cmdkGroupFile: "文件",
+  cmdkGroupView: "查看",
+  cmdkGroupApp: "应用",
+  licenseTitle: "许可与激活",
 };
 
 const en: Dict = {
@@ -209,6 +216,13 @@ const en: Dict = {
   measureSnapped: "Both points snapped to geometry",
   // Status-bar result line after a drawing finishes opening
   loaded: "Loaded",
+  // 命令面板（⌘K）
+  cmdkPlaceholder: "Type a command…",
+  cmdkEmpty: "No matching command",
+  cmdkGroupFile: "File",
+  cmdkGroupView: "View",
+  cmdkGroupApp: "App",
+  licenseTitle: "License & activation",
 };
 
 /* 中英两门（2026-10-13 起）。英文兜底，缺键不会露出 key 本身。 */

@@ -1,10 +1,12 @@
 import { lookup, type Lang } from "./i18n";
 import { PROFILE_I18N } from "./i18n-strings";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import { LicenseDialog } from "./components/LicenseDialog";
+import { CommandPalette } from "./components/CommandPalette";
+import type { PaletteCommand } from "./family-core";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { UpdateDialog } from "./components/UpdateDialog";
 import { isMacOS } from "./utils/platform";
@@ -654,6 +656,40 @@ export default function App() {
     `${activeProfile ? profileLabel(activeProfile) : t("默认", "Default")} · ${qualityLabel(quality)}` +
     (!hideTarget && target > 0 ? ` · ${t("目标", "Target")} ${targetLabel}` : "");
 
+  /* 命令面板（⌘K）的命令清单。与原生菜单的 `menu-action` 分发是同一批动作 ——
+     面板里「开始压缩」与菜单里那条都落到 compress()，不另起实现。 */
+  const paletteCommands = useMemo<PaletteCommand[]>(() => {
+    const fileGroup = t("文件", "File");
+    const runGroup = t("压缩", "Compress");
+    const viewGroup = t("视图", "View");
+    const appGroup = t("应用", "App");
+    const items: PaletteCommand[] = [
+      { id: "add", title: t("添加文件…", "Add files…"), hint: "⌘O", group: fileGroup, keywords: ["add", "open", "file"], run: () => void openAdd() },
+      { id: "add-folder", title: t("添加文件夹…", "Add folder…"), group: fileGroup, keywords: ["folder", "directory"], run: () => void openAddFolder() },
+      { id: "compress", title: t("开始压缩", "Start compression"), hint: "⌘R", group: runGroup, keywords: ["compress", "start", "run"], run: () => void compress() },
+      ...(errorCount > 0
+        ? [{ id: "retry-failed", title: t(`重试 ${errorCount} 个失败项`, `Retry ${errorCount} failed`), group: runGroup, keywords: ["retry", "failed", "again"], run: retryFailed }]
+        : []),
+      { id: "theme", title: `${t("主题", "Theme")} · ${themeLabel}`, group: viewGroup, keywords: ["theme", "dark", "light"], run: cycleTheme },
+    ];
+    /* 语言命令只列「切过去」那一条。 */
+    items.push(
+      lang === "zh"
+        ? { id: "lang-en", title: "Switch to English", group: appGroup, keywords: ["language", "english"], run: () => setLang("en") }
+        : { id: "lang-zh", title: t("切换为中文", "Switch to Chinese"), group: appGroup, keywords: ["language", "chinese"], run: () => setLang("zh") },
+    );
+    items.push(
+      { id: "license", title: t("许可与激活", "License & activation"), group: appGroup, keywords: ["license", "activate"], run: openLicense },
+      { id: "check-updates", title: t("检查更新…", "Check for updates…"), group: appGroup, keywords: ["update", "version"], run: () => { setUpdateOpen(true); void runUpdateCheck(); } },
+      { id: "website", title: t("访问官网", "Visit website"), group: appGroup, keywords: ["website", "home"], run: () => { void invoke("open_url", { url: "https://rocktier.com" }).catch(() => {}); } },
+      { id: "feedback", title: t("发送反馈…", "Send feedback…"), group: appGroup, keywords: ["feedback", "mail", "contact"], run: () => { void invoke("open_url", { url: "mailto:hello@rocktier.com?subject=Rocktier%20Compressor%20Feedback" }).catch(() => {}); } },
+    );
+    return items;
+  }, [
+    lang, errorCount, themeLabel, t, openAdd, openAddFolder, compress, retryFailed,
+    cycleTheme, openLicense, runUpdateCheck,
+  ]);
+
   return (
     <div className="app">
       <header className="titlebar">
@@ -1002,6 +1038,13 @@ export default function App() {
           onClose={() => { setLicenseOpen(false); setLicenseRevoked(false); }}
         />
       )}
+      <CommandPalette
+        commands={paletteCommands}
+        labels={{
+          placeholder: t("输入命令…", "Type a command…"),
+          empty: t("没有匹配的命令", "No matching command"),
+        }}
+      />
     </div>
   );
 }

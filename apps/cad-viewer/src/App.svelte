@@ -11,6 +11,8 @@
   import ExportDialog from "./components/ExportDialog.svelte";
   import LicenseDialog from "./components/LicenseDialog.svelte";
   import UpdateDialog from "./components/UpdateDialog.svelte";
+  import CommandPalette from "./components/CommandPalette.svelte";
+  import type { PaletteCommand } from "./family-core";
   import { app, openFile, setStatus, setLang, setUprightText } from "./lib/state.svelte";
   import { openLicense, onLicenseExpired, refreshLicense, revalidateLicence } from "./lib/license";
   import { checkForUpdates, currentVersion, type UpdateResult, type UpdateState } from "./lib/updates";
@@ -117,6 +119,35 @@
   function themeLabel(): string {
     return uiTheme === "light" ? t("themeModeLight") : t("themeModeDark");
   }
+
+  /* 命令面板（⌘K）的命令清单。与原生菜单的 menu-action 分发是同一批动作 ——
+     面板里「适应窗口」与工具条那个按钮都落到 app.fitTick++，不另起实现。
+     用 $derived 而不是普通 const：命令标题里带 t()，切语言要跟着变。 */
+  const paletteCommands: PaletteCommand[] = $derived([
+    { id: "open", title: t("open"), hint: "⌘O", group: t("cmdkGroupFile"), keywords: ["open", "drawing", "dxf", "dwg"], run: () => void pickFile() },
+    { id: "export", title: t("exportTitle"), hint: "⌘E", group: t("cmdkGroupFile"), keywords: ["export", "png", "save"], run: () => (app.exportOpen = true) },
+    { id: "fit-view", title: t("fitView"), group: t("cmdkGroupView"), keywords: ["fit", "zoom", "window"], run: () => app.fitTick++ },
+    { id: "fit-content", title: t("fitContent"), group: t("cmdkGroupView"), keywords: ["fit", "content", "extents"], run: () => app.fitCoreTick++ },
+    { id: "measure", title: t("measure"), group: t("cmdkGroupView"), keywords: ["measure", "distance"], run: toggleTool },
+    { id: "upright-text", title: t("uprightText"), group: t("cmdkGroupView"), keywords: ["text", "flip", "upright"], run: () => setUprightText(!app.uprightText) },
+    { id: "panel", title: t("panel"), group: t("cmdkGroupView"), keywords: ["layers", "panel", "sidebar"], run: () => (app.panelOpen = !app.panelOpen) },
+    { id: "theme", title: `${t("themeBtn")} · ${themeLabel()}`, group: t("cmdkGroupView"), keywords: ["theme", "dark", "light"], run: toggleUiTheme },
+    {
+      id: "lang",
+      title: app.lang === "zh" ? "Switch to English" : "切换为中文",
+      group: t("cmdkGroupApp"),
+      keywords: ["language", "english", "chinese"],
+      run: () => {
+        const next = app.lang === "en" ? "zh" : "en";
+        setLang(next);
+        invoke("build_menu", { lang: next }).catch(() => {});
+      },
+    },
+    { id: "license", title: t("licenseTitle"), group: t("cmdkGroupApp"), keywords: ["license", "activate"], run: openLicense },
+    { id: "check-updates", title: t("updateCheck"), group: t("cmdkGroupApp"), keywords: ["update", "version"], run: () => void runUpdateCheck() },
+    { id: "about", title: t("about"), group: t("cmdkGroupApp"), keywords: ["about", "version"], run: () => (app.aboutOpen = true) },
+    { id: "website", title: t("website"), group: t("cmdkGroupApp"), keywords: ["website", "home"], run: () => { invoke("open_url", { url: "https://rocktier.com" }).catch(() => {}); } },
+  ]);
 
   /** Open a drawing the OS handed us (file association / "Open with"). */
   function openFirst(paths: string[] | null | undefined) {
@@ -439,4 +470,5 @@
   <!-- 检查更新：入口在帮助菜单「检查更新…」，结果弹 UpdateDialog。
        footer 常驻入口已移除（用户要求入口全部收进菜单）。 -->
   <UpdateDialog state={updateState} result={updateResult} currentVersion={APP_VERSION} />
+  <CommandPalette commands={paletteCommands} />
 </div>

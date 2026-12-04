@@ -1431,7 +1431,10 @@ export default function App() {
           </dl>
         </div>
       )}
-      <CommandPalette commands={paletteCommands} />
+      <CommandPalette
+        commands={paletteCommands}
+        labels={{ placeholder: t("cmdk.placeholder"), empty: t("cmdk.empty") }}
+      />
       {toast && (
         <div
           className={`${toast.tone === "info" ? "toast" : `toast toast--${toast.tone}`}${toastLeaving ? " rt-leaving" : ""}`}

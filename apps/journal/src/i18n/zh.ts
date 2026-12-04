@@ -137,6 +137,17 @@ export const zh: Strings = {
       empty: "暂无日记。",
       emptyHint: "在左侧「今天」里写下第一篇，它就会出现在这里。",
     },
+    cmdk: {
+      placeholder: "输入命令…",
+      empty: "没有匹配的命令",
+      groupNav: "前往",
+      groupView: "视图",
+      groupApp: "应用",
+      toggleSidebar: "显示 / 隐藏侧边栏",
+      langToEn: "Switch to English",
+      langToZh: "切换为中文",
+      website: "Rocktier 官网",
+    },
     settings: {
       themeLabel: "主题",
       themeDark: "切换深色",

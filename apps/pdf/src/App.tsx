@@ -1452,7 +1452,10 @@ export function App() {
         </Modal>
       ) : null}
 
-      <CommandPalette commands={paletteCommands} />
+      <CommandPalette
+        commands={paletteCommands}
+        labels={{ placeholder: t('cmdk.placeholder'), empty: t('cmdk.empty') }}
+      />
 
       {toast ? (
         /* sticky = 打开挂起的兜底提示：不自动消失，因为里面装的是要人抄下来的路径。

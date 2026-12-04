@@ -1,10 +1,10 @@
 // 命令面板（⌘K）。家族统一形态：过滤与导航算法、样式都由 packages/core-ui 提供，
 // 这里只负责渲染与命令清单。
 //
-// 命令清单从**菜单动作分发**那一份来（App.tsx 里 switch(e.payload) 的那串），
-// 不另起一套动作实现 —— 否则面板里「导出 PDF」和菜单里「导出 PDF」早晚走出两种行为。
+// 文案由调用方以 `labels` 传入而**不在组件内部查 i18n** —— 家族里四种 i18n 取法
+// （点路径字典 / 模块函数 / 行内双语 / 无字典）各不相同，组件内部查表就会逼出
+// 四份几乎一样的副本。传进来之后这份文件在六款 React 产品里逐字相同。
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { t, useUiLang } from "../i18n";
 import {
   ensurePaletteStyles,
   filterCommands,
@@ -14,6 +14,12 @@ import {
 
 interface CommandPaletteProps {
   commands: PaletteCommand[];
+  labels: {
+    /** 输入框占位符，同时作 dialog 的无障碍名。 */
+    placeholder: string;
+    /** 无匹配项时的空态文案。 */
+    empty: string;
+  };
 }
 
 /** 截图夹具：headless 无法模拟按键，CI 用 `?cmdk=1` 让面板展开。生产环境无副作用。 */
@@ -22,8 +28,7 @@ function initialOpen(): boolean {
   return new URLSearchParams(window.location.search).has("cmdk");
 }
 
-export function CommandPalette({ commands }: CommandPaletteProps) {
-  useUiLang(); // 语言切换时命令标题要跟着变
+export function CommandPalette({ commands, labels }: CommandPaletteProps) {
   const [open, setOpen] = useState(initialOpen);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -93,7 +98,7 @@ export function CommandPalette({ commands }: CommandPaletteProps) {
         onMouseDown={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label={t("cmdk.placeholder")}
+        aria-label={labels.placeholder}
       >
         <input
           ref={inputRef}
@@ -102,11 +107,11 @@ export function CommandPalette({ commands }: CommandPaletteProps) {
           value={query}
           spellCheck={false}
           autoComplete="off"
-          placeholder={t("cmdk.placeholder")}
+          placeholder={labels.placeholder}
           onChange={(e) => setQuery(e.target.value)}
         />
         {filtered.length === 0 ? (
-          <div className="cmdk-empty">{t("cmdk.empty")}</div>
+          <div className="cmdk-empty">{labels.empty}</div>
         ) : (
           <ul className="cmdk-list">
             {filtered.map((c, i) => (

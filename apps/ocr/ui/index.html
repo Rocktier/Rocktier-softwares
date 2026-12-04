@@ -761,6 +761,10 @@
 
   <script src="i18n.js"></script>
   <script src="license.js"></script>
+  <!-- 命令面板渲染器。core-command-palette.js 是
+       packages/core-ui/src/command-palette-dom.js 的逐字副本（契约闸门判据 5 守一致），
+       必须在 app.js 之前加载：app.js 顶层就要拿 window.FamilyCommandPalette。 -->
+  <script src="core-command-palette.js"></script>
   <script src="app.js"></script>
   <script src="updates.js"></script>
   <script>

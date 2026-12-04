@@ -446,6 +446,51 @@ listen("menu-action", (e) => {
   }
 });
 
+// ── 命令面板（⌘K）───────────────────────────────────────────────────────
+// 与原生菜单的 menu-action 分发同一批动作：面板里的「导出 Word」走的也是
+// el("docx").click()，不另起一条导出实现。renderer 来自
+// core-command-palette.js（packages/core-ui/src/command-palette-dom.js 的逐字副本）。
+var cmdPalette = (function () {
+  if (!window.FamilyCommandPalette) return null;
+  var exportIfReady = function (id) {
+    if (!job) { showToast(t("needFileExport")); return; }
+    el(id).click();
+  };
+  return window.FamilyCommandPalette.mountCommandPalette({
+    commands: function () {
+      var fileGroup = t("cmdk.groupFile");
+      var viewGroup = t("cmdk.groupView");
+      var appGroup = t("cmdk.groupApp");
+      var list = [
+        { id: "open", title: t("pickFile"), hint: "⌘O", group: fileGroup, keywords: ["open", "pdf", "image"], run: function () { pickFile(); } },
+        { id: "go", title: t("start"), hint: "⌘R", group: fileGroup, keywords: ["recognise", "ocr", "start", "run"], run: function () { el("go").click(); } },
+        { id: "export-docx", title: t("exportDocx"), group: fileGroup, keywords: ["export", "word", "docx"], run: function () { exportIfReady("docx"); } },
+        { id: "export-txt", title: t("exportTxt"), group: fileGroup, keywords: ["export", "txt", "text"], run: function () { exportIfReady("txt"); } },
+        { id: "export-pdf", title: t("exportPdf"), group: fileGroup, keywords: ["export", "pdf", "searchable"], run: function () { exportIfReady("pdf"); } },
+        { id: "theme", title: t("cmdk.theme"), group: viewGroup, keywords: ["theme", "dark", "light"], run: function () { el("rocktier.theme").click(); } },
+        { id: "lang", title: getLang() === "zh" ? "Switch to English" : t("cmdk.langToZh"), group: appGroup, keywords: ["language", "english", "chinese"], run: function () { toggleLang(); } },
+        { id: "license", title: t("cmdk.license"), group: appGroup, keywords: ["license", "activate"], run: function () { openLicenseDialog(); } },
+        { id: "check-updates", title: t("update.check"), group: appGroup, keywords: ["update", "version"], run: function () { if (window.ocrRunUpdateCheck) window.ocrRunUpdateCheck(); } },
+        { id: "website", title: t("cmdk.website"), group: appGroup, keywords: ["website", "home"], run: function () { invoke("open_url", { url: "https://rocktier.com/" }).catch(function () {}); } },
+        { id: "feedback", title: t("cmdk.feedback"), group: appGroup, keywords: ["feedback", "mail", "contact"], run: function () { invoke("open_url", { url: "mailto:hello@rocktier.com" }).catch(function () {}); } },
+      ];
+      return list;
+    },
+    labels: function () {
+      return { placeholder: t("cmdk.placeholder"), empty: t("cmdk.empty") };
+    },
+  });
+})();
+// 切语言时命令标题要跟着变：applyLang 的包装链已经在 afterLangChange 里重绘，
+// 这里只补一句面板重绘（面板开着才生效）。
+if (cmdPalette) {
+  var origAfterLangChange = afterLangChange;
+  afterLangChange = function () {
+    origAfterLangChange();
+    cmdPalette.refresh();
+  };
+}
+
 // ── 唯一主操作：识别文字 ───────────────────────────────────────────────
 el("go").addEventListener("click", async () => {
   if (!inputPath || running) return;

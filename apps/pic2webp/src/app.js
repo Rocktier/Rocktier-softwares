@@ -10,6 +10,10 @@ import {
 import { DIALOG_IMAGE_EXTENSIONS, TEXT_EXPORT_FILTERS } from "./formats.js";
 import { hideProgressUi, resetResultUi } from "./result-ui.js";
 import { initQuickLook } from "./quicklook.js";
+/* 命令面板渲染器：core-command-palette.js 是 packages/core-ui/src/command-palette-dom.js
+   的逐字副本（契约闸门判据 5 守一致）。写成副作用导入 —— 它把 API 挂到
+   globalThis 上，OCR 那边同一个文件是用 <script src> 加载的，两种加载方式这才统一。 */
+import "./core-command-palette.js";
 
 // ─── State ──────────────────────────────────────────────────────────
 
@@ -1590,6 +1594,51 @@ if (isTauri()) {
   listen("menu-action", (e) => menuActions[e.payload]?.()).catch(() => {});
   // 菜单在 initLang() 之后构建，语言才与系统一致（见 init()）
 }
+
+// ─── 命令面板（⌘K）────────────────────────────────────────────────────
+// 与 menuActions 同一批动作：面板里的「打开图片」调的也是 menuActions.open，
+// 不另起一条实现。渲染器见 ./core-command-palette.js（共享层母本的副本）。
+const commandPalette = globalThis.FamilyCommandPalette
+  ? globalThis.FamilyCommandPalette.mountCommandPalette({
+      commands: () => {
+        const fileGroup = t("cmdk.groupFile");
+        const viewGroup = t("cmdk.groupView");
+        const appGroup = t("cmdk.groupApp");
+        return [
+          { id: "open", title: t("empty-pick"), hint: "⌘O", group: fileGroup, keywords: ["open", "add", "image"], run: () => menuActions.open() },
+          { id: "folder", title: t("select-folder"), group: fileGroup, keywords: ["folder", "directory"], run: () => folderBtn?.click() },
+          {
+            id: "convert",
+            title: t("start-convert"),
+            hint: "⏎",
+            group: fileGroup,
+            keywords: ["convert", "start", "run", "webp"],
+            // 没有可转换的文件时按钮本身是 disabled 的 —— 点它等于点空气，
+            // 面板里出现一条「点了没反应」的命令比不出现更糟。
+            run: () => {
+              if (convertBtn && !convertBtn.disabled) convertBtn.click();
+            },
+          },
+          { id: "clear", title: t("mi-clear-all"), group: fileGroup, keywords: ["clear", "empty", "remove"], run: () => menuActions.clear() },
+          { id: "inspector", title: t("inspector"), group: viewGroup, keywords: ["inspector", "size", "details"], run: () => inspectorBtn?.click() },
+          { id: "theme", title: t("themeBtn"), group: viewGroup, keywords: ["theme", "dark", "light"], run: () => menuActions.theme() },
+          {
+            id: "lang",
+            title: getLang() === "zh" ? "Switch to English" : t("cmdk.langToZh"),
+            group: appGroup,
+            keywords: ["language", "english", "chinese"],
+            run: () => langToggle?.click(),
+          },
+          { id: "check-updates", title: t("update.check"), group: appGroup, keywords: ["update", "version"], run: () => menuActions["check-updates"]() },
+          { id: "website", title: t("cmdk.website"), group: appGroup, keywords: ["website", "home"], run: () => menuActions.website() },
+          { id: "feedback", title: t("cmdk.feedback"), group: appGroup, keywords: ["feedback", "mail", "contact"], run: () => menuActions.feedback() },
+        ];
+      },
+      labels: () => ({ placeholder: t("cmdk.placeholder"), empty: t("cmdk.empty") }),
+    })
+  : null;
+// 切语言后命令标题要跟着变：面板开着才重绘。
+window.addEventListener("lang-changed", () => commandPalette?.refresh());
 
 // ─── 检查器 / ⋯ 菜单 / Dock 进度 ────────────────────────────────────
 

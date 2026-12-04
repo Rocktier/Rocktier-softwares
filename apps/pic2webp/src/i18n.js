@@ -14,6 +14,15 @@ const LANGUAGES = [
 const dict = {
   en: {
     "subtitle": "Images to WebP · processed locally",
+    "cmdk.placeholder": "Type a command…",
+    "cmdk.empty": "No matching command",
+    "cmdk.groupFile": "File",
+    "cmdk.groupView": "View",
+    "cmdk.groupApp": "App",
+    "cmdk.langToZh": "切换为中文",
+    "cmdk.website": "Rocktier website",
+    "cmdk.feedback": "Send feedback",
+    "inspector": "Inspector",
     "themeBtn": "Theme",
     "langBtn": "Language",
     "theme-mode-light": "Light",
@@ -189,6 +198,15 @@ const dict = {
 
   zh: {
     "subtitle": "图片转 WebP · 本地处理",
+    "cmdk.placeholder": "输入命令…",
+    "cmdk.empty": "没有匹配的命令",
+    "cmdk.groupFile": "文件",
+    "cmdk.groupView": "查看",
+    "cmdk.groupApp": "应用",
+    "cmdk.langToZh": "切换为中文",
+    "cmdk.website": "Rocktier 官网",
+    "cmdk.feedback": "发送反馈",
+    "inspector": "检查器",
     "themeBtn": "主题",
     "langBtn": "语言",
     "theme-mode-light": "浅色",

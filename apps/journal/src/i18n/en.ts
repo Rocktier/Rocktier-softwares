@@ -137,6 +137,17 @@ export const en = {
       empty: "No entries to show.",
       emptyHint: "Write your first entry under Today and it shows up here.",
     },
+    cmdk: {
+      placeholder: "Type a command…",
+      empty: "No matching command",
+      groupNav: "Go to",
+      groupView: "View",
+      groupApp: "App",
+      toggleSidebar: "Toggle sidebar",
+      langToEn: "Switch to English",
+      langToZh: "切换为中文",
+      website: "Rocktier website",
+    },
     settings: {
       themeLabel: "Theme",
       themeDark: "Switch to Dark",
