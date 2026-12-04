@@ -6,6 +6,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import { LicenseDialog } from "./components/LicenseDialog";
 import { CommandPalette } from "./components/CommandPalette";
+import { HAS_SHARE_SHEET, shareFiles } from "./family-core";
 import type { PaletteCommand } from "./family-core";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { UpdateDialog } from "./components/UpdateDialog";
@@ -722,6 +723,24 @@ export default function App() {
 
   /* 命令面板（⌘K）的命令清单。与原生菜单的 `menu-action` 分发是同一批动作 ——
      面板里「开始压缩」与菜单里那条都落到 compress()，不另起实现。 */
+  /**
+   * 共享本轮的压缩产物（macOS）。只列**真正写出文件**的那些 —— 「已是最优」
+   * 的文件没有 outputPath，塞进共享菜单会变成空条目。
+   */
+  const shareOutputs = useCallback(async () => {
+    const paths = files
+      .map((f) => f.result?.outputPath)
+      .filter((p): p is string => typeof p === "string" && p.length > 0);
+    if (paths.length === 0) {
+      setStatus(t("还没有可共享的产物", "Nothing to share yet"));
+      return;
+    }
+    const result = await shareFiles((command, args) => invoke(command, args), paths);
+    if (result.status === "failed") {
+      setStatus(result.error ?? t("打不开共享菜单", "Could not open the share menu"));
+    }
+  }, [files, t]);
+
   const paletteCommands = useMemo<PaletteCommand[]>(() => {
     const fileGroup = t("文件", "File");
     const runGroup = t("压缩", "Compress");
@@ -733,6 +752,9 @@ export default function App() {
       { id: "compress", title: t("开始压缩", "Start compression"), hint: "⌘R", group: runGroup, keywords: ["compress", "start", "run"], run: () => void compress() },
       ...(errorCount > 0
         ? [{ id: "retry-failed", title: t(`重试 ${errorCount} 个失败项`, `Retry ${errorCount} failed`), group: runGroup, keywords: ["retry", "failed", "again"], run: retryFailed }]
+        : []),
+      ...(HAS_SHARE_SHEET
+        ? [{ id: "share", title: t("共享压缩结果…", "Share compressed files…"), group: runGroup, keywords: ["share", "airdrop", "send"], run: () => void shareOutputs() }]
         : []),
       { id: "theme", title: `${t("主题", "Theme")} · ${themeLabel}`, group: viewGroup, keywords: ["theme", "dark", "light"], run: cycleTheme },
     ];
@@ -751,7 +773,7 @@ export default function App() {
     return items;
   }, [
     lang, errorCount, themeLabel, t, openAdd, openAddFolder, compress, retryFailed,
-    cycleTheme, openLicense, runUpdateCheck,
+    cycleTheme, openLicense, runUpdateCheck, shareOutputs,
   ]);
 
   return (

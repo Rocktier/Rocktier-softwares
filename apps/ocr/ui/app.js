@@ -495,6 +495,10 @@ var cmdPalette = (function () {
         { id: "website", title: t("cmdk.website"), group: appGroup, keywords: ["website", "home"], run: function () { invoke("open_url", { url: "https://rocktier.com/" }).catch(function () {}); } },
         { id: "feedback", title: t("cmdk.feedback"), group: appGroup, keywords: ["feedback", "mail", "contact"], run: function () { invoke("open_url", { url: "mailto:hello@rocktier.com" }).catch(function () {}); } },
       ];
+      // 系统共享菜单只有 macOS 有（判据与家族其余款一致：/Mac/i 测 UA）。
+      if (/Mac/i.test(navigator.userAgent)) {
+        list.push({ id: "share", title: t("shareOut"), group: fileGroup, keywords: ["share", "airdrop", "send"], run: function () { shareOut(); } });
+      }
       return list;
     },
     labels: function () {
@@ -625,6 +629,17 @@ el("copy").addEventListener("click", async () => {
     el("status").textContent = t('failed') + errMsg(err);
   }
 });
+
+// 系统共享菜单（macOS）。共享的是**刚导出的那一份** —— 识别结果还在内存里时
+// 没有文件可分享，所以与「在 Finder 中显示」同一条规矩：没有产物就无事可做。
+// 不给它单独一个可见按钮：导出是低频动作，产物路径旁边已经有「导出 / 显示」
+// 两个入口了，第三个按钮只会让那一行更挤。命令面板足够。
+const shareOut = () => {
+  if (!outPath) { showToast(t("shareNeedExport")); return; }
+  invoke("share_items", { paths: [outPath] }).catch((err) => {
+    log(t('exportFailed') + errMsg(err));
+  });
+};
 
 // 在 Finder 中显示刚导出的文件。导出成功却找不到它是这一步最常见的卡点 ——
 // 路径是一长串等宽字，肉眼在一屏里认不出结尾。

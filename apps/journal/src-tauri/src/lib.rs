@@ -12,6 +12,9 @@ pub mod license;
 // 改一处漏七处。re-export 成同名模块，`crate::trial::xxx` 的调用点一行不动。
 pub use rocktier_core::trial;
 // 系统共享菜单（macOS）：逻辑在 `crates/rocktier-core`，8 款共用一份 ——
+// **Journal 前端暂不接**：库里每一篇都是密文，共享密文对方打不开，而为了
+// 「共享」写一份明文到临时目录，等于把日记最私密的内容落在磁盘上无人清理。
+// 命令留着是为了将来做「导出纯文本副本 → 共享」时能直接复用。
 // 「投递主线程 + 回传结果 + 平台分叉」这三十行若各写一遍就是 8 个漂移点。
 // 包一层模块不是洁癖：`#[macro_export]` 会把 tauri 生成的 `__cmd__share_items`
 // 提到 crate root，命令定义在 root 就与它撞名（E0255）。

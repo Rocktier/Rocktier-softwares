@@ -12,6 +12,7 @@
   import LicenseDialog from "./components/LicenseDialog.svelte";
   import UpdateDialog from "./components/UpdateDialog.svelte";
   import CommandPalette from "./components/CommandPalette.svelte";
+  import { HAS_SHARE_SHEET, shareFiles } from "./family-core";
   import type { PaletteCommand } from "./family-core";
   import { app, openFile, setStatus, setLang, setUprightText } from "./lib/state.svelte";
   import { openLicense, onLicenseExpired, refreshLicense, revalidateLicence } from "./lib/license";
@@ -120,12 +121,24 @@
     return uiTheme === "light" ? t("themeModeLight") : t("themeModeDark");
   }
 
+  /* 系统共享菜单（macOS）。共享的是**当前打开的图纸文件**本身 —— 而不是导出的
+     PNG/PDF：导出是一次有副作用的落盘（要用户选路径），把它塞进共享里会让一次
+     「分享」变成两个对话框。图纸发出去，对方装不装我们的软件都能看。 */
+  async function shareCurrent() {
+    if (!app.filePath) return;
+    const result = await shareFiles((command, args) => invoke(command, args), [app.filePath]);
+    if (result.status === "failed") setStatus(result.error ?? t("shareFailed"));
+  }
+
   /* 命令面板（⌘K）的命令清单。与原生菜单的 menu-action 分发是同一批动作 ——
      面板里「适应窗口」与工具条那个按钮都落到 app.fitTick++，不另起实现。
      用 $derived 而不是普通 const：命令标题里带 t()，切语言要跟着变。 */
   const paletteCommands: PaletteCommand[] = $derived([
     { id: "open", title: t("open"), hint: "⌘O", group: t("cmdkGroupFile"), keywords: ["open", "drawing", "dxf", "dwg"], run: () => void pickFile() },
     { id: "export", title: t("exportTitle"), hint: "⌘E", group: t("cmdkGroupFile"), keywords: ["export", "png", "save"], run: () => (app.exportOpen = true) },
+    ...(HAS_SHARE_SHEET && app.filePath
+      ? [{ id: "share", title: t("shareDrawing"), group: t("cmdkGroupFile"), keywords: ["share", "airdrop", "send"], run: () => void shareCurrent() }]
+      : []),
     { id: "fit-view", title: t("fitView"), group: t("cmdkGroupView"), keywords: ["fit", "zoom", "window"], run: () => app.fitTick++ },
     { id: "fit-content", title: t("fitContent"), group: t("cmdkGroupView"), keywords: ["fit", "content", "extents"], run: () => app.fitCoreTick++ },
     { id: "measure", title: t("measure"), group: t("cmdkGroupView"), keywords: ["measure", "distance"], run: toggleTool },

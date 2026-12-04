@@ -69,6 +69,9 @@ export const zh: Strings = {
       useRegex: '使用正则表达式',
       needEditorView: '切换到编辑视图以使用查找替换',
     },
+    share: {
+      failed: '打不开共享菜单',
+    },
     toast: {
       fileOpened: '已打开',
       saved: '已保存',
@@ -153,6 +156,7 @@ export const zh: Strings = {
       openRecent: '打开 {name}',
       langToEn: 'Switch to English',
       langToZh: '切换为中文',
+      share: '共享…',
     },
     license: {
       title: '许可与激活',

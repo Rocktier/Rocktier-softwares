@@ -145,6 +145,9 @@ export const en = {
       readFailed: 'Could not read the saved file',
       close: 'Close',
     },
+    share: {
+      failed: 'Could not open the share menu',
+    },
     toast: {
       fileOpened: 'File opened',
       saved: 'Saved',
@@ -227,6 +230,7 @@ export const en = {
       toSimplified: 'Convert to Simplified Chinese',
       langToEn: 'Switch to English',
       langToZh: '切换为中文',
+      share: 'Share…',
     },
     license: {
       title: 'License',

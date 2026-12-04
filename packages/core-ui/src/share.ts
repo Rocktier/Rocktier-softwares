@@ -13,6 +13,21 @@
 /** 后端的命令名。改这里等于改 8 款的调用点，别改。 */
 export const SHARE_COMMAND = "share_items";
 
+/**
+ * 当前平台有没有系统共享菜单。
+ *
+ * 只有 macOS 有：Windows / Linux 那边每个 app 自行注册 intent，凑不出一个可
+ * 对齐的公共菜单，所以整块入口都不该出现。
+ *
+ * 用 UA 判断而不是加一条 Rust 探测命令：判错的最坏结果是「这条命令点了没反应」，
+ * 而不是功能坏掉 —— 为此在 8 款各加一个命令、各维护一次返回值，代价不成比例。
+ * 放在共享层是因为这行判断本身也不该有 8 个副本。
+ */
+export const HAS_SHARE_SHEET =
+  // 判据与家族既有的平台判断（compressor `utils/platform.ts:isMacOS`、各款
+  // 快捷键修饰符的 `/Mac/i`）一致 —— 同一台机器不该一处显示 ⌘、一处当成 Windows。
+  typeof navigator !== "undefined" && /Mac/i.test(navigator.userAgent);
+
 export type ShareStatus =
   /** 菜单弹出来了。注意：这只代表菜单已显示，不代表用户选了某个服务。 */
   | "shared"

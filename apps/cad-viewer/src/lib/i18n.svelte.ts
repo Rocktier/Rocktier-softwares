@@ -72,6 +72,8 @@ const zh: Dict = {
   textLostHint:
     "有字符既不是 UTF-8 也不是 GBK 能解出来的，图上会显示成方块。常见原因是图纸用了日文 Shift-JIS 或西欧编码，或导出时字符串被截断。本应用只读，不会改动原文件。",
   exportTitle: "导出",
+  shareDrawing: "共享图纸…",
+  shareFailed: "打不开共享菜单",
   exportScope: "范围",
   exportScopeDrawing: "整张图纸",
   exportScopeView: "当前视图",
@@ -182,6 +184,8 @@ const en: Dict = {
   textLostHint:
     "Some characters decoded as neither UTF-8 nor GBK and render as boxes. Usually a Shift-JIS or Western-encoded drawing, or strings truncated on export. The app is read-only and never modifies the source file.",
   exportTitle: "Export",
+  shareDrawing: "Share drawing…",
+  shareFailed: "Could not open the share menu",
   exportScope: "Area",
   exportScopeDrawing: "Whole drawing",
   exportScopeView: "Current view",

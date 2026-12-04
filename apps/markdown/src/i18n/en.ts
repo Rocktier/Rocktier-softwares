@@ -68,6 +68,9 @@ export const en = {
       useRegex: 'Use regex',
       needEditorView: 'Switch to the editor view to use find & replace',
     },
+    share: {
+      failed: 'Could not open the share menu',
+    },
     toast: {
       fileOpened: 'File opened',
       saved: 'Saved',
@@ -152,6 +155,7 @@ export const en = {
       openRecent: 'Open {name}',
       langToEn: 'Switch to English',
       langToZh: '切换为中文',
+      share: 'Share…',
     },
     license: {
       title: 'License',

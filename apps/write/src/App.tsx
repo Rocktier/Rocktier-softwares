@@ -27,12 +27,12 @@ import { checkForUpdates, currentVersion, type UpdateResult, type UpdateState } 
 import { useTheme } from "./hooks/useTheme";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import {
-  openFile, saveFile, saveFileAs, normalizeEol, applyEol, readSavedContent, type Eol,
-} from "./services/file";
+  openFile, saveFile, saveFileAs, normalizeEol, applyEol, readSavedContent, type Eol, sharePath } from "./services/file";
 import { exists, readTextFile, stat } from "@tauri-apps/plugin-fs";
 import { WELCOME_DOCUMENT, type MarkdownDocument } from "./types/index";
 import { setUiLang, t, useUiLang } from "./i18n";
 import { CommandPalette } from "./components/CommandPalette";
+import { HAS_SHARE_SHEET } from "./family-core";
 import type { PaletteCommand } from "./family-core";
 import { extractFrontmatter } from "./services/markdown";
 import { convertHan } from "./services/hanVariant";
@@ -615,7 +615,9 @@ export default function App() {
   }, [openContent, showToast]);
 
   // ── Save ─────────────────────────────────────────────────────────
-  const doSave = useCallback(async () => {
+  /** 保存当前文档。返回落盘后的路径（未命名文档会先弹「另存为」），
+   *  取消或失败返回 null —— 「共享」要靠这个返回值判断该不该继续（见 shareCurrent）。 */
+  const doSave = useCallback(async (): Promise<string | null> => {
     const { path, content } = activeDoc;
     const id = activeDoc.id;
     const eol = eolRef.current.get(id) ?? "\n";
@@ -624,7 +626,7 @@ export default function App() {
       let finalPath = path;
       if (!path) {
         const p = await saveFileAs(payload);
-        if (!p) return;
+        if (!p) return null;
         finalPath = p;
         setActiveDoc((d) => ({ ...d, path: p, modified: false }));
         rememberPath(p);
@@ -638,10 +640,12 @@ export default function App() {
       setSavedAtMap((m) => ({ ...m, [id]: Date.now() }));
       invoke("clear_recovery", { path: finalPath ?? untitledKey(id) }).catch(() => {});
       showToast(t("toast.saved"), "success");
+      return finalPath ?? null;
     } catch (e) {
       // 事件链已弹对话框（license-expired）；这里兜错误串，防事件丢失时只剩裸失败。
       if (isLicenseExpiredError(e)) openLicense();
       else showToast(failMessage(errorReason(e), "toast.saveFailedDetail", "toast.saveFailed"), "error");
+      return null;
     }
   }, [activeDoc, showToast, rememberPath, openLicense]);
 
@@ -664,6 +668,18 @@ export default function App() {
       else showToast(failMessage(errorReason(e), "toast.saveFailedDetail", "toast.saveFailed"), "error");
     }
   }, [activeDoc, showToast, rememberPath, openLicense]);
+
+  /**
+   * 共享当前文档。共享的是**磁盘上那一份** —— 未命名或未保存就先落盘，否则
+   * 用户会把旧版本发出去而毫无察觉。保存被取消/失败就不共享：宁可不发，
+   * 不发错的。
+   */
+  const shareCurrent = useCallback(async () => {
+    const path = !activeDoc.path || activeDoc.modified ? await doSave() : activeDoc.path;
+    if (!path) return;
+    const result = await sharePath(path);
+    if (result.status === "failed") showToast(result.error ?? t("share.failed"), "error");
+  }, [activeDoc.path, activeDoc.modified, doSave, showToast, t]);
 
   // ── Export ───────────────────────────────────────────────────────
   // Export PDF: switch to preview (browser print) and invoke native print.
@@ -1084,6 +1100,15 @@ export default function App() {
       { id: "focus", title: t("toolbar.focusCycle"), group: viewGroup, keywords: ["focus"], run: cycleFocus },
       { id: "typewriter", title: t("toolbar.typewriterCycle"), group: viewGroup, keywords: ["typewriter", "scroll"], run: () => setTypewriter((v) => !v) },
     ];
+    if (HAS_SHARE_SHEET) {
+      items.push({
+        id: "share",
+        title: t("cmdk.share"),
+        group: fileGroup,
+        keywords: ["share", "airdrop", "send"],
+        run: () => void shareCurrent(),
+      });
+    }
     /* 语言命令只列「切过去」那一条。 */
     items.push(
       lang === "zh"
@@ -1107,6 +1132,7 @@ export default function App() {
   }, [
     lang, recentItems, doNew, doOpen, doSave, doSaveAs, doExportPdf, toggleFindReplace,
     convertVariant, cycleTheme, cycleFocus, openLicense, runUpdateCheck, onOpenRecent,
+    shareCurrent,
   ]);
 
   return (

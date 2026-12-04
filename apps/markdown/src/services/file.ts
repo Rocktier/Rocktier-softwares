@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { open as dialogOpen, save as dialogSave } from "@tauri-apps/plugin-dialog";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
 import { rememberBookmark, tokenFor } from "../bookmarks";
+import { shareFiles, type ShareResult } from "../family-core";
 
 const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -122,4 +123,13 @@ export async function saveHtmlAs(content: string, defaultName?: string): Promise
 
   await writeAtomic(path, content);
   return path;
+}
+
+/**
+ * 弹出系统共享菜单（macOS）。只要路径不要内容 —— 后端把路径转成 file URL
+ * 交给 `NSSharingServicePicker`，所以共享的永远是**磁盘上那一份**。
+ * 调用方有责任在文档脏的时候先落盘（见 App.tsx 的 shareCurrent）。
+ */
+export async function sharePath(path: string): Promise<ShareResult> {
+  return shareFiles((command, args) => invoke(command, args), [path]);
 }

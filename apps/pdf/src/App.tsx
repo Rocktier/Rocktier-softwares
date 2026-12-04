@@ -25,6 +25,7 @@ import { ThumbnailRail } from './components/ThumbnailRail';
 import { Toolbar } from './components/Toolbar';
 import { usePdf } from './hooks/usePdf';
 import { useI18n, useT } from './i18n';
+import { HAS_SHARE_SHEET } from './family-core';
 import { CommandPalette } from './components/CommandPalette';
 import type { PaletteCommand } from './family-core';
 import { localizeError } from './services/errorText';
@@ -65,16 +66,6 @@ import { UpdateDialog } from './components/UpdateDialog';
 
 /** 打包时写死，与 tag 同源 —— 不会出现系统里装着新版本而代码里写着旧版本的错位。 */
 const APP_VERSION = currentVersion();
-
-/**
- * 系统共享菜单只有 macOS 有。Windows 上没有等价的统一入口（各 app 自行注册
- * intent，凑不出一个可对齐的公共菜单），所以那一侧直接不列这条命令。
- *
- * 用 UA 判断而不是加一条 Rust 探测命令：判错的最坏结果是「这条命令点了没反应」，
- * 而不是功能坏掉 —— 为此在 8 款各加一个命令、各维护一次返回值，代价不成比例。
- */
-const HAS_SHARE_SHEET =
-  typeof navigator !== 'undefined' && /Macintosh|Mac OS X/.test(navigator.userAgent);
 
 /** 两态：light ⇄ dark（2026-11-15 用户令：全家族取消「跟随系统」，图标只做太阳/月亮）。 */
 type Theme = 'light' | 'dark';

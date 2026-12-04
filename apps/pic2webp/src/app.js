@@ -897,6 +897,20 @@ function runOutputDir() {
   return selectedDir || null;
 }
 
+/* 系统共享菜单（macOS）。共享本轮的转换产物 —— 只列真正写出来的那些，
+   未转换/失败的文件没有 outputPath，塞进共享菜单会变成空条目。
+   与「打开输出目录」同一批对象，只是粒度更细：分享给谁由系统菜单决定。 */
+function shareOutputs() {
+  const paths = files.map((f) => f.outputPath).filter(Boolean);
+  if (paths.length === 0) {
+    if (statusText) statusText.textContent = t("share-none");
+    return;
+  }
+  invoke("share_items", { paths }).catch((err) => {
+    if (statusText) statusText.textContent = String(err);
+  });
+}
+
 /* 右栏的「本轮结果」两件：耗时行 + 打开输出目录。
    跑完才出现 —— 转换中挂着上一轮的耗时，用户会以为那是本轮进度。 */
 function updateRunResult() {
@@ -1704,6 +1718,10 @@ const commandPalette = globalThis.FamilyCommandPalette
           { id: "check-updates", title: t("update.check"), group: appGroup, keywords: ["update", "version"], run: () => menuActions["check-updates"]() },
           { id: "website", title: t("cmdk.website"), group: appGroup, keywords: ["website", "home"], run: () => menuActions.website() },
           { id: "feedback", title: t("cmdk.feedback"), group: appGroup, keywords: ["feedback", "mail", "contact"], run: () => menuActions.feedback() },
+          // 系统共享菜单只有 macOS 有（判据与家族其余款一致：/Mac/i 测 UA）。
+          ...(/Mac/i.test(navigator.userAgent)
+            ? [{ id: "share", title: t("share-output"), group: fileGroup, keywords: ["share", "airdrop", "send"], run: () => shareOutputs() }]
+            : []),
         ];
       },
       labels: () => ({ placeholder: t("cmdk.placeholder"), empty: t("cmdk.empty") }),

@@ -21,8 +21,7 @@ import {
   type Frontmatter,
 } from "./services/markdown";
 import {
-  openFile, saveFile, saveFileAs, saveHtmlAs, normalizeEol, applyEol, readRaw, type Eol,
-} from "./services/file";
+  openFile, saveFile, saveFileAs, saveHtmlAs, normalizeEol, applyEol, readRaw, type Eol, sharePath } from "./services/file";
 import { forgetBookmark, resolveBookmarkPath } from "./bookmarks";
 import { buildStandaloneHtml, inlineLocalImages } from "./services/exportHtml";
 import {
@@ -61,6 +60,7 @@ import { resolvePath, baseDirOf } from "./services/path";
 import { WELCOME_DOCUMENT, type MarkdownDocument, type ViewMode } from "./types/index";
 import { setUiLang, t, useUiLang } from "./i18n";
 import { CommandPalette } from "./components/CommandPalette";
+import { HAS_SHARE_SHEET } from "./family-core";
 import type { PaletteCommand } from "./family-core";
 import { dropRecent, parseRecent, pushRecent } from "./recent";
 
@@ -724,6 +724,20 @@ export default function App() {
     }
   }, [showToast, rememberPath, clearRecovery, UNTITLED_KEY, openLicense]);
 
+  /**
+   * 共享当前文件。共享的是**磁盘上那一份** —— 未命名或未保存就先落盘，否则
+   * 用户会把旧版本发出去而毫无察觉。保存被取消/失败就不共享：宁可不发，
+   * 不发错的。
+   */
+  const shareCurrent = useCallback(async () => {
+    if (!docRef.current.path || docRef.current.modified) {
+      await doSave();
+      if (!docRef.current.path || docRef.current.modified) return;
+    }
+    const result = await sharePath(docRef.current.path);
+    if (result.status === "failed") showToast(result.error ?? t("share.failed"), "error");
+  }, [doSave, showToast, t]);
+
   /* 新建＝开一张新标签。不再需要「先确认丢弃」：原来的文档留在它自己的标签里，
      什么都没被覆盖。 */
   const doNew = useCallback(() => {
@@ -972,6 +986,15 @@ export default function App() {
       { id: "sidebar", title: t("toolbar.toggleSidebar"), group: viewGroup, keywords: ["sidebar", "outline"], run: () => setSidebar((v) => !v) },
       { id: "theme", title: t("toolbar.theme"), group: viewGroup, keywords: ["theme", "dark", "light", "sepia"], run: cycleTheme },
     ];
+    if (HAS_SHARE_SHEET) {
+      items.push({
+        id: "share",
+        title: t("cmdk.share"),
+        group: fileGroup,
+        keywords: ["share", "airdrop", "send"],
+        run: () => void shareCurrent(),
+      });
+    }
     /* 语言命令只列「切过去」那一条，不列当前语言 —— 列两条等于让人点自己。 */
     items.push(
       lang === "zh"
@@ -995,6 +1018,7 @@ export default function App() {
   }, [
     lang, recent, doNew, doOpen, doSave, doSaveAs, doExportPdf, doExportHtml,
     toggleFindReplace, cycleTheme, openLicense, runUpdateCheck, openRecentPath,
+    shareCurrent,
   ]);
 
   // Drag-and-drop file open (browser dev fallback; desktop uses onDragDropEvent)

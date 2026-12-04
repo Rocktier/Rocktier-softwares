@@ -146,6 +146,9 @@ export const zh: Strings = {
       readFailed: '读取已保存文件失败',
       close: '关闭',
     },
+    share: {
+      failed: '打不开共享菜单',
+    },
     toast: {
       fileOpened: '已打开',
       saved: '已保存',
@@ -228,6 +231,7 @@ export const zh: Strings = {
       toSimplified: '转换为简体中文',
       langToEn: 'Switch to English',
       langToZh: '切换为中文',
+      share: '共享…',
     },
     license: {
       title: '许可与激活',
