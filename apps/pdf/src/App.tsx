@@ -25,6 +25,8 @@ import { ThumbnailRail } from './components/ThumbnailRail';
 import { Toolbar } from './components/Toolbar';
 import { usePdf } from './hooks/usePdf';
 import { useI18n, useT } from './i18n';
+import { CommandPalette } from './components/CommandPalette';
+import type { PaletteCommand } from './family-core';
 import { localizeError } from './services/errorText';
 import { signCapabilities } from './services/sign';
 import {
@@ -132,7 +134,7 @@ export function App() {
       updateChecking.current = false;
     }
   }, []);
-  const { lang } = useI18n();
+  const { lang, setLang } = useI18n();
   const pdf = usePdf();
 
   const [theme, setTheme] = useState<Theme>(() => readTheme());
@@ -933,12 +935,69 @@ export function App() {
 
   /* ── 数字签名 ─────────────────────────────────────────────────── */
 
+
   const openSignDialog = useCallback(() => {
     setSignTab('sign');
     // 拿起对话框，就先放下页面上的放置模式，否则回来时两者同时 armed。
     setMarkupTool((tool) => (tool === 'dsign' ? null : tool));
     setDialog('digital-sign');
   }, []);
+
+  /* 命令面板（⌘K）的命令清单。与原生菜单的分发是同一批动作 —— 面板里「合并」
+     与菜单里那条都落到 setDialog('merge')，不另起实现。
+     「提取选中页」不列：它需要先在页面上框选，从面板进来只会得到一句「未选中」。 */
+  const paletteCommands = useMemo<PaletteCommand[]>(() => {
+    const fileGroup = t('cmdk.groupFile');
+    const editGroup = t('cmdk.groupEdit');
+    const pagesGroup = t('cmdk.groupPages');
+    const docGroup = t('cmdk.groupDoc');
+    const viewGroup = t('cmdk.groupView');
+    const appGroup = t('cmdk.groupApp');
+    const items: PaletteCommand[] = [
+      { id: 'open', title: t('toolbar.open'), hint: '⌘O', group: fileGroup, keywords: ['open'], run: () => void openFile() },
+      { id: 'save', title: t('toolbar.save'), hint: '⌘S', group: fileGroup, keywords: ['save'], run: () => void save() },
+      { id: 'save-as', title: t('toolbar.saveAs'), hint: '⌘⇧S', group: fileGroup, keywords: ['save', 'as'], run: () => void saveAs() },
+      { id: 'export-markdown', title: t('toolbar.markdown'), group: fileGroup, keywords: ['markdown', 'export'], run: () => { if (pdf.doc) setDialog('markdown'); } },
+      { id: 'undo', title: t('toolbar.undo'), group: editGroup, keywords: ['undo'], run: () => void pdf.stepHistory('undo') },
+      { id: 'redo', title: t('toolbar.redo'), group: editGroup, keywords: ['redo'], run: () => void pdf.stepHistory('redo') },
+      { id: 'find', title: t('toolbar.find'), hint: '⌘F', group: editGroup, keywords: ['find', 'search'], run: () => { if (pdf.doc) setFindOpen(true); } },
+      { id: 'merge', title: t('toolbar.merge'), group: pagesGroup, keywords: ['merge', 'combine'], run: () => setDialog('merge') },
+      { id: 'split', title: t('toolbar.split'), group: pagesGroup, keywords: ['split', 'separate'], run: () => setDialog('split') },
+      { id: 'crop', title: t('toolbar.crop'), group: pagesGroup, keywords: ['crop', 'trim'], run: () => setDialog('crop') },
+      { id: 'stamp', title: t('toolbar.stamp'), group: pagesGroup, keywords: ['stamp', 'page number'], run: () => setDialog('stamp') },
+      { id: 'compress', title: t('toolbar.compress'), group: docGroup, keywords: ['compress', 'size', 'smaller'], run: () => setDialog('compress') },
+      { id: 'metadata', title: t('toolbar.metadata'), group: docGroup, keywords: ['metadata', 'properties', 'info'], run: () => setDialog('metadata') },
+      { id: 'fill-form', title: t('toolbar.fillForm'), group: docGroup, keywords: ['form', 'fill'], run: () => setDialog('form') },
+      { id: 'security', title: t('toolbar.security'), group: docGroup, keywords: ['security', 'password', 'protect'], run: () => setDialog('security') },
+      { id: 'digital-sign', title: t('toolbar.digitalSign'), group: docGroup, keywords: ['sign', 'signature', 'certificate'], run: openSignDialog },
+      { id: 'zoom-actual', title: t('zoom.actual'), group: viewGroup, keywords: ['zoom', 'actual', '100'], run: () => setZoom(1) },
+      { id: 'theme', title: t('toolbar.theme'), group: viewGroup, keywords: ['theme', 'dark', 'light'], run: cycleTheme },
+    ];
+    /* 语言命令只列「切过去」那一条。 */
+    items.push(
+      lang === 'zh'
+        ? { id: 'lang-en', title: t('cmdk.langToEn'), group: appGroup, keywords: ['language', 'english'], run: () => setLang('en') }
+        : { id: 'lang-zh', title: t('cmdk.langToZh'), group: appGroup, keywords: ['language', 'chinese'], run: () => setLang('zh') },
+    );
+    items.push(
+      { id: 'license', title: t('license.title'), group: appGroup, keywords: ['license', 'activate'], run: () => { setDialog('license'); refreshLicense(); } },
+      { id: 'check-updates', title: t('update.check'), group: appGroup, keywords: ['update', 'version'], run: () => { setUpdateOpen(true); void runUpdateCheck(); } },
+      { id: 'website', title: t('cmdk.website'), group: appGroup, keywords: ['website', 'home'], run: () => void openUrl('https://rocktier.com/') },
+    );
+    for (const path of recent) {
+      items.push({
+        id: `recent:${path}`,
+        title: t('cmdk.openRecent', { name: path.split('/').pop() ?? path }),
+        group: t('cmdk.groupRecent'),
+        keywords: [path],
+        run: () => requestOpen(path),
+      });
+    }
+    return items;
+  }, [
+    lang, recent, openFile, save, saveAs, openSignDialog, cycleTheme, refreshLicense,
+    runUpdateCheck, setDialog, setZoom, setFindOpen, requestOpen, setLang, t,
+  ]);
 
   /** 检查器里的「验证签名」入口：同一个对话框，直接落在验证页。 */
   const openVerifyDialog = useCallback(() => {
@@ -1392,6 +1451,8 @@ export function App() {
           <p>{t('dialog.unsaved.body', { name: pdf.doc?.name ?? '' })}</p>
         </Modal>
       ) : null}
+
+      <CommandPalette commands={paletteCommands} />
 
       {toast ? (
         /* sticky = 打开挂起的兜底提示：不自动消失，因为里面装的是要人抄下来的路径。

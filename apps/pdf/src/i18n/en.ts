@@ -42,6 +42,22 @@ export const en = {
     groupExport: 'Export',
   },
 
+  cmdk: {
+    placeholder: 'Type a command, or a shortcut…',
+    empty: 'No matching command',
+    groupFile: 'File',
+    groupEdit: 'Edit',
+    groupPages: 'Pages',
+    groupDoc: 'Document',
+    groupView: 'View',
+    groupRecent: 'Recent',
+    groupApp: 'App',
+    openRecent: 'Open {name}',
+    langToEn: 'Switch to English',
+    langToZh: '切换为中文',
+    website: 'Rocktier website',
+  },
+
   // 主题按钮两态文案（2026-11-15 取消「跟随系统」）。title = 「Theme · Light」
   theme: {
     mode: {

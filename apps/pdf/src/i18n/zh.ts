@@ -43,6 +43,22 @@ export const zh: Strings = {
     groupExport: '导出与转换',
   },
 
+  cmdk: {
+    placeholder: '输入命令或快捷键…',
+    empty: '没有匹配的命令',
+    groupFile: '文件',
+    groupEdit: '编辑',
+    groupPages: '页面',
+    groupDoc: '文档',
+    groupView: '视图',
+    groupRecent: '最近打开',
+    groupApp: '应用',
+    openRecent: '打开 {name}',
+    langToEn: 'Switch to English',
+    langToZh: '切换为中文',
+    website: 'Rocktier 官网',
+  },
+
   // 主题按钮两态文案（2026-11-15 取消「跟随系统」）
   theme: {
     mode: {
