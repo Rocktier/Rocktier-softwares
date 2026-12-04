@@ -38,6 +38,9 @@ export function CommandPalette({ commands, labels }: CommandPaletteProps) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // 中文输入法选词时按 Enter 也会冒泡到这里 —— 不拦就是「选个字顺手执行了
+      // 一条命令」。keyCode 229 是老 WebView2 在组合态下的兜底（isComposing 未必为真）。
+      if (e.isComposing || e.keyCode === 229) return;
       const cmd = e.metaKey || e.ctrlKey;
       if (cmd && e.key.toLowerCase() === "k") {
         e.preventDefault();

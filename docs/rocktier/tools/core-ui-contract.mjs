@@ -274,6 +274,35 @@ console.log("判据 5 · 两款无构建前端的命令面板副本");
       else if (a !== b) fail("TS 版与原生 JS 版的 COMMAND_PALETTE_CSS 已漂移");
       else ok("TS 版与原生 JS 版的面板样式逐字相同");
     }
+
+    /* 输入法组合态守卫：两版各有一份 keydown 处理器（TS 版在 5 份
+       CommandPalette.tsx 里，JS 版在母本里）。中文输入法选词时按 Enter 也会
+       冒泡到那里 —— 没拦就是「选个字顺手执行了一条命令」，而且只在中文输入法
+       下出现，英文环境测不到。这类缺陷必须机器挡，不能指望人工验收撞见。 */
+    const GUARD = /e\.isComposing\s*\|\|\s*e\.keyCode\s*===\s*229/;
+    if (!GUARD.test(base)) {
+      fail("原生 JS 版面板缺输入法组合态守卫（isComposing || keyCode === 229）");
+    } else {
+      ok("原生 JS 版面板有输入法组合态守卫");
+    }
+    const TSX = [
+      "apps/pdf/src/components/CommandPalette.tsx",
+      "apps/markdown/src/components/CommandPalette.tsx",
+      "apps/write/src/components/CommandPalette.tsx",
+      "apps/compressor/src/components/CommandPalette.tsx",
+      "apps/journal/src/components/CommandPalette.tsx",
+    ];
+    for (const rel of TSX) {
+      const p = join(ROOT, rel);
+      if (!existsSync(p)) {
+        fail(`${rel}: 不存在`);
+        continue;
+      }
+      if (!GUARD.test(readFileSync(p, "utf8"))) {
+        fail(`${rel}: 缺输入法组合态守卫（isComposing || keyCode === 229）`);
+      }
+    }
+    if (!failed) ok("5 份 React 版面板都有输入法组合态守卫");
   }
 }
 
