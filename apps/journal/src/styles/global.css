@@ -544,6 +544,79 @@ body {
   font-weight: 600;
 }
 
+/* ---------- 那年今日 ----------
+   一条横幅，不是卡片：它一年只在「往年今天真有记录」时出现，
+   出现时也不该抢正文的第一眼。所以字号与页脚同档、底色用卡片色而非浮层色，
+   和正文明显分层但不抢戏。 */
+.onthisday {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 10px 0 2px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  font-size: 12px;
+  min-width: 0;
+}
+
+.otd-label {
+  flex: none;
+  color: var(--text-tertiary);
+}
+
+.otd-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  min-width: 0;
+}
+
+/* 整条可点：命中区就是这一行的文字，不需要额外的箭头或按钮壳 */
+.otd-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--text-secondary);
+  cursor: pointer;
+  text-align: left;
+}
+
+.otd-item:hover {
+  color: var(--text-primary);
+}
+
+.otd-item:hover .otd-excerpt {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.otd-year {
+  flex: none;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 摘要只给一行：这条横幅的职责是「让你想起来」，不是「让你读完」 */
+.otd-excerpt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 34ch;
+}
+
+.otd-words {
+  flex: none;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
 .editor-title-input-wrap {
   display: flex;
   align-items: center;

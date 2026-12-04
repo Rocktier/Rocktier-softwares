@@ -14,6 +14,7 @@ import Sidebar from "./Sidebar";
 import SearchView from "./SearchView";
 import Settings from "./Settings";
 import Timeline from "./Timeline";
+import { todayISO } from "../utils/date";
 import {
   licenseStatus,
   onLicenseExpired,
@@ -188,7 +189,11 @@ export default function AppShell({ onLock }: Props) {
 
       <main className="app-main">
         {view === "today" && (
-          <Editor date={selectedDate ?? todayISO()} onDone={() => navigate(returnView)} />
+          <Editor
+            date={selectedDate ?? todayISO()}
+            onDone={() => navigate(returnView)}
+            onOpenDate={handleDateSelect}
+          />
         )}
         {view === "calendar" && (
           <Calendar onDateSelect={handleDateSelect} />
@@ -222,13 +227,4 @@ export default function AppShell({ onLock }: Props) {
       />
     </div>
   );
-}
-
-function todayISO(): string {
-  // 本地日期，不能用 toISOString()——它以 UTC 计算，上午（UTC+8 的
-  // 00:00–08:00）会把今天的日记落到昨天。App 内两处「今天」曾各算各的，
-  // 现在统一走这里。
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }

@@ -101,6 +101,12 @@ export const en = {
       titlePlaceholder: "Optional title…",
       wordsChars: "Words {w} · Chars {c}",
     },
+    otd: {
+      label: "On this day",
+      openHint: "Open {date}",
+      noText: "(no text)",
+      words: { one: "{n} word", other: "{n} words" },
+    },
     format: {
       bold: "Bold",
       italic: "Italic",

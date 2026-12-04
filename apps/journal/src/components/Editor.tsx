@@ -4,6 +4,8 @@ import { t } from "../i18n";
 import { useTranslation } from "../hooks/useTranslation";
 import JournalEditor from "./JournalEditor";
 import MoodPicker from "./MoodPicker";
+import OnThisDay from "./OnThisDay";
+import { todayISO } from "../utils/date";
 
 interface DiaryEntry {
   date: string;
@@ -24,11 +26,13 @@ interface Props {
    * 错误已在页脚状态条上显示。
    */
   onDone?: () => void;
+  /** 「那年今日」条目被点开：切到那一天。不传则整块不出现（只用来看，不跳）。 */
+  onOpenDate?: (date: string) => void;
 }
 
 type SaveStatus = "idle" | "saving" | "saved" | "unsaved";
 
-export default function Editor({ date, onDone }: Props) {
+export default function Editor({ date, onDone, onOpenDate }: Props) {
   const { locale } = useTranslation();
   const [content, setContent] = useState("");
   const [title, setTitle] = useState<string | undefined>(undefined);
@@ -268,6 +272,18 @@ export default function Editor({ date, onDone }: Props) {
           {saveStatus === "saving" ? t("editor.saving") : t("editor.done")}
         </button>
       </div>
+
+      {/* 「那年今日」：只在看今天时出现，且只在真有往年同日记录时出现。
+          位置在后头之下、正文之上 —— 它是「顺便看一眼」的东西，
+          占住第一行会让每天打开的人都得先跨过它。 */}
+      {onOpenDate && (
+        <OnThisDay
+          date={date}
+          isToday={date === todayISO()}
+          locale={locale}
+          onOpen={onOpenDate}
+        />
+      )}
 
       {mood === "custom" && (
         <div className="editor-custom-mood">

@@ -101,6 +101,12 @@ export const zh: Strings = {
       titlePlaceholder: "标题（可选）…",
       wordsChars: "词 {w} · 字符 {c}",
     },
+    otd: {
+      label: "那年今日",
+      openHint: "打开 {date}",
+      noText: "（无正文）",
+      words: { one: "{n} 字", other: "{n} 字" },
+    },
     format: {
       bold: "加粗",
       italic: "斜体",
