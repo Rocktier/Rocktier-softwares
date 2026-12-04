@@ -93,6 +93,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
+        with:
+          # 必须 ≥22.18：前端单测直接 import .ts（Node 默认剥类型），
+          # 20 上会直接 SyntaxError。与 markdown / write 保持同一个版本。
+          node-version: 24
       - uses: dtolnay/rust-toolchain@1.98.0
         with:
           components: clippy
@@ -195,6 +199,11 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # 前端单测直接 import .ts（Node 默认剥类型，需 ≥22.18）；
+          # 这个 job 原来没装 node，跑的是 runner 自带的那个版本。
+          node-version: 24
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: MAS entitlements gate
@@ -324,6 +333,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
+        with:
+          # 必须 ≥22.18：前端单测直接 import .ts（Node 默认剥类型），
+          # 20 上会直接 SyntaxError。与 markdown / write 保持同一个版本。
+          node-version: 24
       - uses: dtolnay/rust-toolchain@1.98.0
         with:
           components: clippy
@@ -368,6 +381,10 @@ jobs:
         with:
           go-version: 'stable'
       - uses: actions/setup-node@v4
+        with:
+          # 必须 ≥22.18：前端单测直接 import .ts（Node 默认剥类型），
+          # 20 上会直接 SyntaxError。与 markdown / write 保持同一个版本。
+          node-version: 24
       - uses: dtolnay/rust-toolchain@stable
       - name: Install dependencies
         working-directory: apps/compressor
@@ -403,6 +420,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
+        with:
+          # 必须 ≥22.18：前端单测直接 import .ts（Node 默认剥类型），
+          # 20 上会直接 SyntaxError。与 markdown / write 保持同一个版本。
+          node-version: 24
       - uses: dtolnay/rust-toolchain@stable
       - name: Install Tauri system deps
         run: |
