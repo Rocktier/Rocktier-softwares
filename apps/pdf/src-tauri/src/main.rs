@@ -366,7 +366,11 @@ fn build_menu(app: AppHandle, lang: String, has_doc: bool) -> Result<(), String>
 
 // 系统共享菜单（macOS）：逻辑在 `crates/rocktier-core`，8 款共用一份 ——
 // 「投递主线程 + 回传结果 + 平台分叉」这三十行若各写一遍就是 8 个漂移点。
-rocktier_core::share_sheet_command!(share_items);
+// 包一层模块不是洁癖：`#[macro_export]` 会把 tauri 生成的 `__cmd__share_items`
+// 提到 crate root，命令定义在 root 就与它撞名（E0255）。
+mod share {
+    rocktier_core::share_sheet_command!(share_items);
+}
 
 /// Opens an external link from the Help menu, restricted to a whitelist.
 #[tauri::command]
@@ -569,7 +573,7 @@ fn main() {
             build_menu,
             initial_file,
             open_url,
-            share_items,
+            share::share_items,
             commands::compress_document,
         ])
         .on_menu_event(|app, event| {

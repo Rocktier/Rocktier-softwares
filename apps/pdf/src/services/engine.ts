@@ -1,7 +1,8 @@
 import { invoke } from '@tauri-apps/api/core';
 // 类型定义已收敛到 packages/core-ui（2026-12-04）：6 款字段逐字相同，原先各写一份，
 // 改一个字段要改 6 处且容易漏。re-export 保持既有 import 路径不变。
-import type { LicenseInfo } from "../family-core";
+import { shareFiles } from "../family-core";
+import type { LicenseInfo, ShareResult } from "../family-core";
 import { listen } from '@tauri-apps/api/event';
 import { open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialog';
 import type {
@@ -497,4 +498,17 @@ export async function pickMarkdownPath(defaultName: string): Promise<string | nu
     defaultPath: defaultName,
     filters: [{ name: 'Markdown', extensions: ['md'] }],
   });
+}
+
+/* ── 系统共享（macOS）───────────────────────────────────────────────── */
+
+/**
+ * 弹出系统共享菜单。只要路径，不要文件内容 —— 后端把路径转成 file URL 交给
+ * `NSSharingServicePicker`，所以共享的永远是**磁盘上那一份**。
+ *
+ * 调用方有责任在文档脏的时候先落盘（见 App.tsx 的 shareCurrent），否则用户
+ * 会把旧版本发给别人而毫无察觉。
+ */
+export async function shareItems(paths: readonly string[]): Promise<ShareResult> {
+  return shareFiles((command, args) => invoke(command, args), paths);
 }

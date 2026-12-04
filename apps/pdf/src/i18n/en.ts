@@ -55,6 +55,7 @@ export const en = {
     openRecent: 'Open {name}',
     langToEn: 'Switch to English',
     langToZh: '切换为中文',
+    share: 'Share…',
     website: 'Rocktier website',
   },
 
@@ -379,6 +380,10 @@ export const en = {
     },
     failed: 'Compression failed. The original file was not modified.',
     note: 'Writes a new file. Your original is never modified, and the text layer stays exactly as it was.',
+  },
+
+  share: {
+    failed: 'Could not open the share menu',
   },
 
   toast: {

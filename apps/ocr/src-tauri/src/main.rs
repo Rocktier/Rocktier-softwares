@@ -18,7 +18,11 @@ mod license;
 pub use rocktier_core::trial;
 // 系统共享菜单（macOS）：逻辑在 `crates/rocktier-core`，8 款共用一份 ——
 // 「投递主线程 + 回传结果 + 平台分叉」这三十行若各写一遍就是 8 个漂移点。
-rocktier_core::share_sheet_command!(share_items);
+// 包一层模块不是洁癖：`#[macro_export]` 会把 tauri 生成的 `__cmd__share_items`
+// 提到 crate root，命令定义在 root 就与它撞名（E0255）。
+mod share {
+    rocktier_core::share_sheet_command!(share_items);
+}
 
 mod menu;
 mod pdf;
@@ -297,7 +301,7 @@ fn main() {
             commands::report_machine_fingerprint,
             store_receipt,
             clear_receipt,
-            share_items,
+            share::share_items,
         ])
         // 家族菜单规范：自定义项 → 前端 menu-action 事件（复用现有动作链，
         // 禁用态与运行中守卫都在前端的按钮逻辑里）。OCR 没有未保存内容，

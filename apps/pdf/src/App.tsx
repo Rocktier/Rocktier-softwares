@@ -50,6 +50,7 @@ import {
   removePassword,
   revealInFinder,
   searchDocument,
+  shareItems,
   setPassword,
     compressDocument,
   licenseStatus,
@@ -64,6 +65,16 @@ import { UpdateDialog } from './components/UpdateDialog';
 
 /** 打包时写死，与 tag 同源 —— 不会出现系统里装着新版本而代码里写着旧版本的错位。 */
 const APP_VERSION = currentVersion();
+
+/**
+ * 系统共享菜单只有 macOS 有。Windows 上没有等价的统一入口（各 app 自行注册
+ * intent，凑不出一个可对齐的公共菜单），所以那一侧直接不列这条命令。
+ *
+ * 用 UA 判断而不是加一条 Rust 探测命令：判错的最坏结果是「这条命令点了没反应」，
+ * 而不是功能坏掉 —— 为此在 8 款各加一个命令、各维护一次返回值，代价不成比例。
+ */
+const HAS_SHARE_SHEET =
+  typeof navigator !== 'undefined' && /Macintosh|Mac OS X/.test(navigator.userAgent);
 
 /** 两态：light ⇄ dark（2026-11-15 用户令：全家族取消「跟随系统」，图标只做太阳/月亮）。 */
 type Theme = 'light' | 'dark';
@@ -943,6 +954,19 @@ export function App() {
     setDialog('digital-sign');
   }, []);
 
+  /**
+   * 共享当前文档。共享的是**磁盘上那一份** —— 有未保存修改时先落盘，否则
+   * 用户会把旧版本发出去而毫无察觉（这种错误没有任何提示，也永远收不回来）。
+   * 保存被取消就不共享：宁可不发，不发错的。
+   */
+  const shareCurrent = useCallback(async () => {
+    if (!pdf.doc) return;
+    const path = pdf.doc.dirty ? await pdf.save() : pdf.doc.path;
+    if (!path) return;
+    const result = await shareItems([path]);
+    if (result.status === 'failed') notify(result.error ?? t('share.failed'), true);
+  }, [notify, pdf, t]);
+
   /* 命令面板（⌘K）的命令清单。与原生菜单的分发是同一批动作 —— 面板里「合并」
      与菜单里那条都落到 setDialog('merge')，不另起实现。
      「提取选中页」不列：它需要先在页面上框选，从面板进来只会得到一句「未选中」。 */
@@ -973,6 +997,15 @@ export function App() {
       { id: 'zoom-actual', title: t('zoom.actual'), group: viewGroup, keywords: ['zoom', 'actual', '100'], run: () => setZoom(1) },
       { id: 'theme', title: t('toolbar.theme'), group: viewGroup, keywords: ['theme', 'dark', 'light'], run: cycleTheme },
     ];
+    if (HAS_SHARE_SHEET) {
+      items.push({
+        id: 'share',
+        title: t('cmdk.share'),
+        group: fileGroup,
+        keywords: ['share', 'airdrop', 'send'],
+        run: () => void shareCurrent(),
+      });
+    }
     /* 语言命令只列「切过去」那一条。 */
     items.push(
       lang === 'zh'
@@ -996,7 +1029,7 @@ export function App() {
     return items;
   }, [
     lang, recent, openFile, save, saveAs, openSignDialog, cycleTheme, refreshLicense,
-    runUpdateCheck, setDialog, setZoom, setFindOpen, requestOpen, setLang, t,
+    runUpdateCheck, setDialog, setZoom, setFindOpen, requestOpen, setLang, t, shareCurrent,
   ]);
 
   /** 检查器里的「验证签名」入口：同一个对话框，直接落在验证页。 */

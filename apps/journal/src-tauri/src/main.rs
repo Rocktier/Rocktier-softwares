@@ -2,7 +2,7 @@
 
 // 业务模块都编在 lib 目标里（`mod` 声明见 lib.rs），这里直接引用 lib 的导出。
 // 重复声明会得到两个不同的 crate::license_gate，`#[tauri::command]` 也会被注册两次。
-use rocktier_journal_lib::{license_gate, menu, share_items, vault};
+use rocktier_journal_lib::{license_gate, menu, vault};
 use tauri::Manager;
 
 fn main() {
@@ -63,7 +63,7 @@ fn main() {
             license_gate::report_machine_fingerprint,
             license_gate::store_receipt,
             license_gate::clear_receipt,
-            share_items,
+            rocktier_journal_lib::share::share_items,
         ])
         .manage(vault::VaultState::new())
         .run(tauri::generate_context!())

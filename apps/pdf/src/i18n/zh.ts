@@ -56,6 +56,7 @@ export const zh: Strings = {
     openRecent: '打开 {name}',
     langToEn: 'Switch to English',
     langToZh: '切换为中文',
+    share: '共享…',
     website: 'Rocktier 官网',
   },
 
@@ -368,6 +369,10 @@ export const zh: Strings = {
     },
     failed: '压缩失败，原文件未被修改。',
     note: '会写一个新文件。原文件永远不会被修改，文字层也完全保持不变。',
+  },
+
+  share: {
+    failed: '打不开共享菜单',
   },
 
   toast: {

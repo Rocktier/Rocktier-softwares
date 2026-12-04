@@ -2,3 +2,4 @@
 export * from "./license";
 export * from "./updates";
 export * from "./command-palette";
+export * from "./share";
