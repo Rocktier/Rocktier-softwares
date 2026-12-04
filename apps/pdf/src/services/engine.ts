@@ -1,4 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
+// 类型定义已收敛到 packages/core-ui（2026-12-04）：6 款字段逐字相同，原先各写一份，
+// 改一个字段要改 6 处且容易漏。re-export 保持既有 import 路径不变。
+import type { LicenseInfo } from "../family-core";
 import { listen } from '@tauri-apps/api/event';
 import { open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialog';
 import type {
@@ -218,19 +221,8 @@ export function onCompressProgress(handler: (p: CompressProgress) => void): Prom
 /* ── Licence: trial and activation ──────────────────────────────────── */
 
 /** Mirrors `commands::LicenseInfo`. */
-export interface LicenseInfo {
-  status: 'trial' | 'expired' | 'licensed';
-  daysLeft: number;
-  product: string | null;
-  /** Whether writes are actually blocked right now (channel + key + switch). */
-  enforcing: boolean;
-  /** `direct` for the website build, `store` for the Microsoft Store build. */
-  channel: 'direct' | 'store';
-  /** False when this build has no verification key, i.e. nothing can be activated. */
-  activationConfigured: boolean;
-  /** 仅 licensed 时有值：回执里的交易号（吊销复检凭据）。 */
-  txn: string | null;
-}
+// 见文件顶部：类型已移入家族共享层。
+export type { LicenseInfo };
 
 /** Current trial / activation state. */
 export async function licenseStatus(): Promise<LicenseInfo> {

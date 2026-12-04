@@ -2,26 +2,17 @@
 // src-tauri/src/license_gate.rs）。文案键见 src/i18n/index.ts 的 license.*；
 // 界面在 components/LicenseDialog.tsx。
 
+// 类型定义已收敛到 packages/core-ui（2026-12-04）：6 款字段逐字相同，原先各写一份，
+// 改一个字段要改 6 处且容易漏。re-export 保持既有 import 路径不变。
+import type { LicenseInfo } from "../family-core";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 /** 产品页：购买与试用说明的唯一入口，官方站点上的文案以此为准。 */
 export const BUY_URL = "https://rocktier.com/journal";
 
-/** Mirrors `LicenseInfo` in src-tauri/src/license_gate.rs. */
-export interface LicenseInfo {
-  status: "trial" | "expired" | "licensed";
-  daysLeft: number;
-  product: string | null;
-  /** Whether writes are actually blocked right now (channel + key + switch). */
-  enforcing: boolean;
-  /** `direct` for the website build, `store` for the Microsoft Store build. */
-  channel: "direct" | "store";
-  /** False when this build has no verification key, i.e. nothing can be activated. */
-  activationConfigured: boolean;
-  /** 仅 licensed 时有值：回执里的交易号（吊销复检凭据）。 */
-  txn: string | null;
-}
+// 见文件顶部：类型已移入家族共享层。
+export type { LicenseInfo };
 
 /** Current trial / activation state. */
 export async function licenseStatus(): Promise<LicenseInfo> {

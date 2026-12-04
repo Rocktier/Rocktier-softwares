@@ -6,6 +6,7 @@ import { lookup, type Lang } from "../i18n";
 import { useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { UpdateResult, UpdateState } from "../services/updates";
+import { updateFooterAction } from "../family-core";
 
 interface UpdateDialogProps {
   state: UpdateState;
@@ -78,7 +79,9 @@ export function UpdateDialog({ state, result, currentVersion, lang, onClose }: U
     return null;
   };
 
-  const download = result?.url ?? "";
+  /* 页脚出哪个按钮交给共享层：「available 必须有 result」这条判定原先各款各写，
+     写成 state 一到位就先画按钮的，会闪一帧「获取 vundefined」。 */
+  const action = updateFooterAction(state, result);
 
   return (
     <div className="update-overlay" onMouseDown={onClose} role="presentation">
@@ -101,16 +104,16 @@ export function UpdateDialog({ state, result, currentVersion, lang, onClose }: U
             {t("关闭", "Close")}
           </button>
           <span className="update-footer-spacer" />
-          {state === "failed" ? (
+          {action === "openReleases" ? (
             <button type="button" onClick={() => open("https://github.com/Rocktier/Rocktier-softwares/releases")}>
               {t("打开发布页", "Open releases")}
             </button>
           ) : null}
-          {state === "available" && result ? (
+          {action === "download" && result ? (
             <button
               type="button"
               className="update-get-btn"
-              onClick={() => open(download)}
+              onClick={() => open(result.url)}
             >
               {t(`获取 v${result.latest}`, `Get v${result.latest}`)}
             </button>

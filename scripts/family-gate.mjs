@@ -188,6 +188,14 @@ const GATES = [
      比较按 cargo 语义归一（`"2"` / `"2.0"` / `"^2"` 等价，不算差异），只看
      [dependencies] 的 version，不管 features。 */
   { id: "family-deps", file: "family-deps.mjs", args: [], crossProduct: true },
+  /* core-ui-contract（2026-12-04）：家族前端共享层 packages/core-ui 的接入契约。
+     共享层走源码级引入而非 npm 包（8 份 lock 不能被 file: 依赖搅动），代价是
+     `src/family-core.ts` 里那句 `../../../packages/core-ui/src/index` 由人手写。
+     数错一层本地全绿、CI 才炸 —— 与 Rust 侧 path 依赖那次（D-223）完全同形。
+     四条判据：入口路径可解析 / 不得把类型抄回本地 / 共享层零外部依赖 /
+     四款键表派备齐共享层会返回的 10 个 license 键（缺键时界面直接显示原始键名）。
+     自解析仓库根，**不能吃农场** —— 农场里没有 packages/，且软链会改变相对路径基准。 */
+  { id: "core-ui-contract", file: "core-ui-contract.mjs", args: [], crossProduct: true },
 ];
 
 const selected = onlyGates.length ? GATES.filter((g) => onlyGates.includes(g.id)) : GATES;

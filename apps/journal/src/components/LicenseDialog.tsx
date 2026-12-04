@@ -7,6 +7,14 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "../hooks/useTranslation";
 import { activate, BUY_URL, type LicenseInfo } from "../services/license";
+import {
+  ACTIVATE_ERROR_KEYS,
+  LICENSE_STATE_KEYS,
+  classifyActivateError,
+  licenseFlags,
+  licenseState,
+  type ActivateErrorCode,
+} from "../family-core";
 
 interface LicenseDialogProps {
   info: LicenseInfo | null;
@@ -36,7 +44,8 @@ export function LicenseDialog({ info, onRefresh, onClose, revoked = false }: Lic
   const { t } = useTranslation();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  /* 存语义码而不是译好的句子：语言切换时错误提示要跟着变，存文本会留在旧语言。 */
+  const [error, setError] = useState<ActivateErrorCode | null>(null);
 
   // Esc 关闭
   useEffect(() => {
@@ -47,10 +56,9 @@ export function LicenseDialog({ info, onRefresh, onClose, revoked = false }: Lic
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const isStore = info?.channel === "store";
-  const licensed = info?.status === "licensed";
-  /* 没有公钥就没人激活得了。如实说明，而不是让付过钱的用户看到"激活码未被接受"。 */
-  const canActivate = info?.activationConfigured !== false;
+  /* 三个开关与状态派生都在家族共享层：`activationConfigured` 缺省按 true 处理这条
+     规则原先 6 款各写一遍，写反过。 */
+  const { isStore, licensed, canActivate } = licenseFlags(info);
 
   const submit = async () => {
     if (!code.trim()) return;
@@ -61,27 +69,17 @@ export function LicenseDialog({ info, onRefresh, onClose, revoked = false }: Lic
       setCode("");
       onRefresh(); // 激活成功立刻刷新 license_status：无需重启即可继续写日记
     } catch (e) {
-      /* 三种失败要分开说，用户的下一步动作不同：没连上网（重试即可）、码属于别的
-         应用（要买对单品或全家桶）、码不对（检查有没有抄错）。 */
-      const detail = e instanceof Error ? e.message : String(e);
-      if (detail === "offline") setError(t("license.offline"));
-      else if (detail.includes("WRONG_PRODUCT")) setError(t("license.wrongProduct"));
-      else setError(t("license.invalid"));
+      /* 五种原因由共享层归类。本款此前只分三支 —— 退款（REFUNDED）与设备到顶
+         （DEVICE_LIMIT）都落进「码未被接受」，用户拿不到正确的下一步动作。 */
+      setError(classifyActivateError(e));
     } finally {
       setBusy(false);
     }
   };
 
-  const statusLine = () => {
-    if (!info) return t("license.loading");
-    if (licensed) {
-      return info.product === "FL"
-        ? t("license.licensedFamily")
-        : t("license.licensed");
-    }
-    if (info.status === "expired") return t("license.expired");
-    return t("license.trialChip", { days: info.daysLeft });
-  };
+  /* 状态行：五种呈现由共享层判定。本款的试用文案键原名 `license.trialChip`，
+     2026-12-04 统一为家族标准的 `license.trialLeft`（它只在这一处用）。 */
+  const statusText = t(LICENSE_STATE_KEYS[licenseState(info)], { days: info?.daysLeft ?? 0 });
 
   return (
     <div className="license-overlay" onMouseDown={onClose} role="presentation">
@@ -104,7 +102,7 @@ export function LicenseDialog({ info, onRefresh, onClose, revoked = false }: Lic
           </button>
         </div>
         <div className="license-body">
-          <p>{statusLine()}</p>
+          <p>{statusText}</p>
 
           {revoked ? (
             <p className="license-revoked-notice">
@@ -146,7 +144,7 @@ export function LicenseDialog({ info, onRefresh, onClose, revoked = false }: Lic
                   disabled={busy}
                 />
               </div>
-              {error ? <p className="license-error">{error}</p> : null}
+              {error ? <p className="license-error">{t(ACTIVATE_ERROR_KEYS[error])}</p> : null}
               {/* 日期特例说明：到期后旧日记仍可改，别让人以为整本都锁了 */}
               {info?.status === "expired" ? (
                 <p>

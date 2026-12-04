@@ -176,7 +176,7 @@ export const zh: Strings = {
     license: {
       title: "许可与激活",
       loading: "正在检查…",
-      trialChip: "试用 {days} 天",
+      trialLeft: "免费试用中 —— 还剩 {days} 天。",
       expiredChip: "未激活",
       expired: "试用已结束。阅读与搜索已有日记仍然可用；要写下今天之后的新日记需要许可。",
       revokedNotice: "该许可已被吊销 —— 通常是退款或支付争议导致。授权状态已重置。在下方重新激活即可继续使用；若你认为这是误判，请把订单号发到 hello@rocktier.com。",
@@ -194,7 +194,9 @@ export const zh: Strings = {
       close: "关闭",
       invalid: "该激活码未被接受。请检查是否输错（不区分大小写）。",
       wrongProduct: "这个激活码属于另一个 Rocktier 应用。每个应用各有自己的码，或者用全家桶（可解锁全部）。",
+      refunded: "这个激活码对应的购买已退款，因此不能再解锁。如属误判，请把订单号发到 hello@rocktier.com。",
       offline: "激活需要联网一次。若当前离线，激活码会被拒 —— 恢复网络后再试。",
+      deviceLimit: "这张激活码的设备数已达上限。请先到 rocktier.com/license 解绑一台设备，再重试。",
     },
     update: {
       check: "检查更新",

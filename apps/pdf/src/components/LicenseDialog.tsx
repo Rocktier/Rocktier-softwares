@@ -2,6 +2,14 @@ import { useState } from 'react';
 import { useT } from '../i18n';
 import { activate, openUrl, type LicenseInfo } from '../services/engine';
 import { Modal } from './Modal';
+import {
+  ACTIVATE_ERROR_KEYS,
+  LICENSE_STATE_KEYS,
+  classifyActivateError,
+  licenseFlags,
+  licenseState,
+  type ActivateErrorCode,
+} from '../family-core';
 
 interface LicenseDialogProps {
   info: LicenseInfo | null;
@@ -25,12 +33,12 @@ export function LicenseDialog({ info, onRefresh, onClose, revoked = false }: Lic
   const t = useT();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  /* 存语义码而不是译好的句子：语言切换时错误提示要跟着变，存文本会留在旧语言。 */
+  const [error, setError] = useState<ActivateErrorCode | null>(null);
 
-  const isStore = info?.channel === 'store';
-  const licensed = info?.status === 'licensed';
-  /* 没有公钥就没人激活得了。如实说明，而不是让付过钱的用户看到"激活码未被接受"。 */
-  const canActivate = info?.activationConfigured !== false;
+  /* 三个开关与状态派生都在家族共享层：`activationConfigured` 缺省按 true 处理这条
+     规则原先 6 款各写一遍，写反过。 */
+  const { isStore, licensed, canActivate } = licenseFlags(info);
 
   const submit = async () => {
     if (!code.trim()) return;
@@ -42,29 +50,16 @@ export function LicenseDialog({ info, onRefresh, onClose, revoked = false }: Lic
       onRefresh();
     } catch (e) {
       // 把失败原因照实说清：区分"码不对"和"没连上网"，用户才知道下一步做什么。
-      /* 四种失败要分开说，用户的下一步动作不同：没连上网（重试即可）、码属于别的
-         应用（要买对单品或全家桶）、设备数到顶（去网页解绑一台）、码不对（检查有没有抄错）。 */
-      const detail = e instanceof Error ? e.message : String(e);
-      if (detail === 'offline') setError(t('license.offline'));
-      else if (detail.includes('WRONG_PRODUCT')) setError(t('license.wrongProduct'));
-      else if (detail.includes('REFUNDED')) setError(t('license.refunded'));
-      else if (detail.includes('DEVICE_LIMIT')) setError(t('license.deviceLimit'));
-      else setError(t('license.invalid'));
+      /* 五种原因由共享层归类 —— 判定顺序（产品不符 → 已退款 → 设备到顶）有讲究，
+         后端会拿字符串拼错误，同时含两段的回执真出现过。 */
+      setError(classifyActivateError(e));
     } finally {
       setBusy(false);
     }
   };
 
-  const statusLine = () => {
-    if (!info) return t('license.loading');
-    if (licensed) {
-      return info.product === 'FL'
-        ? t('license.licensedFamily')
-        : t('license.licensed');
-    }
-    if (info.status === 'expired') return t('license.expired');
-    return t('license.trialLeft', { days: info.daysLeft });
-  };
+  /* 状态行：五种呈现由共享层判定，`trial` 的键名是 `license.trialLeft`（历史命名）。 */
+  const statusText = t(LICENSE_STATE_KEYS[licenseState(info)], { days: info?.daysLeft ?? 0 });
 
   return (
     <Modal
@@ -88,7 +83,7 @@ export function LicenseDialog({ info, onRefresh, onClose, revoked = false }: Lic
         </>
       }
     >
-      <p>{statusLine()}</p>
+      <p>{statusText}</p>
 
       {revoked ? (
         <p className="license-revoked-notice">
@@ -128,7 +123,7 @@ export function LicenseDialog({ info, onRefresh, onClose, revoked = false }: Lic
               disabled={busy}
             />
           </div>
-          {error ? <p className="error">{error}</p> : null}
+          {error ? <p className="error">{t(ACTIVATE_ERROR_KEYS[error])}</p> : null}
           <p>
             <small>{t('license.whereToFind')}</small>
           </p>

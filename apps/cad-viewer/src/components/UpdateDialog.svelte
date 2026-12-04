@@ -3,6 +3,7 @@
   import { app } from "../lib/state.svelte";
   import { t } from "../lib/i18n.svelte";
   import type { UpdateResult, UpdateState } from "../lib/updates";
+  import { updateFooterAction } from "../family-core";
 
   /**
    * 检查更新对话框。入口只在帮助菜单「检查更新…」—— 点击才联网，
@@ -20,6 +21,11 @@
     result: UpdateResult | null;
     currentVersion: string;
   } = $props();
+
+  /* 页脚出哪个按钮交给共享层：「available 必须有 result」这条判定原先各款各写，
+     写成 state 一到位就先画按钮的，会闪一帧「获取 vundefined」。
+     正文仍用本款的扁平键（updateChecking / updateAvail …），键名体系与键表派不同。 */
+  const action = $derived(updateFooterAction(state, result));
 
   function onKeydown(e: KeyboardEvent) {
     if (e.key === "Escape") app.updateOpen = false;
@@ -87,12 +93,12 @@
       <div class="update-footer">
         <button class="ghost" onclick={() => (app.updateOpen = false)}>{t("updateClose")}</button>
         <span class="update-spacer"></span>
-        {#if state === "failed"}
+        {#if action === "openReleases"}
           <button class="ghost" onclick={() => open("https://github.com/Rocktier/Rocktier-softwares/releases")}>
             {t("updateOpenReleases")}
           </button>
         {/if}
-        {#if state === "available" && result}
+        {#if action === "download" && result}
           <button class="primary" onclick={() => open(result.url)}>
             {t("updateGet")} v{result.latest}
           </button>

@@ -5,6 +5,40 @@ import { lookup, type Lang } from "../i18n";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { activate, BUY_URL, type LicenseInfo } from "../services/license";
+import {
+  classifyActivateError,
+  licenseFlags,
+  licenseState,
+  type ActivateErrorCode,
+} from "../family-core";
+
+/**
+ * 激活失败的五段双语文案。本款不引入 i18n 字典（惯例见文件头），所以文案就地写；
+ * **但归类判定交给家族共享层** —— 本款此前缺 DEVICE_LIMIT 一支，设备到顶的用户
+ * 只会看到「该激活码未被接受」，不知道该去网站解绑一台。
+ */
+const ACTIVATE_ERROR_TEXT: Record<ActivateErrorCode, { zh: string; en: string }> = {
+  offline: {
+    zh: "连不上 rocktier.com。激活需要一次联网，之后便不再联网。",
+    en: "Can't reach rocktier.com. Activating needs one connection; after that it never goes online again.",
+  },
+  wrongProduct: {
+    zh: "这个激活码属于另一个 Rocktier 应用。每个应用各有自己的码，或者用全家桶（可解锁全部）。",
+    en: "This code belongs to another Rocktier app. Each app has its own code — or use a family bundle (unlocks everything).",
+  },
+  refunded: {
+    zh: "这个激活码对应的购买已退款，因此不能再解锁。如属误判，请把订单号发到 hello@rocktier.com。",
+    en: "The purchase behind this code was refunded, so it can't unlock anything. If that's wrong, email your order number to hello@rocktier.com.",
+  },
+  deviceLimit: {
+    zh: "这张激活码的设备数已达上限。请先到 rocktier.com/license 解绑一台设备，再重试。",
+    en: "This code has reached its device limit. Deactivate a device at rocktier.com/license, then try again.",
+  },
+  invalid: {
+    zh: "该激活码未被接受。请检查是否输错（不区分大小写）。",
+    en: "That code wasn't accepted. Please check for typos (case-insensitive).",
+  },
+};
 
 interface LicenseDialogProps {
   info: LicenseInfo | null;
@@ -40,7 +74,8 @@ export function LicenseDialog({ info, lang, onRefresh, onClose, revoked = false 
   const t = (zh: string, en: string) => (lang === "zh" ? zh : lookup(lang as Lang, en));
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  /* 存语义码而不是译好的句子：切语言时错误提示要跟着变，存文本会留在旧语言。 */
+  const [error, setError] = useState<ActivateErrorCode | null>(null);
 
   // Esc 关闭
   useEffect(() => {
@@ -51,10 +86,9 @@ export function LicenseDialog({ info, lang, onRefresh, onClose, revoked = false 
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const isStore = info?.channel === "store";
-  const licensed = info?.status === "licensed";
-  /* 没有公钥就没人激活得了。如实说明，而不是让付过钱的用户看到"激活码未被接受"。 */
-  const canActivate = info?.activationConfigured !== false;
+  /* 三个开关与状态派生都在家族共享层：`activationConfigured` 缺省按 true 处理这条
+     规则原先 6 款各写一遍，写反过。 */
+  const { isStore, licensed, canActivate } = licenseFlags(info);
 
   const submit = async () => {
     if (!code.trim()) return;
@@ -65,30 +99,36 @@ export function LicenseDialog({ info, lang, onRefresh, onClose, revoked = false 
       setCode("");
       onRefresh(); // 激活成功立刻刷新 license_status：无需重启即可继续压缩
     } catch (e) {
-      /* 三种失败要分开说，用户的下一步动作不同：没连上网（重试即可）、码属于别的
-         应用（要买对单品或全家桶）、码不对（检查有没有抄错）。 */
-      const detail = e instanceof Error ? e.message : String(e);
-      if (detail === "offline") setError(t("连不上 rocktier.com。激活需要一次联网，之后便不再联网。", "Can't reach rocktier.com. Activating needs one connection; after that it never goes online again."));
-      else if (detail.includes("WRONG_PRODUCT")) setError(t("这个激活码属于另一个 Rocktier 应用。每个应用各有自己的码，或者用全家桶（可解锁全部）。", "This code belongs to another Rocktier app. Each app has its own code — or use a family bundle (unlocks everything)."));
-      else if (detail.includes("REFUNDED")) setError(t("这个激活码对应的购买已退款，因此不能再解锁。如属误判，请把订单号发到 hello@rocktier.com。", "The purchase behind this code was refunded, so it can't unlock anything. If that's wrong, email your order number to hello@rocktier.com."));
-      else setError(t("该激活码未被接受。请检查是否输错（不区分大小写）。", "That code wasn't accepted. Please check for typos (case-insensitive)."));
+      /* 五种原因由共享层归类（判定顺序有讲究，见 packages/core-ui/src/license.ts）。 */
+      setError(classifyActivateError(e));
     } finally {
       setBusy(false);
     }
   };
 
-  const statusLine = () => {
-    if (!info) return t("正在检查…", "Checking…");
-    if (licensed) {
-      return info.product === "FL"
-        ? t("已激活 —— 全家桶，所有 Rocktier 应用均已解锁。", "Licensed — family bundle. Every Rocktier app is unlocked.")
-        : t("已激活。谢谢。", "Licensed. Thank you.");
+  /* 状态行：五种呈现由共享层判定；本款文案就地双语（不引 i18n 字典）。 */
+  const statusText = (() => {
+    const days = info?.daysLeft ?? 0;
+    switch (licenseState(info)) {
+      case "loading":
+        return t("正在检查…", "Checking…");
+      case "licensedFamily":
+        return t(
+          "已激活 —— 全家桶，所有 Rocktier 应用均已解锁。",
+          "Licensed — family bundle. Every Rocktier app is unlocked.",
+        );
+      case "licensed":
+        return t("已激活。谢谢。", "Licensed. Thank you.");
+      case "expired":
+        return t(
+          "试用已结束。添加与查看文件仍可用；开始压缩需要许可。",
+          "Your trial has ended. Adding and viewing files still work; compressing needs a license.",
+        );
+      case "trial":
+      default:
+        return t(`免费试用中 —— 还剩 ${days} 天。`, `Free trial — ${days} day(s) left.`);
     }
-    if (info.status === "expired") {
-      return t("试用已结束。添加与查看文件仍可用；开始压缩需要许可。", "Your trial has ended. Adding and viewing files still work; compressing needs a license.");
-    }
-    return t(`免费试用中 —— 还剩 ${info.daysLeft} 天。`, `Free trial — ${info.daysLeft} day(s) left.`);
-  };
+  })();
 
   return (
     <div className="license-overlay" onMouseDown={onClose} role="presentation">
@@ -106,7 +146,7 @@ export function LicenseDialog({ info, lang, onRefresh, onClose, revoked = false 
           </button>
         </div>
         <div className="license-body">
-          <p>{statusLine()}</p>
+          <p>{statusText}</p>
 
           {revoked ? (
             <p className="license-revoked-notice">
@@ -146,7 +186,11 @@ export function LicenseDialog({ info, lang, onRefresh, onClose, revoked = false 
                   disabled={busy}
                 />
               </div>
-              {error ? <p className="license-error">{error}</p> : null}
+              {error ? (
+                <p className="license-error">
+                  {t(ACTIVATE_ERROR_TEXT[error].zh, ACTIVATE_ERROR_TEXT[error].en)}
+                </p>
+              ) : null}
               <p>
                 <small>{t("付款后页面上会显示激活码，购买确认邮件里也有一份。", "After purchase the code is shown on the page and included in your confirmation email.")}</small>
               </p>

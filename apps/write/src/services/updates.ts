@@ -19,6 +19,11 @@
  * 机器信息，或与文件有关的任何内容。这也是它能被写进隐私政策的理由。
  */
 
+// 类型已收敛到 packages/core-ui（2026-12-04）：6 款原先逐字相同（连行号都对得上），
+// re-export 保持既有 import 路径不变。
+import type { UpdateResult, UpdateState } from "../family-core";
+export type { UpdateResult, UpdateState };
+
 import pkg from "../../package.json";
 
 /** GitHub 仓库（形如 "Owner/Repo"）—— 各产品不同，复制时改这一行。 */
@@ -28,15 +33,6 @@ const TAG_PREFIX = "write/";
 const API = `https://api.github.com/repos/${REPO}/releases?per_page=100`;
 const FALLBACK_URL = `https://github.com/${REPO}/releases`;
 
-/** 检查状态机：idle 未检查 / checking 进行中 / uptodate 已是最新 / available 有新版 / failed 失败。 */
-export type UpdateState = "idle" | "checking" | "uptodate" | "available" | "failed";
-
-export type UpdateResult = {
-  latest: string;
-  url: string;
-  hasUpdate: boolean;
-  checkedAt: number;
-};
 
 /** 去掉前导 v，逐段转数字。非数字段按 0 处理，永不抛错。 */
 function parse(version: string): number[] {

@@ -5,6 +5,7 @@ import { t } from "../i18n";
 // 容易盖住底部内容，Compressor v0.1.10 实测复现），全部收进菜单 + 弹框。
 import { useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { updateBody, updateFooterAction } from "../family-core";
 import type { UpdateResult, UpdateState } from "../services/updates";
 
 interface UpdateDialogProps {
@@ -34,6 +35,11 @@ export function UpdateDialog({ state, result, currentVersion, onClose }: UpdateD
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  /* 四个状态分支原先各写一段 JSX，四款各抄一遍。现在合成一条：状态 → 文案键 +
+     第二行由共享层判定，「状态先变、结果后到」那一帧也不会冒出 vundefined。 */
+  const body = updateBody(state, result, currentVersion);
+  const action = updateFooterAction(state, result);
+
   return (
     <div className="update-overlay" onMouseDown={onClose} role="presentation">
       <div
@@ -50,46 +56,25 @@ export function UpdateDialog({ state, result, currentVersion, onClose }: UpdateD
           </button>
         </div>
         <div className="update-body">
-          {state === "checking" && (
+          {body ? (
             <p>
-              {t("update.checking")}
+              {t(body.messageKey, { v: result?.latest ?? "" })}
               <br />
-              <small>{t("update.privacyNote")}</small>
+              <small>{"key" in body.note ? t(body.note.key) : body.note.text}</small>
             </p>
-          )}
-          {state === "uptodate" && (
-            <p>
-              {t("update.upToDate")}
-              <br />
-              <small>{`v${currentVersion}`}</small>
-            </p>
-          )}
-          {state === "failed" && (
-            <p>
-              {t("update.failed")}
-              <br />
-              <small>{t("update.openReleasesHint")}</small>
-            </p>
-          )}
-          {state === "available" && result && (
-            <p>
-              {t("update.available", { v: result.latest })}
-              <br />
-              <small>{`v${currentVersion} → v${result.latest}`}</small>
-            </p>
-          )}
+          ) : null}
         </div>
         <div className="update-footer">
           <button type="button" onClick={onClose}>
             {t("update.close")}
           </button>
           <span className="update-footer-spacer" />
-          {state === "failed" && (
+          {action === "openReleases" && (
             <button type="button" onClick={() => open("https://github.com/Rocktier/Rocktier-softwares/releases")}>
               {t("update.openReleases")}
             </button>
           )}
-          {state === "available" && result && (
+          {action === "download" && result && (
             <button type="button" className="update-get-btn" onClick={() => open(result.url)}>
               {t("update.download", { v: result.latest })}
             </button>

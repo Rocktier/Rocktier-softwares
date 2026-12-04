@@ -179,7 +179,7 @@ export const en = {
     license: {
       title: "License & activation",
       loading: "Checking…",
-      trialChip: "Trial · {days}d",
+      trialLeft: "Free trial — {days} day(s) left.",
       expiredChip: "Not activated",
       expired: "Your trial has ended. Reading and searching your existing entries still work; writing new entries after today needs a licence.",
       revokedNotice: "This licence has been revoked — usually after a refund or a payment dispute. Your licence status has been reset. Activate again below to continue, or write to hello@rocktier.com (with your order number) if you believe this is a mistake.",
@@ -197,7 +197,9 @@ export const en = {
       close: "Close",
       invalid: "That code was not accepted. Check it for a typo — the code is not case-sensitive.",
       wrongProduct: "That code belongs to a different Rocktier app. Each app has its own code — or the family bundle, which unlocks all of them.",
+      refunded: "That code was refunded, so it no longer unlocks anything. If this is a mistake, write to hello@rocktier.com with your order number.",
       offline: "Activation needs the network once. If you are offline, the code will be rejected — try again when you are back online.",
+      deviceLimit: "This code has reached its device limit. Deactivate a device at rocktier.com/license, then try again.",
     },
     update: {
       check: "Check for updates",

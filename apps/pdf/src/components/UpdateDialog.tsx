@@ -4,6 +4,7 @@ import { useT } from '../i18n';
 // 结果一律在这里展示：右下角的常驻悬浮入口已移除（fixed 定位不稳定，
 // 容易盖住底部内容，Compressor v0.1.10 实测复现），全部收进菜单 + 弹框。
 import { Modal } from './Modal';
+import { updateBody, updateFooterAction } from '../family-core';
 import type { UpdateResult, UpdateState } from '../services/updates';
 
 interface UpdateDialogProps {
@@ -26,51 +27,35 @@ function open(url: string) {
 export function UpdateDialog({ state, result, currentVersion, onClose }: UpdateDialogProps) {
   const t = useT();
 
+  /* 四个状态分支原先各写一段 JSX，四款各抄一遍。现在合成一条：状态 → 文案键 +
+     第二行由共享层判定，「状态先变、结果后到」那一帧也不会冒出 vundefined。 */
+  const body = updateBody(state, result, currentVersion);
+  const action = updateFooterAction(state, result);
+
   return (
     <Modal title={t('update.check')} onClose={onClose} footer={
       <>
         <button className="btn" onClick={onClose}>{t('update.close')}</button>
         <span style={{ flex: 1 }} />
-        {state === 'failed' && (
+        {action === 'openReleases' && (
           <button className="btn" onClick={() => open('https://github.com/Rocktier/Rocktier-softwares/releases')}>
             {t('update.openReleases')}
           </button>
         )}
-        {state === 'available' && result && (
+        {action === 'download' && result && (
           <button className="btn btn-primary" onClick={() => open(result.url)}>
             {t('update.download', { v: result.latest })}
           </button>
         )}
       </>
     }>
-      {state === 'checking' && (
+      {body ? (
         <p>
-          {t('update.checking')}
+          {t(body.messageKey, { v: result?.latest ?? '' })}
           <br />
-          <small>{t('update.privacyNote')}</small>
+          <small>{'key' in body.note ? t(body.note.key) : body.note.text}</small>
         </p>
-      )}
-      {state === 'uptodate' && (
-        <p>
-          {t('update.upToDate')}
-          <br />
-          <small>v{currentVersion}</small>
-        </p>
-      )}
-      {state === 'failed' && (
-        <p>
-          {t('update.failed')}
-          <br />
-          <small>{t('update.openReleasesHint')}</small>
-        </p>
-      )}
-      {state === 'available' && result && (
-        <p>
-          {t('update.available', { v: result.latest })}
-          <br />
-          <small>v{currentVersion} → v{result.latest}</small>
-        </p>
-      )}
+      ) : null}
     </Modal>
   );
 }

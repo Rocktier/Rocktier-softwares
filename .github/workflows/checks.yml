@@ -55,6 +55,27 @@ jobs:
             journal:
               - 'apps/journal/**'
 
+  # 家族前端共享层（packages/core-ui）。**总是跑**，不挂 paths-filter ——
+  # 共享层被 6 款引用，而上面的 filter 只按 apps/<app> 分桶，`packages/core-ui/**`
+  # 的改动不属于任何一桶，挂 if 条件会导致「改了共享层但一条测试都没跑」。
+  # 也不装依赖：共享层零外部 import，靠 Node 22 自带的类型剥除直接跑 TS。
+  core-ui:
+    name: Tests (family core-ui)
+    concurrency:
+      group: core-ui-checks-${{ github.ref_name }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # 必须 ≥22.6：--experimental-strip-types 是 22.6 才有的，20 上会直接报未知参数
+          node-version: '22'
+      - name: Contract gate
+        run: node docs/rocktier/tools/core-ui-contract.mjs
+      - name: Unit tests
+        run: node --experimental-strip-types --test packages/core-ui/tests/*.test.ts
+
   pdf:
     name: Tests & Lints (PDF)
     needs: changes

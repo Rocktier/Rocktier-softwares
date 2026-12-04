@@ -3,13 +3,50 @@
   import { app } from "../lib/state.svelte";
   import { t } from "../lib/i18n.svelte";
   import { activate, BUY_URL, refreshLicense, type LicenseInfo } from "../lib/license";
+  import { classifyActivateError, licenseState, type ActivateErrorCode } from "../family-core";
 
   /** 行内双语（本产品惯例：zh / en 同行成对，见 EmptyState 与 family-check 的 NA 备注）。 */
   const L = (zh: string, en: string) => (app.lang === "zh" ? zh : en);
 
   let code = $state("");
   let busy = $state(false);
-  let error = $state<string | null>(null);
+  /* 存语义码而不是译好的句子：切语言时错误提示要跟着变，存文本会留在旧语言。 */
+  let error = $state<ActivateErrorCode | null>(null);
+
+  /**
+   * 激活失败的五段双语文案。本款不引 i18n 字典（惯例见 L 的定义），所以文案就地写；
+   * **归类判定交给家族共享层** —— 本款此前缺 DEVICE_LIMIT 一支，设备到顶的用户
+   * 只会看到「该激活码未被接受」。
+   */
+  const ACTIVATE_ERROR_TEXT: Record<ActivateErrorCode, { zh: string; en: string }> = {
+    offline: {
+      zh: "连不上 rocktier.com。激活需要一次联网，之后便不再联网。",
+      en: "Could not reach rocktier.com. Activating needs one connection; after that the app stays offline.",
+    },
+    wrongProduct: {
+      zh: "这个激活码属于另一个 Rocktier 应用。每个应用各有自己的码，或者用全家桶（可解锁全部）。",
+      en: "That code belongs to a different Rocktier app. Each app has its own code — or the family bundle, which unlocks all of them.",
+    },
+    refunded: {
+      zh: "这个激活码对应的购买已退款，因此不能再解锁。如属误判，请把订单号发到 hello@rocktier.com。",
+      en: "That code was refunded, so it no longer unlocks anything. If this is a mistake, write to hello@rocktier.com with your order number.",
+    },
+    deviceLimit: {
+      zh: "这张激活码的设备数已达上限。请先到 rocktier.com/license 解绑一台设备，再重试。",
+      en: "This code has reached its device limit. Deactivate a device at rocktier.com/license, then try again.",
+    },
+    invalid: {
+      zh: "该激活码未被接受。请检查是否输错（不区分大小写）。",
+      en: "That code was not accepted. Check it for a typo — the code is not case-sensitive.",
+    },
+  };
+
+  /* 模板里的 `{#if error}` 不做 TS 收窄，所以这里收 null —— 别指望调用点先判空。 */
+  function errorText(code: ActivateErrorCode | null): string {
+    if (!code) return "";
+    const { zh, en } = ACTIVATE_ERROR_TEXT[code];
+    return L(zh, en);
+  }
 
   /** Escape closes the dialog — activation keeps running in the background and
    *  still lands via refreshLicense when it finishes. */
@@ -44,28 +81,29 @@
       // 激活成功立刻刷新 license_status：无需重启即可继续导出
       refreshLicense();
     } catch (e) {
-      /* 三种失败要分开说，用户的下一步动作不同：没连上网（重试即可）、码属于别的
-         应用（要买对单品或全家桶）、码不对（检查有没有抄错）。 */
-      const detail = e instanceof Error ? e.message : String(e);
-      if (detail === "offline") error = L("连不上 rocktier.com。激活需要一次联网，之后便不再联网。", "Could not reach rocktier.com. Activating needs one connection; after that the app stays offline.");
-      else if (detail.includes("WRONG_PRODUCT")) error = L("这个激活码属于另一个 Rocktier 应用。每个应用各有自己的码，或者用全家桶（可解锁全部）。", "That code belongs to a different Rocktier app. Each app has its own code — or the family bundle, which unlocks all of them.");
-      else if (detail.includes("REFUNDED")) error = L("这个激活码对应的购买已退款，因此不能再解锁。如属误判，请把订单号发到 hello@rocktier.com。", "That code was refunded, so it no longer unlocks anything. If this is a mistake, write to hello@rocktier.com with your order number.");
-      else error = L("该激活码未被接受。请检查是否输错（不区分大小写）。", "That code was not accepted. Check it for a typo — the code is not case-sensitive.");
+      /* 五种原因由共享层归类（判定顺序有讲究，见 packages/core-ui/src/license.ts）。 */
+      error = classifyActivateError(e);
     } finally {
       busy = false;
     }
   }
 
-  /** 状态行：三态三套文案（trial / expired / licensed）。 */
-  function statusLine(info: LicenseInfo | null): string {
-    if (!info) return L("正在检查…", "Checking…");
-    if (info.status === "licensed") {
-      return info.product === "FL"
-        ? L("已激活 —— 全家桶，所有 Rocktier 应用均已解锁。", "Licensed — family bundle. Every Rocktier app is unlocked.")
-        : L("已激活。谢谢。", "Licensed. Thank you.");
+  /** 状态行：五种呈现由共享层判定；本款文案就地双语。 */
+  function statusText(info: LicenseInfo | null): string {
+    const days = info?.daysLeft ?? 0;
+    switch (licenseState(info)) {
+      case "loading":
+        return L("正在检查…", "Checking…");
+      case "licensedFamily":
+        return L("已激活 —— 全家桶，所有 Rocktier 应用均已解锁。", "Licensed — family bundle. Every Rocktier app is unlocked.");
+      case "licensed":
+        return L("已激活。谢谢。", "Licensed. Thank you.");
+      case "expired":
+        return L("试用已结束。查看与测距仍可用；导出需要许可。", "Your trial has ended. Viewing and measuring still work; exporting needs a license.");
+      case "trial":
+      default:
+        return L(`免费试用中 —— 还剩 ${days} 天。`, `Free trial — ${days} day(s) left.`);
     }
-    if (info.status === "expired") return L("试用已结束。查看与测距仍可用；导出需要许可。", "Your trial has ended. Viewing and measuring still work; exporting needs a license.");
-    return L(`免费试用中 —— 还剩 ${info.daysLeft} 天。`, `Free trial — ${info.daysLeft} day(s) left.`);
   }
 </script>
 
@@ -92,7 +130,7 @@
       <button class="ghost modal-close" onclick={requestClose} aria-label={t("close")}>✕</button>
       <h3 class="license-title">{L("许可与激活", "License")}</h3>
 
-      <p class="license-status">{statusLine(app.license)}</p>
+      <p class="license-status">{statusText(app.license)}</p>
 
       {#if app.licenseRevoked}
         <p class="license-revoked-notice">
@@ -129,7 +167,7 @@
           />
         </div>
         {#if error}
-          <p class="license-error" role="alert">{error}</p>
+          <p class="license-error" role="alert">{errorText(error)}</p>
         {/if}
         <p class="license-note">
           {L("付款后页面上会显示激活码，购买确认邮件里也有一份。", "Your code was shown on the page right after payment, and is in the purchase email too.")}
