@@ -40,10 +40,10 @@ export default {
   "about.tier.title": "Tier",
   "about.tier.body":
     "「Tier」是一层层往上垒。石头垒石头，就成了山；每出一款工具，这家就长高一层。",
-  "about.meaning.title": "你脚下踩的基岩，你往上爬的层级。",
+  "about.meaning.title": "稳固耐用，逐层累加。",
   "about.meaning.a": "工具始终要快。快，是我们尊重你时间的方式。",
   "about.meaning.b": "信任是基岩。你的数据从不离开你的设备。",
-  "about.meaning.c": "每出一款工具，就多一层。垒好了，让你接着往上爬。",
+  "about.meaning.c": "每款工具只做一件事，八款共用同一套快捷键与窗口结构。",
   "about.cta.title": "和我们一起开始。",
   "about.cta.button": "获取更新",
   "about.cta":
@@ -805,7 +805,7 @@ export default {
   "reel.journal.2": "日子已经写好了",
   "reel.journal.2b": "打开就是今天，想标心情就标。一排工具、一页纸，别的东西都不挡路。",
   "reel.journal.3": "写过的每一天",
-  "reel.journal.3b": "新的在上，各自带着字数。点一行，就回到那个晚上。",
+  "reel.journal.3b": "新的在上，带「那年今日」回顾与字数统计。点一行，就回到那个晚上。",
   "reel.journal.4": "在密文里搜",
   "reel.journal.4b": "标题和正文一起搜，全在你自己的机器上。库小是瞬时的；库大了，就边搜边在内存里解。",
   "promise.1b": "每个文件都在你自己的机器上打开、修改、保存。没有上传，没有排队，中间没有服务器。",

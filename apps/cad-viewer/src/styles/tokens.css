@@ -747,17 +747,9 @@
 
 /* ── 唯一抬头呼吸灯（2026-12-05 Apple Tahoe 家族修订）─────────────────────
    全屏仅在顶栏标题旁保留一颗硬件工作态呼吸灯（空闲 4s 慢呼吸 / 忙碌 1.6s 快呼吸），
-   不再用于列表项、按钮或汇总卡状态编码；列表状态改用 ✓ / 进度条 / --warning 橙色。 */
-
-@keyframes dotpulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.4;
-  }
-}
+   不再用于列表项、按钮或汇总卡状态编码；列表状态改用 ✓ / 进度条 / --warning 橙色。
+   2026-12-05 清理：旧列表红点工具（dotpulse / .dot-live / .dot-idle）随规范废止删除，
+   全家族源码已无引用；再生产红点一律走 .breath-lamp。 */
 
 @keyframes dot-breath-idle {
   0%,
@@ -840,24 +832,6 @@
   flex: none;
 }
 
-.dot-live {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--red);
-  animation: dotpulse 3s var(--ease) infinite;
-  flex: none;
-}
-
-/* 红点不得是状态的唯一编码 —— 必须同时有形状、文案或描边变化。
-   详见 v2 规范 §9 状态编码表。 */
-.dot-idle {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--border-strong);
-  flex: none;
-}
 /* ── 图标按钮 / 主题切换（家族唯一实现）─────────────────────────────────
  *
  * 2026-10-03 统一。此前 9 个产品有 6 套写法：

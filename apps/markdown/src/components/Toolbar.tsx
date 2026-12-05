@@ -60,7 +60,7 @@ export const Toolbar = memo(function Toolbar({
         </button>
         {/* 品牌收成 18px 图标 + 唯一抬头呼吸灯（2026-12-05 Apple Tahoe 规范） */}
         <img className="toolbar-mark" src="/favicon.png" alt="" />
-        <span className="breath-lamp" data-state={modified ? "busy" : "idle"} role="status" aria-hidden="true">
+        <span className="breath-lamp" data-state={modified ? "busy" : "idle"} aria-hidden="true">
           <span className="breath-lamp-core" />
         </span>
         <div className="doc-title" title={filePath || displayName}>

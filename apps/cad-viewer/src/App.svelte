@@ -252,7 +252,7 @@
     <div class="brand">
       <BrandMark />
       <span class="brand-word">Rocktier CAD Viewer</span>
-      <span class="breath-lamp" data-state={app.loading ? "busy" : "idle"} role="status" aria-hidden="true">
+      <span class="breath-lamp" data-state={app.loading ? "busy" : "idle"} aria-hidden="true">
         <span class="breath-lamp-core"></span>
       </span>
       <span class="brand-suffix">{t("tagline")}</span>

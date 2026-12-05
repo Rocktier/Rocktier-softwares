@@ -117,14 +117,8 @@ body {
   height: 12px;
   border-radius: 50%;
   background: var(--red);
-  /* Journal 锁屏页签名点：使用 tokens.css 的慢呼吸曲线 */
+  /* Journal 锁屏/初始化页签名点：使用 tokens.css 的慢呼吸曲线 */
   animation: dot-breath-idle 4s var(--ease) infinite;
-}
-
-.brand-dot.small {
-  width: 8px;
-  height: 8px;
-  display: inline-block;
 }
 
 .lock-title {

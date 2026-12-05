@@ -784,7 +784,7 @@ export default function App() {
             先看 CLICKABLE_TAGS）。2026-11-14 Pic2WebP 同款改动。 */}
         <div className="titlebar-drag-region" data-tauri-drag-region="deep">
           {/* 唯一抬头呼吸灯（2026-12-05 Apple Tahoe 规范）：空闲 4s / 忙碌 1.6s */}
-          <span className="breath-lamp" data-state={busy ? "busy" : "idle"} role="status" aria-hidden="true">
+          <span className="breath-lamp" data-state={busy ? "busy" : "idle"} aria-hidden="true">
             <span className="breath-lamp-core" />
           </span>
           {/* 页面主标题：产品名即 h1 —— 工具壳没有文档概念，标题序列从产品名开始

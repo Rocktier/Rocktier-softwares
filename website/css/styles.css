@@ -7,7 +7,7 @@
 :root{
   --bg:#0A0B0D;
   --bg2:#121317;
-  --warn:#FF9F0A;
+  --warning:#FF9F0A;
   --card:rgba(255,255,255,0.03);
   --card-hover:rgba(255,255,255,0.06);
   --border:rgba(255,255,255,0.08);

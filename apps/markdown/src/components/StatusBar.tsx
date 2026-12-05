@@ -40,8 +40,8 @@ export const StatusBar = memo(function StatusBar({
      · 有未保存改动 → 未保存
      · 预览尚未追上编辑内容 → 预览更新中
      · 落过盘 → 已保存；从未落盘 → 尚未保存
-     红点只在上面两种「进行中」出现，静止态不放；文字始终在场。 */
-  const busy = modified || syncing;
+     2026-12-05 Tahoe 修订：状态栏不再放红点，工作态只在顶栏呼吸灯上体现
+     （tokens.css .breath-lamp），状态文字始终在场。 */
   const stateText = modified
     ? t("doc.unsaved")
     : syncing
