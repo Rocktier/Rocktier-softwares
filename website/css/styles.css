@@ -5,33 +5,30 @@
 @font-face{font-family:"Geist Mono";src:url("../fonts/GeistMono-Variable.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
 
 :root{
-  --bg:#0A0B0D;
-  --bg2:#121317;
+  /* Vercel DESIGN.md — Dark Monochrome Hardcore */
+  --bg:#000000;
+  --bg2:#0a0a0a;
   --warning:#FF9F0A;
-  --card:rgba(255,255,255,0.03);
-  --card-hover:rgba(255,255,255,0.06);
-  --border:rgba(255,255,255,0.08);
-  --border-hover:rgba(255,255,255,0.15);
-  /* 输入框等功能性边界：WCAG 1.4.11 要求识别控件达 3:1，实测 0.41→3.80:1。
-     装饰性分隔线/卡片描边仍用 --border，不改，以免破坏极弱边框的设计语言。 */
+  --card:#0a0a0a;
+  --card-hover:#141414;
+  --border:rgba(255,255,255,0.12);
+  --border-hover:rgba(255,255,255,0.24);
   --border-input:rgba(255,255,255,0.41);
-  /* 下拉箭头：data URI 里的 SVG 是独立文档，继承不到外部的 currentColor，
-     所以只能按主题各给一份，而不是假装它能自动跟随文字色。 */
   --arrow-svg:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23aaaaaa' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
-  --text:rgba(255,255,255,0.95);
-  --text2:rgba(255,255,255,0.55);
-  --text3:rgba(255,255,255,0.5);
+  --text:#fafafa;
+  --text2:#a8a8a8;
+  --text3:#7d7d7d;
   --accent:#ffffff;
-  --on-accent:#000000;
+  --on-accent:#171717;
   --accent-glow:rgba(255,255,255,0.15);
   --red:#FF4A3D;
   --svg-hi:#ffffff;
   --svg-lo:#000000;
   --dot:rgba(255,255,255,0.55);
-  --head-bg:rgba(0,0,0,0.8);
-  --radius-sm:12px;
-  --radius-md:20px;
-  --radius-lg:28px;
+  --head-bg:rgba(0,0,0,0.82);
+  --radius-sm:6px;
+  --radius-md:6px;
+  --radius-lg:12px;
   --maxw:72rem;
   --s2:.75rem;--s3:1rem;--s4:1.5rem;--s5:2.5rem;--s6:4rem;--s7:6rem;
   /* 缓动曲线：与 8 个产品仓 tokens.css 的 --ease 同值（cubic-bezier(.25,.1,.25,1)）。
@@ -89,52 +86,51 @@
   --line:rgba(255,255,255,.14);
   color-scheme:dark;
 }
-/* Day / light theme (monochrome inversion of the dark default) */
+/* Day / light theme (Vercel DESIGN.md: Paper White #fafafa + Obsidian #171717 + Hairline #ebebeb) */
 [data-theme="light"]{
-  --bg:#ffffff;
-  --bg2:#f5f5f5;
-  --card:rgba(0,0,0,0.03);
-  --card-hover:rgba(0,0,0,0.06);
-  --border:rgba(0,0,0,0.1);
-  --border-hover:rgba(0,0,0,0.2);
-  --border-input:rgba(0,0,0,0.48);
+  --bg:#fafafa;
+  --bg2:#ffffff;
+  --card:#ffffff;
+  --card-hover:#fafafa;
+  --border:#ebebeb;
+  --border-hover:#c9c9c9;
+  --border-input:#8f8f8f;
   --arrow-svg:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23666666' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
-  --text:rgba(0,0,0,0.92);
-  --text2:rgba(0,0,0,0.6);
-  --text3:rgba(0,0,0,0.55);
-  --accent:#000000;
+  --text:#171717;
+  --text2:#4d4d4d;
+  --text3:#666666;
+  --accent:#171717;
   --on-accent:#ffffff;
-  --accent-glow:rgba(0,0,0,0.12);
+  --accent-glow:rgba(23,23,23,0.12);
   --red:#E64537;
-  --svg-hi:#000000;
+  --svg-hi:#171717;
   --svg-lo:#ffffff;
-  --dot:rgba(0,0,0,0.55);
-  --head-bg:rgba(255,255,255,0.85);
-  --glass-chrome-a:#ffffff;
-  --glass-chrome-b:#fbfbfc;
-  --glass-panel-a:rgba(255,255,255,.80);
-  --glass-panel-b:rgba(250,250,252,.78);
-  --glass-float-a:rgba(255,255,255,.96);
-  --glass-float-b:rgba(250,250,252,.94);
-  --glass-pill-a:rgba(255,255,255,.86);
-  --glass-pill-b:rgba(255,255,255,.66);
-  --glass-hairline:rgba(0,0,0,.10);
-  --glass-hairline-strong:rgba(0,0,0,.16);
+  --dot:#666666;
+  --head-bg:rgba(250,250,250,0.85);
+  --glass-chrome-a:#fafafa;
+  --glass-chrome-b:#ffffff;
+  --glass-panel-a:rgba(255,255,255,.88);
+  --glass-panel-b:rgba(250,250,250,.85);
+  --glass-float-a:rgba(255,255,255,.98);
+  --glass-float-b:rgba(250,250,250,.96);
+  --glass-pill-a:#ffffff;
+  --glass-pill-b:#fafafa;
+  --glass-hairline:#ebebeb;
+  --glass-hairline-strong:#c9c9c9;
   --glass-top-sheen:rgba(255,255,255,0);
   --glass-blur:0px;
   --glass-saturate:100%;
-  --glass-shadow:0 10px 30px rgba(0,0,0,.20);
-  --glass-shadow-pill:0 2px 8px rgba(0,0,0,.10);
-  --accent-muted:rgba(0,0,0,.06);
-  --canvas:#f7f7f8;
-  --canvas-2:#f2f2f4;
-  --canvas-3:#ededf0;
-  --wash-1:#f7f7f8;
-  --wash-2:#f7f7f8;
-  --wash-3:#f7f7f8;
+  --glass-shadow:0 0 0 1px rgba(0,0,0,0.08),0 0 0 2px #fafafa;
+  --glass-shadow-pill:0 0 0 1px #ebebeb;
+  --accent-muted:rgba(23,23,23,.05);
+  --canvas:#fafafa;
+  --canvas-2:#fafafa;
+  --canvas-3:#fafafa;
+  --wash-1:#fafafa;
+  --wash-2:#fafafa;
+  --wash-3:#fafafa;
   --pane-bg:#ffffff;
-  /* 浅色下同一根分隔线要反过来，否则在白底上看不见 */
-  --line:rgba(0,0,0,.14);
+  --line:#ebebeb;
   color-scheme:light;
 }
 /* 中文正文行高比拉丁文更松，读起来才不挤 */
@@ -269,7 +265,8 @@ body{font-family:var(--font);color:var(--text);line-height:var(--lh);-webkit-fon
    2026-11-22 首页改居中通栏后，标题栏宽 1104，英文标题也是一行，
    预留就成了标题与副标题之间一个 80px 的空洞 —— 删掉。
    注意：这里不能加 text-wrap，runType() 每 34ms 改一次文本，balance 会逐帧重排。 */
-.display{font-size:var(--h1);line-height:1.05;letter-spacing:-.025em;font-weight:800;margin:0 0 var(--s4)}
+/* Vercel DESIGN.md: weight 450 + tight tracking (-0.055em) + leading 1.0 */
+.display{font-size:var(--h1);line-height:1.0;letter-spacing:-.055em;font-weight:450;font-feature-settings:"calt" 0,"rlig","ss11";margin:0 0 var(--s4)}
 /* 副标题与 76px 的标题之间原来只差 3.5 倍（18px），读起来像「标题 + 正文」，
    缺一个中间层。抬到 22px / 1.55，并把读数轴收到 34rem(544px)：
    21.6px 的字在 544px 里约 25 个汉字一行，是中文最舒服的行长。 */
