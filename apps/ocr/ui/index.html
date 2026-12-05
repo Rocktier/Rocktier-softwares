@@ -372,13 +372,13 @@
     }
     #pick svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
-    /* 语言：家族统一 pill，仅换语言，不动其他设置 */
-    #rocktier\.lang {
-      height: 28px; padding: 0 11px; font-size: 11.5px; font-weight: 500;
-      border-radius: var(--radius-pill); color: var(--text-secondary);
-      background: transparent; border-color: transparent;
-    }
-    #rocktier\.lang:hover:not(:disabled) { background: var(--bg-card-hover); color: var(--text-primary); }
+    /* 语言按钮：几何与视觉全交给母版 .icon-btn（28×28 / padding:0 / SVG 16px）。
+       2026-12-05 删除旧的 `#rocktier\.lang { padding: 0 11px }` 覆盖 —— 那是
+       「中文 / EN」文字 pill 时代的遗留，换成地球图标后仍留着：ID 选择器
+       (1,0,0) 压过 .icon-btn (0,1,0) 的 padding:0，在 28px 宽里左右各吃掉
+       11px，SVG 只剩约 4px，UI shots 上看起来是一个针尖小点而非地球。
+       hover 也由母版 button.icon-btn:hover:not(:disabled) (0,3,1) 负责，
+       本文件的全局 button:hover (0,2,1) 盖不住它。 */
 
     /* 键盘焦点可见性（a11y）：仅键盘触发 :focus-visible，鼠标点击不留描边 */
     :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
