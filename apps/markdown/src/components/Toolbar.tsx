@@ -144,6 +144,13 @@ export const Toolbar = memo(function Toolbar({
             </svg>
           </button>
         )}
+        <button className="cmdk-pill" onClick={() => {
+          const mac = /Mac/i.test(navigator.platform || navigator.userAgent);
+          window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", bubbles: true, metaKey: mac, ctrlKey: !mac }));
+        }} aria-label={t("cmdk.placeholder")} title={t("cmdk.placeholder")}>
+          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+          <kbd>⌘K</kbd>
+        </button>
         {/* 家族唯一主题按钮：.icon-btn（28×28 + 40px 命中区）。
             四档循环 dark → light → sepia → contrast（2026-11-15 取消「跟随系统」，
             2026-11-25 加暖纸 / 高对比两套扩展主题）。

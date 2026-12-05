@@ -813,6 +813,60 @@
   }
 }
 
+/* ── Tahoe 三类母版的共享骨架原语（规范 §5.3）─────────────────────────
+   这些只定义「一层浮动容器 / 一块底层画布 / 一条底部工具胶囊」的视觉契约，
+   不规定哪一款必须用哪一类：布局重排要肉眼调，本机无渲染反馈不能盲改。
+   真机确认后给对应容器加类名即可，无需再写一遍圆角与描边。 */
+.shell-float {
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--border);
+  background: var(--surface-2);
+}
+.shell-canvas {
+  border-radius: 10px;
+  background: var(--bg-primary);
+}
+.tool-dock {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-card-hover);
+  backdrop-filter: blur(20px);
+}
+
+/* Tahoe 顶栏「搜索命令 ⌘K」胶囊（规范 §5.3）。
+   按钮只派发快捷键事件，真正的开关逻辑仍在各款命令面板里 —— 不另起一条实现。 */
+.cmdk-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-card-hover);
+  color: var(--text-tertiary);
+  font-size: var(--fs-2xs, 10px);
+  white-space: nowrap;
+  cursor: pointer;
+  flex: none;
+}
+.cmdk-pill:hover {
+  border-color: var(--border-hover);
+  color: var(--text-primary);
+}
+.cmdk-pill kbd {
+  font-family: inherit;
+  font-size: var(--fs-2xs, 10px);
+  color: var(--text-tertiary);
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
 /* Tahoe 玻璃胶囊分组原语（顶栏操作区） */
 .cap-group {
   display: inline-flex;

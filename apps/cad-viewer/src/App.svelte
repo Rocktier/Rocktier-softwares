@@ -335,6 +335,13 @@
           </svg>
         </button>
       </div>
+      <button class="cmdk-pill" onclick={() => {
+        const mac = /Mac/i.test(navigator.platform || navigator.userAgent);
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", bubbles: true, metaKey: mac, ctrlKey: !mac }));
+      }} aria-label={t("cmdkPlaceholder")} title={t("cmdkPlaceholder")}>
+        <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.3" strokeLinecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+        <kbd>⌘K</kbd>
+      </button>
       <button class="ghost" title={t("about")} aria-label={t("about")} onclick={() => (app.aboutOpen = true)}>i</button>
     </div>
   </header>

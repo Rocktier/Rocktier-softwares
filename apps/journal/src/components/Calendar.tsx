@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { tp } from "../i18n";
+import { t as lookupT, tp } from "../i18n";
 import { useTranslation } from "../hooks/useTranslation";
 import { moodStats, topWords, type WordCount } from "../utils/insights";
 
@@ -260,7 +260,7 @@ function moodEmoji(mood: string): string {
 }
 
 function moodLabel(mood: string): string {
-  return t("mood." + mood);
+  return lookupT("mood." + mood);
 }
 
 function formatDate(iso: string, locale: string): string {

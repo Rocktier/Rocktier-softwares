@@ -1914,3 +1914,11 @@ async function init() {
 }
 
 init();
+
+// ⌘K 胶囊：直接调既有面板的 toggle（见规范 §5.3）
+document.getElementById("cmdk-pill")?.addEventListener("click", () => commandPalette?.toggle());
+if (document.getElementById("cmdk-pill")) {
+  const label = t("cmdk.placeholder");
+  document.getElementById("cmdk-pill").title = label;
+  document.getElementById("cmdk-pill").setAttribute("aria-label", label);
+}

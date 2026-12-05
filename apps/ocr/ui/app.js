@@ -800,6 +800,11 @@ listen("ocr-progress", (e) => {
 });
 
 // 图片尺寸要等 <img> 真正解码完才知道，坐标换算只能在这一刻做。
+// ⌘K 胶囊：直接调既有面板的 toggle，不派发合成键盘事件
+el("cmdk-pill").addEventListener("click", () => cmdPalette && cmdPalette.toggle());
+el("cmdk-pill").title = t("cmdk.placeholder");
+el("cmdk-pill").setAttribute("aria-label", t("cmdk.placeholder"));
+
 el("proofread-img").addEventListener("load", updateProofBox);
 
 render();
