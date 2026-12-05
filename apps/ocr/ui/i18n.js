@@ -369,7 +369,11 @@ function applyLang() {
 
 function toggleLang() {
   current = LANG_ORDER[(LANG_ORDER.indexOf(current) + 1) % LANG_ORDER.length];
-  applyLang();
+  if (typeof window.applyLang === "function") {
+    window.applyLang();
+  } else {
+    applyLang();
+  }
 }
 
 /* 启动自举（2026-11-29）：applyLang 此前只在「切换语言」时被调用，于是首次

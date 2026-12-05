@@ -522,14 +522,15 @@ function buildMenu() {
 buildMenu();
 const origApplyLang = window.applyLang;
 window.applyLang = function () {
-  try {
-    document.documentElement.lang =
-      localStorage.getItem("rocktier.lang") || localStorage.getItem("rocktier-ocr-lang") || "en";
-  } catch (e) { /* ignore */ }
   if (typeof origApplyLang === "function") origApplyLang();
   buildMenu();
   afterLangChange();
 };
+
+const langToggleBtn = document.getElementById("rocktier.lang");
+if (langToggleBtn) {
+  langToggleBtn.addEventListener("click", () => toggleLang());
+}
 
 // 语言切换后：状态栏 / 结果摘要 / 顶栏按钮文案都按新语言重绘
 function afterLangChange() {

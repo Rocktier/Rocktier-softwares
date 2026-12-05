@@ -1,4 +1,4 @@
-# Rocktier CAD Viewer - 打包 LibreDWG sidecar (Windows)
+﻿# Rocktier CAD Viewer - 打包 LibreDWG sidecar (Windows)
 #
 # 从 LibreDWG 官方 Windows 发行包复制 dwg2dxf.exe 及其依赖 DLL 到
 # src-tauri/resources/libredwg/。tauri.conf.json 已声明该目录为 bundle
@@ -23,7 +23,7 @@ param(
   [string]$Source = "",
   [string]$OutDir = "",
   [switch]$Download,
-  [string]$Version = "0.14.8597"
+  [string]$Version = "0.15"
 )
 $ErrorActionPreference = "Stop"
 $ProjectRoot = (Resolve-Path "$PSScriptRoot/..").Path

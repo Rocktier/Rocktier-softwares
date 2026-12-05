@@ -51,6 +51,7 @@ const clearBtn = $("#clear-btn");
 let qualityValue = 80;
 let lossless = false;
 const qualityMenu = $("#quality-menu");
+const formatMenu = $("#format-menu");
 // 命名固定为「只换扩展名」：IMG_2041.tif → IMG_2041.webp。
 // 四个药丸（overwrite / -webp / -q80 / 时间戳）已移除；撞名在转换前确认。
 const namingMode = "basename";
@@ -1417,6 +1418,7 @@ applyQualityMenu();
  */
 function applyOutputFormat(fmt) {
   outputFormat = fmt === "avif" ? "avif" : "webp";
+  if (formatMenu && formatMenu.value !== outputFormat) formatMenu.value = outputFormat;
   try { localStorage.setItem(OUTPUT_FORMAT_KEY, outputFormat); } catch (_) {}
   const losslessOpt = qualityMenu?.querySelector('option[value="lossless"]');
   if (losslessOpt) {
@@ -1428,6 +1430,7 @@ function applyOutputFormat(fmt) {
   }
   updateStatusMeta();
 }
+formatMenu?.addEventListener("change", () => applyOutputFormat(formatMenu.value));
 applyOutputFormat(outputFormat);
 
 // Output dir —— 记住上次选择（localStorage），不必每次开应用重选
@@ -1755,11 +1758,16 @@ inspectorBtn?.addEventListener("click", () => setInspector(inspector.hidden));
 function closeMoreMenu() {
   const m = document.getElementById("more-menu");
   if (m) m.remove();
+  document.removeEventListener("pointerdown", onMoreMenuOutside, true);
   document.removeEventListener("mousedown", onMoreMenuOutside, true);
   document.removeEventListener("keydown", onMoreMenuKey, true);
+  window.removeEventListener("blur", closeMoreMenu);
 }
 function onMoreMenuOutside(e) {
-  if (!e.target.closest("#more-menu") && !e.target.closest("#more-btn")) closeMoreMenu();
+  const target = e.target;
+  if (!(target instanceof Element) || (!target.closest("#more-menu") && !target.closest("#more-btn"))) {
+    closeMoreMenu();
+  }
 }
 function onMoreMenuKey(e) {
   if (e.key === "Escape") { e.preventDefault(); closeMoreMenu(); }
@@ -1816,8 +1824,10 @@ function openMoreMenu() {
   menu.style.top = `${Math.round(r.bottom + 6)}px`;
   menu.style.left = `${Math.round(Math.max(8, r.right - 200))}px`;
 
+  document.addEventListener("pointerdown", onMoreMenuOutside, true);
   document.addEventListener("mousedown", onMoreMenuOutside, true);
   document.addEventListener("keydown", onMoreMenuKey, true);
+  window.addEventListener("blur", closeMoreMenu);
 }
 moreBtn?.addEventListener("click", openMoreMenu);
 

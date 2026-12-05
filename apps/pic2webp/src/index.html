@@ -58,12 +58,16 @@
          isDragRegion 先看 CLICKABLE_TAGS），所以下拉和按钮不受影响。 -->
     <header class="titlebar" data-tauri-drag-region="deep">
       <div class="tb-left">
-        <!-- 质量：唯一高频参数，做成一个系统下拉，不再三颗药丸 -->
+        <!-- 质量与输出格式：高频核心参数直接留在顶栏外层，不再藏进 ⋯ 下拉 -->
         <select class="quality-menu" id="quality-menu" aria-label="Output quality">
           <option value="60" data-i18n="small-file">Smaller</option>
           <option value="80" selected data-i18n="q-balanced">Balanced</option>
           <option value="95" data-i18n="high-quality">Better</option>
           <option value="lossless" data-i18n="lossless">Lossless</option>
+        </select>
+        <select class="quality-menu" id="format-menu" aria-label="Output format">
+          <option value="webp" selected>WebP</option>
+          <option value="avif">AVIF</option>
         </select>
       </div>
 
