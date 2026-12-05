@@ -12,8 +12,8 @@
   import LicenseDialog from "./components/LicenseDialog.svelte";
   import UpdateDialog from "./components/UpdateDialog.svelte";
   import CommandPalette from "./components/CommandPalette.svelte";
-  import { HAS_SHARE_SHEET, shareFiles } from "./family-core";
-  import type { PaletteCommand } from "./family-core";
+  import { HAS_SHARE_SHEET, shareFiles, nextLampState, BREATH_DONE_MS } from "./family-core";
+  import type { PaletteCommand, BreathLampState } from "./family-core";
   import { app, openFile, setStatus, setLang, setUprightText } from "./lib/state.svelte";
   import { openLicense, onLicenseExpired, refreshLicense, revalidateLicence } from "./lib/license";
   import { checkForUpdates, currentVersion, type UpdateResult, type UpdateState } from "./lib/updates";
@@ -47,6 +47,25 @@
 
   type UiThemeMode = "light" | "dark";
   let uiTheme = $state<UiThemeMode>("dark");
+
+  /* 抬头呼吸灯三档（规范 v2 §5.1）：读图纸时快呼吸，读完那一拍常亮 3s 再回空闲。
+     语义在共享层 nextLampState；这里用普通变量记上一档，避免 $effect 自己读自己。 */
+  let lamp = $state<BreathLampState>("idle");
+  let lampPrev: BreathLampState = "idle";
+  let lampTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    const busy = app.loading;
+    const next = nextLampState(lampPrev, busy);
+    lampPrev = next;
+    lamp = next;
+    clearTimeout(lampTimer);
+    if (!busy) {
+      lampTimer = setTimeout(() => {
+        lampPrev = "idle";
+        lamp = "idle";
+      }, BREATH_DONE_MS);
+    }
+  });
 
   /* 更新检查。状态只由用户点击推进 —— 没有任何 effect 会自动发起联网请求，
      这是「除非你要求，应用不会联网」这条承诺的落点。 */
@@ -252,7 +271,7 @@
     <div class="brand">
       <BrandMark />
       <span class="brand-word">Rocktier CAD Viewer</span>
-      <span class="breath-lamp" data-state={app.loading ? "busy" : "idle"} aria-hidden="true">
+      <span class="breath-lamp" data-state={lamp} aria-hidden="true">
         <span class="breath-lamp-core"></span>
       </span>
       <span class="brand-suffix">{t("tagline")}</span>

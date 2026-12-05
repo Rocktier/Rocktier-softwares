@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useI18n, useT } from '../i18n';
+import { nextLampState, BREATH_DONE_MS, type BreathLampState } from '../family-core';
 import type { AnnotTool, DocumentInfo } from '../types';
 import {
   IconCompress,
@@ -125,6 +126,16 @@ export function Toolbar({
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
 
+  /* 抬头呼吸灯三档：忙碌时快呼吸，忙转闲那一拍常亮 3s 再回空闲（规范 v2 §5.1）。
+     语义在共享层 nextLampState，这里只负责定时器。 */
+  const [lamp, setLamp] = useState<BreathLampState>('idle');
+  useEffect(() => {
+    setLamp((p) => nextLampState(p, busy));
+    if (busy) return;
+    const id = setTimeout(() => setLamp((s) => (s === 'done' ? 'idle' : s)), BREATH_DONE_MS);
+    return () => clearTimeout(id);
+  }, [busy]);
+
   // 菜单：点外面或按 Esc 收起。没有焦点陷阱 —— 菜单里全是普通按钮，
   // Tab 顺序天然接回工具条。
   useEffect(() => {
@@ -173,7 +184,7 @@ export function Toolbar({
         <div className="brand">
           <Logo size={22} />
           <span className="brand-name">Rocktier PDF</span>
-          <span className="breath-lamp" data-state={busy ? 'busy' : 'idle'} aria-hidden="true">
+          <span className="breath-lamp" data-state={lamp} aria-hidden="true">
             <span className="breath-lamp-core" />
           </span>
         </div>
@@ -224,33 +235,39 @@ export function Toolbar({
           </button>
         )}
 
-        {/* 家族唯一主题按钮：.icon-btn（28×28 + 40px 命中区），两态 light ⇄ dark。
-            2026-11-15 二次简化：固定一枚太阳，颜色随主题走（currentColor），
-            当前档位由角标 + title/aria 说明。 */}
-        <button
-          className="icon-btn"
-          data-mode={theme}
-          onClick={onToggleTheme}
-          title={`${t('toolbar.theme')} · ${t(`theme.mode.${theme}`)}`}
-          aria-label={`${t('toolbar.theme')}: ${t(`theme.mode.${theme}`)}`}
-        >
-          <IconSun />
-        </button>
+        {/* Tahoe 分段操作胶囊组（规范 v2 §5.3）：主题与语言两枚同属「本机偏好」，
+            收进一条胶囊、中间一道 1px 竖线，免得顶栏右侧散成两颗孤立按钮。 */}
+        <div className="cap-group">
+          {/* 家族唯一主题按钮：.icon-btn（28×28 + 40px 命中区），两态 light ⇄ dark。
+              2026-11-15 二次简化：固定一枚太阳，颜色随主题走（currentColor），
+              当前档位由角标 + title/aria 说明。 */}
+          <button
+            className="icon-btn"
+            data-mode={theme}
+            onClick={onToggleTheme}
+            title={`${t('toolbar.theme')} · ${t(`theme.mode.${theme}`)}`}
+            aria-label={`${t('toolbar.theme')}: ${t(`theme.mode.${theme}`)}`}
+          >
+            <IconSun />
+          </button>
 
-        {/* 语言切换：固定一枚地球（2026-11-15 用户令：去掉 A，只留地球），
-            en/zh 对切，与主题按钮同款交互。 */}
-        <button
-          className="icon-btn"
-          onClick={() => setLang(lang === 'en' ? 'zh' : 'en')}
-          title={t('toolbar.language')}
-          aria-label={t('toolbar.language')}
-        >
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" />
-            <ellipse cx="12" cy="12" rx="3.8" ry="9" />
-            <path d="M3 12h18" />
-          </svg>
-        </button>
+          <span className="cap-sep" aria-hidden="true" />
+
+          {/* 语言切换：固定一枚地球（2026-11-15 用户令：去掉 A，只留地球），
+              en/zh 对切，与主题按钮同款交互。 */}
+          <button
+            className="icon-btn"
+            onClick={() => setLang(lang === 'en' ? 'zh' : 'en')}
+            title={t('toolbar.language')}
+            aria-label={t('toolbar.language')}
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <ellipse cx="12" cy="12" rx="3.8" ry="9" />
+              <path d="M3 12h18" />
+            </svg>
+          </button>
+        </div>
       </header>
 
       <div className="toolstrip" role="toolbar" aria-label={t('toolbar.toolsLabel')}>

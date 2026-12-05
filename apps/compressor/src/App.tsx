@@ -6,8 +6,8 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import { LicenseDialog } from "./components/LicenseDialog";
 import { CommandPalette } from "./components/CommandPalette";
-import { HAS_SHARE_SHEET, shareFiles } from "./family-core";
-import type { PaletteCommand } from "./family-core";
+import { HAS_SHARE_SHEET, shareFiles, nextLampState, BREATH_DONE_MS } from "./family-core";
+import type { PaletteCommand, BreathLampState } from "./family-core";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { UpdateDialog } from "./components/UpdateDialog";
 import { isMacOS } from "./utils/platform";
@@ -152,7 +152,17 @@ export default function App() {
   const [target, setTarget] = useState<number>(() => Number(localStorage.getItem("rocktier.target") || 0));
   const [files, setFiles] = useState<FileItem[]>([]);
   const [busy, setBusy] = useState(false);
-  /* 正在处理的那一行：红点只挂在它旁边（家族签名：点永不单独编码状态）。 */
+  /* 抬头呼吸灯三档：批量跑起来快呼吸，跑完那一拍常亮 3s 再回空闲（规范 v2 §5.1）。
+     迁移逻辑在共享层 nextLampState，本文件只管定时器。 */
+  const [lamp, setLamp] = useState<BreathLampState>("idle");
+  useEffect(() => {
+    setLamp((p) => nextLampState(p, busy));
+    if (busy) return;
+    const id = setTimeout(() => setLamp((s) => (s === "done" ? "idle" : s)), BREATH_DONE_MS);
+    return () => clearTimeout(id);
+  }, [busy]);
+  /* 正在处理的那一行：左上角那枚呼吸灯已上移到顶栏并全屏唯一，
+     这里只记路径，供行内文案与「定位」按钮使用。 */
   const [currentPath, setCurrentPath] = useState<string | null>(null);
   const [status, setStatus] = useState("");
   /* 上一轮批量跑完的总览（体积对比 + 耗时 + 输出目录）。
@@ -784,7 +794,7 @@ export default function App() {
             先看 CLICKABLE_TAGS）。2026-11-14 Pic2WebP 同款改动。 */}
         <div className="titlebar-drag-region" data-tauri-drag-region="deep">
           {/* 唯一抬头呼吸灯（2026-12-05 Apple Tahoe 规范）：空闲 4s / 忙碌 1.6s */}
-          <span className="breath-lamp" data-state={busy ? "busy" : "idle"} aria-hidden="true">
+          <span className="breath-lamp" data-state={lamp} aria-hidden="true">
             <span className="breath-lamp-core" />
           </span>
           {/* 页面主标题：产品名即 h1 —— 工具壳没有文档概念，标题序列从产品名开始

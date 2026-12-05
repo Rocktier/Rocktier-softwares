@@ -22,6 +22,8 @@ let job = null;
 let outPath = null;
 /* 本轮识别耗时（毫秒）。null = 还没跑过；0 是合法值，不能当哨兵。 */
 let lastRunMs = null;
+/* 呼吸灯「完成档」的 3s 常亮定时器（见 render()）。 */
+let lampSettleTimer = null;
 
 // phase: idle（未选文件）| ready（已选）| running | done | cancelled | failed
 const ui = { phase: "idle", page: 0, total: 0, error: "" };
@@ -133,8 +135,22 @@ function render() {
   status.textContent = statusText();
   status.title = status.textContent;
 
-  // 红点只在识别进行中出现，且旁边一定有进度文字（家族 §一.2）
-  el("live").dataset.state = isRunning ? "busy" : "idle";
+  // 唯一抬头呼吸灯（规范 v2 §5.1）：识别中快呼吸，结束那一拍常亮 3s 再回空闲。
+  // 状态文案始终在场 —— 灯只是工作态的指示，不单独编码任何状态。
+  const lamp = el("live");
+  if (isRunning) {
+    if (lampSettleTimer) {
+      clearTimeout(lampSettleTimer);
+      lampSettleTimer = null;
+    }
+    lamp.dataset.state = "busy";
+  } else if (lamp.dataset.state === "busy") {
+    lamp.dataset.state = "done";
+    lampSettleTimer = setTimeout(() => {
+      lamp.dataset.state = "idle";
+      lampSettleTimer = null;
+    }, 3000);
+  }
   // 已经选好文件后就不该再劝「选择文件」：那块位置这时候属于文件名。
   const dropCta = document.querySelector(".drop-cta");
   if (dropCta) dropCta.hidden = !!inputPath;
