@@ -9,6 +9,10 @@
 #
 # NOTE: 品牌图标自 2026-10 起为位图母版（GPT 生成），不再有 icon.svg 矢量源。
 #
+# ⚠️ 本脚本已被 scripts/gen-app-icons.swift 取代（2026-12-06）：新图标矢量母版直接导出，
+#    macOS 需要 824/1024 留白 + 全家族统一投影，本脚本的满幅缩放不满足 HIG，
+#    且依赖 ImageMagick（本机未装）才能出 .ico。仅在无 Swift 环境时作降级参考。
+#
 # Usage: cd src-tauri/icons && bash generate.sh
 
 set -euo pipefail
