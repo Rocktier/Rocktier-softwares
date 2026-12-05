@@ -99,7 +99,7 @@
     sans-serif;
   --font-mono: "Geist Mono", "SF Mono", "JetBrains Mono", "Fira Code", ui-monospace,
     monospace;
-  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
   /* 时长四档，单位一律 ms（2026-11-24 收敛）。
      原先是两套并存：本组 hover/state/enter 用 ms，另一组 fast/normal/slow 用 s。
      其中 --dur-fast 0.15s 与 --dur-hover 150ms **完全等值**，--dur-slow 零引用，
@@ -283,7 +283,7 @@
     sans-serif;
   --font-mono: "Geist Mono", "SF Mono", "JetBrains Mono", "Fira Code", ui-monospace,
     monospace;
-  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
   /* 时长四档，单位一律 ms（2026-11-24 收敛）。
      原先是两套并存：本组 hover/state/enter 用 ms，另一组 fast/normal/slow 用 s。
      其中 --dur-fast 0.15s 与 --dur-hover 150ms **完全等值**，--dur-slow 零引用，
@@ -445,7 +445,7 @@
   --font-mono: "Geist Mono", "SF Mono", "JetBrains Mono", "Fira Code", ui-monospace,
     monospace;
 
-  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   --dur-hover: 120ms;
 
@@ -619,7 +619,7 @@
   --font-mono: "Geist Mono", "SF Mono", "JetBrains Mono", "Fira Code", ui-monospace,
     monospace;
 
-  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   --dur-hover: 120ms;
 

@@ -31,9 +31,8 @@
   --radius-lg:12px;
   --maxw:72rem;
   --s2:.75rem;--s3:1rem;--s4:1.5rem;--s5:2.5rem;--s6:4rem;--s7:6rem;
-  /* 缓动曲线：与 8 个产品仓 tokens.css 的 --ease 同值（cubic-bezier(.25,.1,.25,1)）。
-     此前 .card 写 var(--ease,ease) 但本站从未定义该令牌，一直静默退化成 ease。 */
-  --ease:cubic-bezier(.25,.1,.25,1);
+  /* 动效外曲线（gemini-frontend-design 校准：220ms 丝滑减速外曲线） */
+  --ease:cubic-bezier(0.22,1,0.36,1);
   --font:"Geist",-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",Helvetica,Arial,sans-serif;
   --mono:"Geist Mono","SF Mono","JetBrains Mono","Fira Code",ui-monospace,monospace;
   /* ── Lenso 玻璃材质（站点副本，母版：docs/rocktier/tokens/glass.css，D-158）
@@ -203,7 +202,7 @@ body{font-family:var(--font);color:var(--text);line-height:var(--lh);-webkit-fon
 .btn-head{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 1.15rem;background:var(--accent);color:var(--on-accent);font-size:.9rem;font-weight:600;border-radius:var(--radius-sm);text-decoration:none;white-space:nowrap;transition:transform .2s,box-shadow .2s}
 .btn-head:hover{transform:translateY(-1px);box-shadow:0 6px 18px var(--accent-glow)}
 @media (max-width:1080px){.btn-head{display:none}}
-.ghost{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text2);width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:all .2s}
+.ghost{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text2);width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background-color .18s var(--ease),border-color .18s var(--ease),color .18s var(--ease),transform .18s var(--ease)}
 .ghost:hover{background:var(--card-hover);border-color:var(--border-hover);color:var(--text)}
 .ghost{position:relative}
 .ghost::before{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:44px;height:44px}
@@ -311,7 +310,7 @@ body{font-family:var(--font);color:var(--text);line-height:var(--lh);-webkit-fon
 /* 注意：本类的 display:flex 曾击穿 [hidden]（license.html 的状态机靠它）。
    文件开头已有 [hidden]{display:none!important} 兜底，别删那条。 */
 .cta-row{display:flex;gap:var(--s3);justify-content:center;flex-wrap:wrap;margin-block-start:var(--s4)}
-.btn{display:inline-block;background:var(--accent);color:var(--on-accent);font-weight:600;padding:.85rem 1.7rem;border-radius:var(--radius-md);text-decoration:none;font-size:.95rem;transition:all .2s cubic-bezier(.25,.1,.25,1)}
+.btn{display:inline-block;background:var(--accent);color:var(--on-accent);font-weight:500;padding:.85rem 1.7rem;border-radius:var(--radius-md);text-decoration:none;font-size:.95rem;transition:transform .18s var(--ease),opacity .18s var(--ease),background-color .18s var(--ease),box-shadow .18s var(--ease)}
 .btn:hover{box-shadow:0 0 30px var(--accent-glow),0 8px 24px rgba(0,0,0,.4);transform:translateY(-1px)}
 .ghost-link{color:var(--text);text-decoration:none;padding:.85rem .4rem;font-weight:500;border-bottom:1px solid var(--border-hover)}
 .ghost-link:hover{color:var(--accent);border-color:var(--accent)}

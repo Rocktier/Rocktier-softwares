@@ -22,18 +22,18 @@
 /* ───────── 数值层（浅色 = 默认） ───────── */
 :root,
 :root[data-theme="light"] {
-  --bg-primary: #ffffff;
-  --bg-secondary: #f6f6f7;
+  --bg-primary: #fafafa;
+  --bg-secondary: #f2f2f3;
   --bg-elevated: #ffffff;
   --bg-card: #ffffff;
-  --bg-card-hover: #f2f2f4;
+  --bg-card-hover: #f4f4f6;
   --bg-inset: #f7f7f8;
   --bg-input: #ffffff;
-  --border: #e5e5e8;
-  --border-hover: #d1d1d6;
+  --border: rgba(0, 0, 0, 0.08);
+  --border-hover: rgba(0, 0, 0, 0.16);
   --border-mid: #d1d1d6;
   --border-strong: #aeaeb2;
-  --text-primary: #1d1d1f;
+  --text-primary: #171717;
   /* 2026-11-29：原先这套 Apple 系统灰（#6e6e73 / #86868b）是按**白窗**标定的，
      但 Pic2WebP 的窗口底色来自玻璃层的 --canvas #e6e6eb ——
      实测 #86868b on #e6e6eb = 2.91:1、#6e6e73 = 4.08:1，状态栏那几行小字全都偏淡。
@@ -121,10 +121,10 @@
   --radius-md: 8px;     /* 卡片 / 瓦片 */
   --radius-lg: 10px;    /* 窗口 / 浮层 */
   --radius-pill: 999px;
-  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-hover: 100ms;
   --dur-state: 160ms;
-  --dur-normal: 160ms;
+  --dur-normal: 180ms;
   --dur-enter: 240ms;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
@@ -343,6 +343,12 @@ button:focus-visible, select:focus-visible, input:focus-visible,
   border-radius: var(--radius-md);
   transition: transform var(--dur-state) var(--ease);
 }
+.file-item:hover {
+  transform: translateY(-2px);
+}
+.file-item:active {
+  transform: scale(var(--press-scale));
+}
 .file-item.selected .tile-thumb {
   box-shadow: 0 0 0 2px var(--accent);
   border-color: transparent;
@@ -354,7 +360,7 @@ button:focus-visible, select:focus-visible, input:focus-visible,
   border: 1px solid var(--border);
   background: var(--bg-card-hover);
   overflow: hidden;
-  transition: border-color var(--dur-hover) var(--ease);
+  transition: border-color var(--dur-hover) var(--ease), box-shadow var(--dur-state) var(--ease);
 }
 .file-item:hover .tile-thumb { border-color: var(--border-hover); }
 .file-thumb { width: 100%; height: 100%; object-fit: cover; display: block; }
