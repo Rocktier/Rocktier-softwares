@@ -2954,7 +2954,7 @@ version = "0.1.0"
 
 [[package]]
 name = "rocktier-markdown"
-version = "1.0.28"
+version = "1.0.29"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
