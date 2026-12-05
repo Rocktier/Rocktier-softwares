@@ -133,6 +133,18 @@ export const en = {
       openEditor: "Open in Editor",
       prevMonth: "Previous month",
       nextMonth: "Next month",
+      insights: "This month in review",
+      moodMix: "Mood mix",
+      topWords: "Frequent words",
+      computeWords: "Count this month",
+      computing: "Decrypting entries…",
+      noMoods: "No moods recorded this month.",
+      noWords: "Count the words in this month's entries to see them here.",
+      wordsFailed: "Could not read this month's entries.",
+      wordTimes: {
+        one: "{n} time",
+        other: "{n} times",
+      },
     },
     timeline: {
       loading: "Loading timeline…",

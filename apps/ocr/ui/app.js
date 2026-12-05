@@ -24,6 +24,9 @@ let outPath = null;
 let lastRunMs = null;
 /* 呼吸灯「完成档」的 3s 常亮定时器（见 render()）。 */
 let lampSettleTimer = null;
+/* 图文校对的行列表与当前选中行。数据来自 ocr_blocks，不是重新识别。 */
+let proofLines = [];
+let proofSelected = null;
 
 // phase: idle（未选文件）| ready（已选）| running | done | cancelled | failed
 const ui = { phase: "idle", page: 0, total: 0, error: "" };
@@ -131,6 +134,13 @@ function render() {
     const isRunning = ui.phase === "running";
   const canExport = !isRunning && !!job;
 
+  // 语言切换后校对的说明与「待查」徽标也要跟着重渲染；
+  // 只有已经展开过的面板才动，没结果时保持隐藏。
+  if (!el("proofread").hidden) {
+    el("proofread-hint").textContent = t("proofreadHint");
+    renderProofread();
+  }
+
   const status = el("status");
   status.textContent = statusText();
   status.title = status.textContent;
@@ -204,6 +214,88 @@ function render() {
   }
 
   syncPrepUi();
+}
+
+// ── 图文校对（roadmap P0）───────────────────────────────────────────────
+// blocks 是识别时已经算好的数据，没有重新识别也没有额外写盘。
+// 图片输入才有左图：PDF 的页面位图要另走 PDFium 渲染，那一层不在这次范围内，
+// 所以 PDF 只列文本行，并在说明里讲清楚 —— 不摆一块空画板假冒联动。
+
+async function loadProofread() {
+  const section = el("proofread");
+  section.hidden = true;
+  proofLines = [];
+  proofSelected = null;
+  if (!job) return;
+  try {
+    const pages = await invoke("ocr_blocks");
+    proofLines = globalThis.FamilyProofread.flattenBlocks(pages);
+    if (!proofLines.length) return;
+    section.hidden = false;
+    el("proofread-hint").textContent = t("proofreadHint");
+    const note = `${proofLines.length} ${t("statLines").toLowerCase()}`;
+    const stage = el("proofread-stage");
+    if (job.kind === "image" && inputPath) {
+      const core = window.__TAURI__.core;
+      el("proofread-img").src = core.convertFileSrc
+        ? core.convertFileSrc(inputPath)
+        : `asset://localhost/${encodeURI(inputPath)}`;
+      stage.hidden = false;
+      el("proofread-note").textContent = note;
+    } else {
+      stage.hidden = true;
+      el("proofread-note").textContent = note + " · " + t("proofreadImageOnly");
+    }
+    renderProofread();
+  } catch (err) {
+    // 校对是增益层：拿不到 blocks 不该把已经成功的结果标成失败。
+    log(t("proofreadEmpty") + " " + errMsg(err));
+  }
+}
+
+function renderProofread() {
+  const ul = el("proofread-lines");
+  ul.replaceChildren();
+  for (const line of proofLines) {
+    const li = document.createElement("li");
+    li.dataset.tier = line.tier;
+    li.dataset.key = line.key;
+    li.setAttribute("aria-current", String(proofSelected === line.key));
+    const text = document.createElement("span");
+    text.className = "proofread-text";
+    text.textContent = line.text;
+    const pct = Math.round(line.score * 100);
+    const badge = document.createElement("span");
+    badge.className = "proofread-tier";
+    badge.textContent = line.tier === "good" ? `${pct}%` : `${t("proofreadCheck")} ${pct}%`;
+    li.append(text, badge);
+    li.addEventListener("click", () => {
+      proofSelected = line.key;
+      renderProofread();
+    });
+    ul.appendChild(li);
+  }
+  updateProofBox();
+}
+
+function updateProofBox() {
+  const box = el("proofread-box");
+  const img = el("proofread-img");
+  const line = proofLines.find((l) => l.key === proofSelected);
+  if (!line || !line.box.length || !img.naturalWidth || el("proofread-stage").hidden) {
+    box.hidden = true;
+    return;
+  }
+  const r = globalThis.FamilyProofread.boxRect(line.box, img.naturalWidth, img.naturalHeight);
+  if (!r) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  box.style.left = `${r.left}%`;
+  box.style.top = `${r.top}%`;
+  box.style.width = `${r.width}%`;
+  box.style.height = `${r.height}%`;
 }
 
 // ── 识别前处理（拉直 / 去摩尔纹 / 增强）────────────────────────────────
@@ -542,6 +634,9 @@ el("go").addEventListener("click", async () => {
   job = null;
   outPath = null;
   lastRunMs = null;
+  proofLines = [];
+  proofSelected = null;
+  el("proofread").hidden = true;
   ui.phase = "running";
   ui.page = 0;
   ui.total = 0;
@@ -558,6 +653,7 @@ el("go").addEventListener("click", async () => {
     lastRunMs = Math.max(0, performance.now() - startedAt);
     ui.phase = "done";
     log(t('recognisedLog', s));
+    loadProofread();
     // 只有真的请求了「拉直」才汇报几何结果：只开去摩尔纹时说「页面本来就端正」
     // 会让人以为拉直也生效了。
     showPrepReport(prepRectifyOn() && s.kind === "image" ? s : null);
@@ -702,5 +798,8 @@ listen("ocr-progress", (e) => {
   ui.total = Number(p.total) || 0;
   render();
 });
+
+// 图片尺寸要等 <img> 真正解码完才知道，坐标换算只能在这一刻做。
+el("proofread-img").addEventListener("load", updateProofBox);
 
 render();

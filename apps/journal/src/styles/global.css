@@ -1088,6 +1088,107 @@ body {
   font-size: 14px;
 }
 
+/* ── 本月回顾：情绪分布 + 高频词（roadmap P0）─────────────────────────
+   刻意不用红点：家族 §5.2 只允许顶栏一颗呼吸灯，卡片里的状态条一律走
+   --accent 填充条 + 文字，情绪本身另有 emoji 编码。 */
+.insights-panel {
+  margin-top: 18px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 12px);
+  background: var(--surface-2, rgba(255, 255, 255, 0.04));
+}
+.insights-panel h3 {
+  margin: 0 0 12px;
+  font-size: var(--fs-3, 13px);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.insights-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.insights-moods h4,
+.insights-words h4 {
+  margin: 0 0 10px;
+  font-size: var(--fs-2xs, 10px);
+  font-weight: 600;
+  letter-spacing: .04em;
+  color: var(--text-tertiary);
+}
+.insights-moods ul,
+.insights-word-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.insights-moods li {
+  display: grid;
+  grid-template-columns: 56px 1fr 22px;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-2xs, 10px);
+  color: var(--text-secondary);
+}
+.insights-word-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: var(--fs-2xs, 10px);
+}
+.insights-word {
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.insights-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent-muted, rgba(255, 255, 255, 0.08));
+  overflow: hidden;
+}
+.insights-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+}
+.insights-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-tertiary);
+  text-align: right;
+}
+.insights-empty {
+  margin: 0;
+  font-size: var(--fs-2xs, 10px);
+  line-height: 1.6;
+  color: var(--text-tertiary);
+}
+.insights-compute {
+  margin-top: 12px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 6px);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--fs-2xs, 10px);
+  cursor: pointer;
+}
+.insights-compute:hover:not(:disabled) {
+  border-color: var(--border-hover);
+  color: var(--text-primary);
+}
+.insights-compute:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
 /* 情绪日历 → 密度红点热力图（7E Phase 1）：有数据红点、无数据空，
    红色随记录字数加深；--dot（0.55 白）保留给密码强度等强信号位 */
 .calendar-dot {

@@ -206,6 +206,16 @@ const GATES = [
      判据是一张 17 行的表，每行一个「会变的数字区域」；只看该选择器有没有
      tabular-nums，换类名、挪文件、拆成两条规则都仍然绿。自带 --self-test。 */
   { id: "tabular-nums", file: "tabular-nums.mjs", args: [FARM], crossProduct: true },
+  /* unused-local（2026-12-05）：阶段 322 暴露的缺口 —— markdown 删掉红点后
+     留下孤变量 busy，本机 19 道闸门全绿，靠 CI 的 noUnusedLocals 才抓到。
+     保守静态扫描单行 const/let 声明（不扫解构 / export / `_` 前缀），
+     自带 8 例正反自检。吃仓根，不吃农场（农场里 apps 是软链）。 */
+  { id: "unused-local", file: "scan-unused-local.mjs", args: [ROOT], crossProduct: true },
+  /* generated-i18n（2026-12-05）：同阶段的第二个缺口 —— f34d560 把官网文案
+     改在生成产物 i18n/*.json 上，下次 extract+gen 静默回滚，且默认英文页与
+     切回英文读两套文案。判据在临时副本重跑生成器做键级比对，自带正反自检。
+     自解析仓根，不吃农场。 */
+  { id: "generated-i18n", file: "generated-i18n-gate.mjs", args: [], crossProduct: true },
 ];
 
 const selected = onlyGates.length ? GATES.filter((g) => onlyGates.includes(g.id)) : GATES;

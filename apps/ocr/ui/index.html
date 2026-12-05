@@ -290,6 +290,27 @@
     .actions-label { font-size: 11.5px; color: var(--text-tertiary); margin-right: 2px; }
 
     /* 详情（折叠）：保留原有运行日志，出错时可展开看原文；不再是主界面的一部分 */
+    /* 图文校对：左侧原图 + 逐行列表。低置信度行用 --warning 描边而非红点，
+       家族 §5.2 的红点只留给顶栏呼吸灯。 */
+    .proofread { width: 100%; max-width: 900px; margin-top: 18px; }
+    .proofread[hidden], .proofread-stage[hidden] { display: none; }
+    .proofread-head { display: flex; align-items: baseline; gap: 10px; }
+    .proofread-head h2 { font-size: 13px; font-weight: 600; flex: none; }
+    .proofread-note { font-size: 11px; color: var(--text-tertiary); }
+    .proofread-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 10px; }
+    .proofread-stage { position: relative; border: 1px solid var(--border); border-radius: var(--radius-md, 10px); overflow: hidden; background: var(--surface-2, rgba(0,0,0,.2)); }
+    .proofread-stage img { display: block; width: 100%; height: auto; }
+    .proofread-box { position: absolute; border: 2px solid var(--accent); background: var(--accent-glow, rgba(10,132,255,.18)); border-radius: 3px; pointer-events: none; }
+    .proofread-box[hidden] { display: none; }
+    .proofread-lines { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+    .proofread-lines li { display: flex; align-items: baseline; gap: 8px; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--radius-sm, 6px); font-size: 12px; color: var(--text-secondary); cursor: pointer; }
+    .proofread-lines li:hover { background: var(--bg-card-hover, rgba(255,255,255,.05)); }
+    .proofread-lines li[data-tier="fair"] { border-color: var(--warning); }
+    .proofread-lines li[data-tier="low"] { border-color: var(--red); }
+    .proofread-lines li[aria-current="true"] { background: var(--accent-muted, rgba(10,132,255,.12)); color: var(--text-primary); }
+    .proofread-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .proofread-tier { flex: none; font-size: 10px; font-variant-numeric: tabular-nums; color: var(--text-tertiary); }
+    .proofread-lines li[data-tier="low"] .proofread-tier { color: var(--red); }
     .log-wrap { width: 100%; max-width: 680px; font-size: 11.5px; color: var(--text-tertiary); }
     .log-wrap[hidden] { display: none; }
     .log-wrap summary { cursor: pointer; width: fit-content; }
@@ -750,6 +771,23 @@
           <button id="copy" data-i18n="copyText" disabled>Copy text</button>
         </div>
       </section>
+
+      <!-- 图文校对：逐行置信度 + 左图定位。数据来自 ocr_blocks，
+           没有识别结果时整段隐藏，不给用户一块空画板。 -->
+      <section id="proofread" class="proofread" hidden aria-labelledby="proofread-title">
+        <div class="proofread-head">
+          <h2 id="proofread-title" data-i18n="proofread">Proofread</h2>
+          <span id="proofread-note" class="proofread-note"></span>
+        </div>
+        <p class="result-note" id="proofread-hint"></p>
+        <div class="proofread-body">
+          <div id="proofread-stage" class="proofread-stage" hidden>
+            <img id="proofread-img" alt="" />
+            <div id="proofread-box" class="proofread-box" hidden></div>
+          </div>
+          <ul id="proofread-lines" class="proofread-lines"></ul>
+        </div>
+      </section>
     </div>
 
     <!-- 运行日志：折叠保留（出错时可展开看原文），不属于主视线 -->
@@ -775,6 +813,7 @@
        packages/core-ui/src/command-palette-dom.js 的逐字副本（契约闸门判据 5 守一致），
        必须在 app.js 之前加载：app.js 顶层就要拿 window.FamilyCommandPalette。 -->
   <script src="core-command-palette.js"></script>
+  <script src="proofread.js"></script>
   <script src="app.js"></script>
   <script src="updates.js"></script>
   <script>

@@ -585,3 +585,19 @@ pub async fn ocr_preprocess_preview(
     .await
     .map_err(|e| e.to_string())?
 }
+
+/// 把最近一次识别的逐行坐标与置信度交回前端做校对。
+///
+/// blocks 本来就在内存里（AppState.last），导出 DOCX 时已经在用；此前没有
+/// 命令把它送出来，于是「左图右文、点行高亮」这一层做不了。这里不重新识别、
+/// 不读盘、不额外保存任何东西 —— 只把同一份数据按 JSON 克隆一份。
+///
+/// 没有跑过识别时返回空数组，前端据此把校对区收起，而不是显示一块空画板。
+#[tauri::command]
+pub fn ocr_blocks(state: State<'_, AppState>) -> Result<Vec<serde_json::Value>, String> {
+    let guard = state.last.lock().map_err(|e| e.to_string())?;
+    Ok(guard
+        .as_ref()
+        .map(|job| job.blocks.clone())
+        .unwrap_or_default())
+}

@@ -133,6 +133,18 @@ export const zh: Strings = {
       openEditor: "在编辑器中打开",
       prevMonth: "上个月",
       nextMonth: "下个月",
+      insights: "本月回顾",
+      moodMix: "心情分布",
+      topWords: "高频词",
+      computeWords: "统计本月",
+      computing: "正在解密日记…",
+      noMoods: "这个月还没有记录心情。",
+      noWords: "点「统计本月」，看看你写得最多的词。",
+      wordsFailed: "没能读取本月的日记。",
+      wordTimes: {
+        one: "{n} 次",
+        other: "{n} 次",
+      },
     },
     timeline: {
       loading: "时光轴加载中…",

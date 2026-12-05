@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { t, tp } from "../i18n";
+import { tp } from "../i18n";
 import { useTranslation } from "../hooks/useTranslation";
+import { moodStats, topWords, type WordCount } from "../utils/insights";
 
 interface DiarySummary {
   date: string;
@@ -25,9 +26,13 @@ export default function Calendar({ onDateSelect }: Props) {
   const [entries, setEntries] = useState<Record<string, DiarySummary>>({});
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [wordStats, setWordStats] = useState<WordCount[] | null>(null);
+  const [computing, setComputing] = useState(false);
 
   useEffect(() => {
     setLoading(true);
+    // 换月后旧词频不再对应当前视图；留着会让人以为统计的是这个月。
+    setWordStats(null);
     invoke<DiarySummary[]>("list_diaries")
       .then((list) => {
         const map: Record<string, DiarySummary> = {};
@@ -83,6 +88,27 @@ export default function Calendar({ onDateSelect }: Props) {
   }
 
   const selectedEntry = selectedDate ? entries[selectedDate] : null;
+  const monthMoods = useMemo(() => moodStats(Object.values(entries)), [entries]);
+
+  /* 词频是懒加载：list_diaries 只有摘要，正文要逐篇解密。
+     打开日历就解密整月没必要 —— 点一下才算，失败也不影响日历本体。 */
+  const computeWords = async () => {
+    if (computing) return;
+    setComputing(true);
+    try {
+      const dates = cells.filter((c) => c.date && entries[c.date]).map((c) => c.date!);
+      const bodies = await Promise.all(
+        dates.map((date) =>
+          invoke<{ content: string } | null>("load_diary", { date }).catch(() => null),
+        ),
+      );
+      setWordStats(topWords(bodies.map((b) => b?.content || ""), 8));
+    } catch {
+      setWordStats([]);
+    } finally {
+      setComputing(false);
+    }
+  };
 
   return (
     <div className="calendar-view">
@@ -157,6 +183,56 @@ export default function Calendar({ onDateSelect }: Props) {
           </button>
         </div>
       )}
+
+      <section className="insights-panel" aria-label={t("calendar.insights")}>
+        <h3>{t("calendar.insights")}</h3>
+        <div className="insights-cols">
+          <div className="insights-moods">
+            <h4>{t("calendar.moodMix")}</h4>
+            {monthMoods.length === 0 ? (
+              <p className="insights-empty">{t("calendar.noMoods")}</p>
+            ) : (
+              <ul>
+                {monthMoods.map((m) => (
+                  <li key={m.mood}>
+                    <span className="insights-mood-name">
+                      {m.mood === "custom" ? t("mood.custom") : moodLabel(m.mood)}
+                    </span>
+                    <span className="insights-bar">
+                      <i style={{ width: `${Math.round((m.count / monthMoods[0].count) * 100)}%` }} />
+                    </span>
+                    <span className="insights-count">{m.count}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="insights-words">
+            <h4>{t("calendar.topWords")}</h4>
+            {wordStats === null ? (
+              <p className="insights-empty">{t("calendar.noWords")}</p>
+            ) : wordStats.length === 0 ? (
+              <p className="insights-empty">{t("calendar.wordsFailed")}</p>
+            ) : (
+              <ul className="insights-word-list">
+                {wordStats.map((w) => (
+                  <li key={w.word}>
+                    <span className="insights-word">{w.word}</span>
+                    <span className="insights-count">{tp("calendar.wordTimes", w.count)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <button
+              className="insights-compute"
+              onClick={computeWords}
+              disabled={computing || loading || Object.keys(entries).length === 0}
+            >
+              {computing ? t("calendar.computing") : t("calendar.computeWords")}
+            </button>
+          </div>
+        </div>
+      </section>
 
       {loading && <div className="calendar-loading">{t("common.loading")}</div>}
     </div>
