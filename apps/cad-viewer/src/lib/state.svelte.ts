@@ -6,7 +6,7 @@ import { parseBlob } from "./scene";
 import { t } from "./i18n.svelte";
 import type { LicenseInfo } from "./license";
 
-export type Tool = "pan" | "measure";
+export type Tool = "pan" | "measure" | "measureChain";
 
 /** localStorage throws when cookies/site data are blocked — never let that
  *  take the whole app down at module load. */
@@ -71,6 +71,9 @@ export const app = $state({
   /** `snapped` = both ends landed on real geometry (endpoint/midpoint), so the
    *  measurement tag may honestly say so.  Absent while nothing is measured. */
   measureResult: null as null | { x1: number; y1: number; x2: number; y2: number; dist: number; snapped?: boolean },
+  /** 连续测量：逐点累积，Escape 清空。与单次拖拽量距并列，互不覆盖。 */
+  chainPoints: [] as { x: number; y: number }[],
+  chainResult: null as null | { segments: number; length: number; area: number; angles: number[] },
   /** Cursor position in world units; `null` while the pointer is off-canvas. */
   coords: null as null | { x: number; y: number },
   zoomPct: 100,

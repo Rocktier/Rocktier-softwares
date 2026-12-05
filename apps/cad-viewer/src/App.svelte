@@ -34,6 +34,10 @@
     app.tool = app.tool === "measure" ? "pan" : "measure";
   }
 
+  function toggleChainTool() {
+    app.tool = app.tool === "measureChain" ? "pan" : "measureChain";
+  }
+
   /* ── 界面主题 ───────────────────────────────────────────────────
      两态 light ⇄ dark（2026-11-15 用户令：全家族取消「跟随系统」）。
      注意与「图纸主题」区分：导出时的 dark / print 是画布配色（见 ExportDialog），
@@ -161,6 +165,7 @@
     { id: "fit-view", title: t("fitView"), group: t("cmdkGroupView"), keywords: ["fit", "zoom", "window"], run: () => app.fitTick++ },
     { id: "fit-content", title: t("fitContent"), group: t("cmdkGroupView"), keywords: ["fit", "content", "extents"], run: () => app.fitCoreTick++ },
     { id: "measure", title: t("measure"), group: t("cmdkGroupView"), keywords: ["measure", "distance"], run: toggleTool },
+    { id: "measure-chain", title: t("chainTool"), group: t("cmdkGroupView"), keywords: ["chain", "area", "angle", "连续"], run: toggleChainTool },
     { id: "upright-text", title: t("uprightText"), group: t("cmdkGroupView"), keywords: ["text", "flip", "upright"], run: () => setUprightText(!app.uprightText) },
     { id: "panel", title: t("panel"), group: t("cmdkGroupView"), keywords: ["layers", "panel", "sidebar"], run: () => (app.panelOpen = !app.panelOpen) },
     { id: "theme", title: `${t("themeBtn")} · ${themeLabel()}`, group: t("cmdkGroupView"), keywords: ["theme", "dark", "light"], run: toggleUiTheme },
@@ -369,6 +374,17 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21.3 8.7 15.3 14.7 9.3 8.7 15.3 2.7 21.3 8.7z" />
           <path d="m2.7 21.3 6-6" />
+        </svg>
+      </button>
+      <button
+        class="tool"
+        aria-pressed={app.tool === "measureChain"}
+        title={t("chainTool")} aria-label={t("chainTool")}
+        onclick={toggleChainTool}
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 18 9 6l5 9 7-12" />
+          <circle cx="3" cy="18" r="1.5" /><circle cx="9" cy="6" r="1.5" /><circle cx="14" cy="15" r="1.5" /><circle cx="21" cy="3" r="1.5" />
         </svg>
       </button>
       <button

@@ -7,6 +7,7 @@
   import { formatDist, unitLabel } from "../lib/format";
   import { t } from "../lib/i18n.svelte";
   import { buildSnapIndex, nearestSnap, SNAP_PX, type SnapHit, type SnapIndex } from "../lib/snap";
+  import { chainSummary, type Pt } from "../lib/measure";
 
   let wrap: HTMLDivElement;
   let glCanvas: HTMLCanvasElement;
@@ -101,6 +102,9 @@
         dpr: dpr(),
         upright: app.uprightText,
       });
+      if (app.tool === "measureChain" && app.chainPoints.length) {
+        drawChain(ctx, cam, app.chainPoints, cursorWorld, dpr(), th.red);
+      }
       if (app.tool === "measure") {
         drawMeasure(ctx, cam, {
           pending,
@@ -183,6 +187,10 @@
     if (app.tool !== "measure") {
       app.measureResult = null;
     }
+    if (app.tool !== "measureChain") {
+      app.chainPoints = [];
+      app.chainResult = null;
+    }
     requestDraw();
   });
 
@@ -205,7 +213,7 @@
     const p = canvasPoint(e);
     const w = cam.worldFromScreen(p.sx, p.sy);
     snapHit =
-      app.tool === "measure" && !e.shiftKey
+      (app.tool === "measure" || app.tool === "measureChain") && !e.shiftKey
         ? nearestSnap(snapIndex, w.x, w.y, SNAP_PX / cam.scale)
         : null;
     cursorWorld = snapHit ?? w;
@@ -228,6 +236,31 @@
     pending = null;
   }
 
+  /** 连续测量的折线画在 UI 层，不动 GL 画布；最后一段跟鼠标走，给「还没落点」的反馈。 */
+  function drawChain(ctx: CanvasRenderingContext2D, cam: Camera, points: readonly Pt[], cursor: Pt | null, ratio: number, color: string) {
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    points.forEach((p, i) => {
+      const s = cam.screenFromWorld(p.x, p.y);
+      if (i === 0) ctx.moveTo(s.sx, s.sy);
+      else ctx.lineTo(s.sx, s.sy);
+    });
+    if (cursor) {
+      const s = cam.screenFromWorld(cursor.x, cursor.y);
+      ctx.lineTo(s.sx, s.sy);
+    }
+    ctx.stroke();
+    for (const p of points) {
+      const s = cam.screenFromWorld(p.x, p.y);
+      ctx.beginPath();
+      ctx.arc(s.sx, s.sy, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   function onWheel(e: WheelEvent) {
     e.preventDefault();
     // Normalise deltaMode: Firefox reports lines (≈3) and some Windows drivers
@@ -246,6 +279,14 @@
   }
 
   function onDown(e: MouseEvent) {
+    if (app.tool === "measureChain" && e.button === 0) {
+      // 逐点累加；吸附与单次量距同一套（Shift 绕过）。
+      const { w } = cursorAt(e);
+      app.chainPoints = [...app.chainPoints, w];
+      app.chainResult = chainSummary(app.chainPoints);
+      requestDraw();
+      return;
+    }
     if (app.tool === "measure" && e.button === 0) {
       const { p, w } = cursorAt(e);
       if (!pending) {
@@ -329,6 +370,8 @@
       pendingSnapped = false;
       dragOrigin = null;
       app.measureResult = null;
+      app.chainPoints = [];
+      app.chainResult = null;
       app.tool = "pan";
       requestDraw();
     } else if (e.key === "f" || e.key === "F") {

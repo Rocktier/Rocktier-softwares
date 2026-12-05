@@ -63,6 +63,21 @@
       </div>
     {/if}
 
+    {#if app.scene && app.tool === "measureChain"}
+      <div class="measure-banner">
+        <span>{t("measuringChain")}</span>
+        {#if app.chainResult}
+          <b>{t("chainLength")} {formatDist(app.chainResult.length, unitLabel(app.scene?.meta.insunits))}</b>
+          {#if app.chainResult.area > 0}
+            <span class="measure-note">{t("chainArea")} {app.chainResult.area.toFixed(2)} {unitLabel(app.scene?.meta.insunits)}²</span>
+          {/if}
+          {#if app.chainResult.angles.length}
+            <span class="measure-note">{t("chainAngles")} {app.chainResult.angles.map((a) => `${Math.round(a)}°`).join(" · ")}</span>
+          {/if}
+        {/if}
+      </div>
+    {/if}
+
     {#if app.error}
       <!-- An error card, not a one-line toast: backend remedies (install
            LibreDWG, reinstall the app, file too large) are full sentences and
