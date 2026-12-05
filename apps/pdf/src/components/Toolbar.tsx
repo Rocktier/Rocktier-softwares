@@ -299,6 +299,8 @@ export function Toolbar({
 
         <span className="tool-sep" />
 
+        {/* 2026-12-05：互斥标注工具收进一体化分段控件，不再是一排独立边框按钮。 */}
+        <div className="tool-segment" role="group" aria-label={t('toolbar.toolsLabel')}>
         <button
           className="tool"
           aria-pressed={markupTool === 'highlight'}
@@ -366,6 +368,7 @@ export function Toolbar({
           <IconRedact />
           <span className="tool-label">{t('redact.toolbar')}</span>
         </button>
+        </div>
 
         <span className="tool-sep" />
 

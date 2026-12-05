@@ -102,7 +102,7 @@
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
-  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), opacity 0.15s var(--ease);
+  transition: background-color var(--dur-state) var(--ease), border-color var(--dur-state) var(--ease), opacity var(--dur-state) var(--ease);
 }
 
 .btn:hover:not(:disabled) {
@@ -150,7 +150,7 @@
 .btn-sm {
   height: 26px;
   padding: 0 9px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* ── Main area ────────────────────────────────────────────────── */
@@ -190,7 +190,7 @@
   background: linear-gradient(180deg, var(--glass-panel-a) 0%, var(--glass-panel-b) 100%);
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  box-shadow: inset 0 0 0 0.5px var(--glass-hairline), inset -1px 0 0 0 var(--glass-hairline);
+  border-right: 1px solid var(--border);
   overflow-y: auto;
   overflow-x: hidden;
   padding: 12px 0;
@@ -198,10 +198,9 @@
 
 .rail-header {
   padding: 0 12px 10px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.8px;
-  text-transform: uppercase;
   /* 玻璃面板上文字至少 secondary（verify-glass 抽屉文字审计的红线） */
   color: var(--text-secondary);
   font-family: var(--font-mono);
@@ -262,7 +261,7 @@
 }
 
 .thumb-label {
-  font-size: 10px;
+  font-size: 12px;
   font-family: var(--font-mono);
   color: var(--text-tertiary);
 }
@@ -280,7 +279,7 @@
   border-radius: 50%;
   background: var(--accent-fill);
   color: var(--on-accent);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -335,7 +334,7 @@
   justify-content: center;
   color: #ffffff;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .page-index {
@@ -347,7 +346,7 @@
   background: rgba(0, 0, 0, 0.55);
   color: #fff;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   pointer-events: none;
 }
 
@@ -454,7 +453,7 @@
 
 .redact-warning p {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -507,7 +506,7 @@
 .findbar-count {
   min-width: 48px;
   text-align: center;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
 }
@@ -544,7 +543,7 @@
   flex-direction: column;
   align-items: center;
   gap: 14px;
-  transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
+  transition: border-color var(--dur-state) var(--ease), background-color var(--dur-state) var(--ease);
 }
 
 .dropzone-icon {
@@ -568,7 +567,7 @@
 }
 
 .empty-hint {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
   font-family: var(--font-mono);
 }
@@ -587,9 +586,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--text-tertiary);
   font-family: var(--font-mono);
   padding: 0 10px;
@@ -638,11 +636,11 @@
   border-radius: var(--radius-sm);
   background: none;
   color: var(--text-secondary);
-  font-size: 12.5px;
+  font-size: 13px;
   font-family: inherit;
   cursor: pointer;
   overflow: hidden;
-  transition: background 0.15s var(--ease), color 0.15s var(--ease), opacity 0.15s var(--ease);
+  transition: background-color var(--dur-state) var(--ease), color var(--dur-state) var(--ease), opacity var(--dur-state) var(--ease);
 }
 
 /* 文件名先省略，状态词固定右侧：两个都得看得见，否则「点了没反应」又回来了。 */
@@ -658,7 +656,7 @@
   align-items: center;
   gap: 6px;
   flex: none;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
 }
 
@@ -701,7 +699,7 @@
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   box-shadow: inset 0 0 0 0.5px var(--glass-hairline), inset 0 1px 0 var(--glass-seam);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--text-tertiary);
 }
 
@@ -785,7 +783,7 @@
 
 .file-row .meta {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   color: var(--text-tertiary);
   flex-shrink: 0;
 }
@@ -798,10 +796,9 @@
 }
 
 .field label {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.6px;
-  text-transform: uppercase;
   color: var(--text-tertiary);
   font-family: var(--font-mono);
 }
@@ -828,7 +825,7 @@
 }
 
 .hint {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
   margin: 0;
 }
@@ -865,7 +862,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--danger);
+  background: var(--warning);
   flex-shrink: 0;
 }
 
@@ -897,7 +894,7 @@
   background: none;
   color: var(--text-primary);
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -996,7 +993,7 @@
   gap: 8px;
   margin: 8px 0 0;
   padding: 7px 10px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--text-secondary);
   background: var(--bg-card);
@@ -1013,7 +1010,7 @@
 .md-warn-tag {
   flex-shrink: 0;
   padding: 1px 6px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--text-primary);
@@ -1053,7 +1050,7 @@
 }
 
 .cert-badge {
-  font-size: 10px;
+  font-size: 12px;
   padding: 1px 6px;
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -1212,7 +1209,7 @@
    只给易混组配，通用图形（撤销/查找/旋转/缩放）保持纯图标。
    窄窗放不下时退回纯图标 + tooltip。 */
 .tool-label {
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1;
   white-space: nowrap;
 }
@@ -1260,6 +1257,27 @@
   background: color-mix(in srgb, var(--danger) 12%, transparent);
   border-color: var(--danger);
   color: var(--red-ink);
+}
+
+/* 互斥标注工具：一体化分段控件（2026-12-05 UI 重塑）。
+   外层一条发丝边 + 内部分隔线，选中态只改背景色，不再每枚按钮各带边框。 */
+.tool-segment {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.tool-segment .tool {
+  border: 0;
+  border-radius: 0;
+  height: 42px;
+}
+.tool-segment .tool + .tool {
+  border-left: 1px solid var(--border);
+}
+.tool-segment .tool[aria-pressed='true'] {
+  border-left-color: transparent;
 }
 
 /* 工具分组之间的细分隔线 */
@@ -1335,7 +1353,7 @@
 
 .menu-section-title {
   padding: 4px 10px 2px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--text-tertiary);
 }
@@ -1348,7 +1366,7 @@
   gap: 2px;
   flex: none;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -1414,7 +1432,7 @@
   margin: 0;
   color: var(--text-primary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   text-align: right;
   min-width: 0;
@@ -1433,7 +1451,7 @@
 /* 说明性小字（离线说明、选区计数） */
 .inspector-note {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.55;
   color: var(--text-tertiary);
 }
@@ -1480,14 +1498,14 @@
   border-radius: 4px;
   background: var(--accent-muted);
   color: var(--text-secondary);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
 
 .signcard p {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.55;
   color: var(--text-tertiary);
 }
@@ -1561,7 +1579,7 @@
 /* 右侧事实区：页码 · 缩放 · 大小 */
 .statusbar-meta {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1573,7 +1591,7 @@
 
 /* 中性短句（选中页数、隐私徽标） */
 .status-meta {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
   white-space: nowrap;
   flex: none;

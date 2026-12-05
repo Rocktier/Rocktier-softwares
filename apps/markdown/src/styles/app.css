@@ -171,7 +171,7 @@ html.is-mac .toolbar {
 }
 
 .doc-title .path {
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.2;
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
@@ -266,7 +266,7 @@ html.is-mac .toolbar {
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -294,7 +294,7 @@ html.is-mac .toolbar {
   padding: 0 14px;
   border-bottom: 1px solid var(--glass-hairline);
   background: transparent;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
   flex: none;
   user-select: none;
@@ -307,7 +307,7 @@ html.is-mac .toolbar {
 
 .pane-head .mono {
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--text-tertiary);
 }
@@ -333,8 +333,7 @@ html.is-mac .toolbar {
   min-width: 200px;
   position: relative;
   background: var(--pane-bg);
-  border-radius: var(--glass-radius);
-  box-shadow: inset 0 0 0 0.5px var(--glass-hairline);
+  border: 1px solid var(--border);
   overflow: hidden;
 }
 
@@ -345,8 +344,7 @@ html.is-mac .toolbar {
   min-width: 200px;
   position: relative;
   background: var(--pane-bg);
-  border-radius: var(--glass-radius);
-  box-shadow: inset 0 0 0 0.5px var(--glass-hairline);
+  border: 1px solid var(--border);
   overflow: hidden;
 }
 
@@ -362,8 +360,10 @@ html.is-mac .toolbar {
 .editor-area {
   flex: 1;
   width: 100%;
+  max-width: 65ch;
+  margin: 0 auto;
   overflow-y: auto;
-  padding: 40px 48px;
+  padding: 40px 24px;
   background: transparent;
   border: none;
   resize: none;
@@ -397,12 +397,10 @@ html.is-mac .toolbar {
   flex: 0 0 var(--sidebar-w);
   width: var(--sidebar-w);
   align-self: stretch;
-  background: linear-gradient(180deg, var(--glass-drawer-a) 0%, var(--glass-drawer-b) 100%);
-  border-radius: var(--glass-radius);
-  border-right: none;
-  box-shadow: inset 0 0 0 0.5px var(--glass-hairline-strong), var(--glass-shadow);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  /* 2026-12-05 浅色画廊档：侧栏改安静实面 + 1px 发丝分隔，去掉圆角玻璃盒。
+     层级靠字重与留白，不靠第二层卡片边框。 */
+  background: var(--bg-secondary);
+  border-right: 1px solid var(--border);
   z-index: 1;
   display: flex;
   flex-direction: column;
@@ -424,10 +422,9 @@ html.is-mac .toolbar {
 }
 
 .sidebar-title {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
   /* 抽屉里不再出现 --text-tertiary（2026-11-13）。它不是审美选择：
      见透率提到 20%+ 之后，tertiary 在「白底扫描件」这种最坏底上只剩
      3.4-3.6:1，而这几处都是 10-11px 的小字 —— 小字正是最需要对比度的地方。
@@ -471,10 +468,9 @@ html.is-mac .toolbar {
 /* 侧栏分区标题：非标题元素（div）。此前是 h3 —— 读屏的标题序列会从这 4 个
    h3 起跳、排在文档 h1 之前，结构层级是错的（2026-10-25 审计 D-78）。 */
 .sidebar-section-title {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.1em;
-  text-transform: uppercase;
   /* tertiary → secondary，理由同 .sidebar-title：10px 小字 + 20% 见透的玻璃
      这一对组合过不了 4.5:1。上层层次留给字号与字重去表达。 */
   color: var(--text-secondary);
@@ -604,7 +600,7 @@ html.is-mac .toolbar {
 
 .shortcuts .key {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-secondary);
   padding: 2px 6px;
   border-radius: var(--radius-sm);
@@ -630,7 +626,7 @@ html.is-mac .toolbar {
   align-items: center;
   gap: 8px;
   text-align: left;
-  font-size: 12.5px;
+  font-size: 13px;
   padding: 5px 8px;
   border-radius: 8px; /* 选定框同款 8px（Lenso 设计稿），见 .sidebar-item 注 */
   color: var(--text-secondary);
@@ -692,7 +688,7 @@ html.is-mac .toolbar {
 .toc-item.level-5,
 .toc-item.level-6 {
   padding-left: 38px;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 /* ── Toast ──────────────────────────────────────────────────────── */
@@ -759,7 +755,7 @@ html.is-mac .toolbar {
   box-shadow: inset 0 0 0 0.5px var(--glass-hairline), var(--glass-shadow-pill);
   color: var(--text-primary);
 }
-.toast--error::before { background: var(--danger); }
+.toast--error::before { background: var(--warning); }
 
 /* 窄窗口先让出路径行：文件名比「它在哪个目录」重要 */
 @media (max-width: 1040px) {
@@ -810,8 +806,7 @@ html.is-mac .toolbar {
 }
 
 .fm-title {
-  font-size: 11px;
-  text-transform: uppercase;
+  font-size: 12px;
   letter-spacing: 0.08em;
   color: var(--text-primary);
   font-weight: 600;
@@ -837,8 +832,7 @@ html.is-mac .toolbar {
 }
 
 .fm-body dt {
-  font-size: 11px;
-  text-transform: uppercase;
+  font-size: 12px;
   letter-spacing: 0.06em;
   color: var(--text-tertiary);
   align-self: start;
@@ -880,7 +874,7 @@ html.is-mac .toolbar {
   box-shadow: inset 0 0 0 0.5px var(--glass-hairline), var(--glass-shadow-pill);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
   gap: 16px;
   flex-shrink: 0;
@@ -912,14 +906,14 @@ html.is-mac .toolbar {
 
 .status-bar .mono {
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--text-tertiary);
 }
 
 .status-hint {
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--text-muted);
 }
 
@@ -934,7 +928,7 @@ html.is-mac .toolbar {
   height: 24px;
   padding: 0 2px;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
   cursor: pointer;
 }
@@ -1035,7 +1029,7 @@ html.is-mac .toolbar {
   gap: 4px;
   align-items: center;
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .fr-actions {
@@ -1065,7 +1059,7 @@ html.is-mac .toolbar {
   border-radius: 4px;
   cursor: pointer;
   white-space: normal;
-  transition: background 0.15s, color 0.15s;
+  transition: background-color var(--dur-state) var(--ease), color var(--dur-state) var(--ease);
 }
 
 .fr-btn--bordered {
@@ -1137,8 +1131,7 @@ html.is-mac .toolbar {
 
 .license-header h3 {
   margin: 0;
-  font-size: 11px;
-  text-transform: uppercase;
+  font-size: 12px;
   letter-spacing: 0.08em;
   color: var(--text-primary);
   font-weight: 600;
@@ -1183,7 +1176,7 @@ html.is-mac .toolbar {
 }
 
 .license-field label {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
 }
 
@@ -1285,8 +1278,7 @@ html.is-mac .toolbar {
 
 .update-header h3 {
   margin: 0;
-  font-size: 11px;
-  text-transform: uppercase;
+  font-size: 12px;
   letter-spacing: 0.08em;
   color: var(--text-primary);
   font-weight: 600;

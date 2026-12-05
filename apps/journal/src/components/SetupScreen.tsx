@@ -68,7 +68,6 @@ export default function SetupScreen() {
   return (
     <div className="lock-screen">
       <div className="lock-card">
-        <div className="brand-dot" />
         <h1 className="lock-title">{t("app.name")}</h1>
         <p className="lock-subtitle">{t("lock.create")}</p>
 

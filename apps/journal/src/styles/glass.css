@@ -84,8 +84,8 @@
   --glass-raise-a: rgba(255, 255, 255, 0.16);
   --glass-raise-b: rgba(255, 255, 255, 0.09);
   /* ── 发丝边 / 边缝 / 高光 ── */
-  --glass-hairline: rgba(255, 255, 255, 0.10);
-  --glass-hairline-strong: rgba(255, 255, 255, 0.18);
+  --glass-hairline: rgba(255, 255, 255, 0.08);
+  --glass-hairline-strong: rgba(255, 255, 255, 0.16);
   --glass-seam: rgba(0, 0, 0, 0.30);
   --glass-top-sheen: rgba(255, 255, 255, 0.07);
   --glass-sheen: rgba(255, 255, 255, 0.06);
@@ -134,8 +134,8 @@
   --glass-track: rgba(120, 120, 128, 0.13);
   --glass-raise-a: rgba(255, 255, 255, 0.98);
   --glass-raise-b: rgba(255, 255, 255, 0.90);
-  --glass-hairline: rgba(0, 0, 0, 0.10);
-  --glass-hairline-strong: rgba(0, 0, 0, 0.16);
+  --glass-hairline: rgba(0, 0, 0, 0.08);
+  --glass-hairline-strong: rgba(0, 0, 0, 0.14);
   --glass-seam: rgba(0, 0, 0, 0.05);
   --glass-top-sheen: rgba(255, 255, 255, 0.55);
   --glass-sheen: rgba(255, 255, 255, 0.70);
@@ -143,18 +143,19 @@
   /* 设计稿浅色档 saturate(180%)：把背后柔光「提纯」一档，透出来是
      有色光而不是灰白雾；深色档 160% 照旧。 */
   --glass-saturate: 180%;
-  --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.20);
-  --glass-shadow-pill: 0 2px 8px rgba(0, 0, 0, 0.10);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --glass-shadow-pill: 0 1px 2px rgba(0, 0, 0, 0.05);
   --scrim: rgba(0, 0, 0, 0.40);
   --scrim-drawer: rgba(0, 0, 0, 0.15);
   --pane-bg: #ffffff;
-  /* 浅色档的三级层次本来就成立（灰画布 + 白纸），不动画布。 */
-  --canvas: #e6e6eb;
-  --canvas-2: #eaebf1;
-  --canvas-3: #efedef;
-  --wash-1: #cfdaf9;
-  --wash-2: #f9dfe9;
-  --wash-3: #cdece5;
+  /* 2026-12-05 浅色画廊档：画布收敛到纸白/微冷灰，三团柔光降为极低存在感的
+     同色阶灰度。内容（文档、图纸、图片）才是主角，底色不再带粉紫/淡蓝色偏。 */
+  --canvas: #fafafa;
+  --canvas-2: #f5f5f7;
+  --canvas-3: #f2f2f3;
+  --wash-1: #f5f5f7;
+  --wash-2: #f7f7f8;
+  --wash-3: #f1f1f4;
 }
 
 /* 扩展主题的窗口底色（2026-11-29 补）。

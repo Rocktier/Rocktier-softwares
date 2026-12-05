@@ -246,7 +246,7 @@ body {
   text-overflow: ellipsis;
 }
 .drop-copy span {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-tertiary);
   white-space: nowrap;
   overflow: hidden;
@@ -258,7 +258,7 @@ body {
   grid-template-columns: minmax(0, 1fr) 190px 168px;
   gap: 14px;
   padding: 0 10px 2px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-tertiary);
   flex: none;
 }
@@ -283,11 +283,11 @@ body {
   gap: 14px;
   align-items: center;
   padding: 10px;
-  border-top: 1px solid var(--border);
-  border-radius: 8px;
+  border-bottom: 1px solid var(--border);
+  transition: background-color var(--dur-state) var(--ease);
 }
-.row:first-child {
-  border-top: 0;
+.row:last-child {
+  border-bottom: 0;
 }
 .row:hover {
   background: var(--bg-card-hover);
@@ -301,7 +301,7 @@ body {
 .ext {
   flex: none;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 12px;
   letter-spacing: 0.02em;
   padding: 1px 5px;
   border: 1px solid var(--border);
@@ -318,7 +318,7 @@ body {
 }
 .dim {
   flex: none;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -358,7 +358,7 @@ body {
 }
 .size {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -388,7 +388,7 @@ body {
   justify-content: flex-end;
   gap: 6px;
   min-width: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-muted);
 }
 .state.done {
@@ -404,14 +404,14 @@ body {
   white-space: nowrap;
 }
 .done-mark {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   flex: none;
   display: grid;
   place-items: center;
   border-radius: 50%;
   background: var(--bg-card-hover);
-  color: var(--success);  font-size: 9px;
+  color: var(--success);  font-size: 12px;
 }
 
 /* ── 完成态短入场（R8）──────────────────────────────────────────────
@@ -534,7 +534,7 @@ body {
 }
 .rail h2 {
   margin: 0 0 8px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 550;
   color: var(--text-muted);
 }
@@ -601,7 +601,7 @@ body {
 }
 .note {
   margin: 8px 0 0;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--text-tertiary);
 }
@@ -622,7 +622,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 .summary .cap {
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.45;
   color: var(--text-tertiary);
 }
@@ -636,10 +636,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 9px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-card);
+  padding: 10px 0 0;
+  border-top: 1px solid var(--border);
 }
 .rs-head {
   display: flex;
@@ -648,13 +646,13 @@ body {
   gap: 8px;
 }
 .rs-title {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 550;
   color: var(--text-muted);
 }
 .rs-time {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
 }
@@ -674,7 +672,7 @@ body {
   text-decoration: line-through;
 }
 .rs-arrow {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
 }
 .rs-to {
@@ -690,13 +688,13 @@ body {
 }
 .rs-note {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.45;
   color: var(--text-tertiary);
 }
 .rs-open {
   align-self: flex-start;
-  font-size: 11.5px;
+  font-size: 12px;
   padding: 3px 9px;
 }
 
@@ -707,7 +705,7 @@ body {
   margin-top: 2px;
 }
 .fail-details summary {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-muted);
   cursor: pointer;
   list-style: none;
@@ -760,14 +758,14 @@ body {
   background: var(--surface-2);
 }
 .fail-name {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .fail-reason {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.45;
   color: var(--text-tertiary);
   overflow-wrap: anywhere;
@@ -804,7 +802,7 @@ body {
 }
 .settings-summary {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
   white-space: nowrap;
 }
@@ -931,8 +929,7 @@ body {
 
 .license-header h3 {
   margin: 0;
-  font-size: 11px;
-  text-transform: uppercase;
+  font-size: 12px;
   letter-spacing: 0.08em;
   color: var(--text);
   font-weight: 600;
@@ -971,7 +968,7 @@ body {
 }
 
 .license-field label {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-muted);
 }
 
@@ -1069,8 +1066,7 @@ body {
 
 .update-header h3 {
   margin: 0;
-  font-size: 11px;
-  text-transform: uppercase;
+  font-size: 12px;
   letter-spacing: 0.08em;
   color: var(--text);
   font-weight: 600;

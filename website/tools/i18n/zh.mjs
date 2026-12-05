@@ -175,7 +175,7 @@ export default {
   /* ── Markdown ── */
   "md.title": "双击 .md，直接就开。",
   "md.sub":
-    "从访达、资源管理器或程序坞双击 .md 文件，成稿就在眼前。不用建工程，不用装插件，不用账号。笔记仍是你设备里普通的 .md 文件。",
+    "双击 .md 就能看稿。不用建工程，不用装插件，不用账号，笔记仍是你设备里的普通 .md 文件。",
   "md.ctaPrice": "一次性 {p1}",
   "md.dl.title": "下载适合你平台的 Rocktier Markdown。",
   "md.dl.sub":
@@ -268,7 +268,7 @@ export default {
   /* ── PDF ── */
   "pd.title": "你的 PDF 从不离开你的机器。",
   "pd.sub":
-    "在 Windows 与 macOS 上离线合并、拆分、涂黑、压缩、填表、数字签名，还能导出成 Markdown。不上传，不用账号，不做追踪。",
+    "在 Windows 与 macOS 上离线合并、拆分、涂黑、压缩与签名 PDF。不上传，不用账号，不做追踪。",
   "cp.ctaPrice": "一次性 {p1}",
   "pd.f.title": "PDF 需要的一切，它不需要的一样不沾。",
   "pd.f1.t": "重排页面",
@@ -315,7 +315,7 @@ export default {
   /* ── OCR ── */
   "ocr.title": "你已经扫了。现在可以搜了。",
   "ocr.sub":
-    "Rocktier OCR 在你自己的机器上读扫描版 PDF，往副本里加一层看不见、但搜得到的文字——看上去跟原扫描件一模一样。Windows 与 macOS；7 天免费试用，一次 {p1}。",
+    "扫描版 PDF 在本机变成可搜索文件，不上传。支持 Windows 与 macOS；7 天免费试用，一次 {p1}。",
   "ocr.dl.title": "下载适合你平台的 Rocktier OCR。",
   "ocr.dl.note": "7 天免费试用 · 一次性 {p1} · 模型就内置在应用里，完全离线。",
   "ocr.f.title": "扫描件还是那张脸，字回来了。",
@@ -342,7 +342,7 @@ export default {
   /* ── Pic2WebP ── */
   "webp.title": "要 WebP，不用开网页。",
   "webp.sub":
-    "Rocktier Pic2WebP 在 Windows 与 macOS 上把 JPG、PNG 等转成 WebP：画质不变，体积更小，能批量，一张图都不上传。一次 {p1}，没有订阅。",
+    "JPG、PNG 在本机批量转成更小的 WebP，一张图都不上传。一次 {p1}，没有订阅。",
   "webp.ctaPrice": "一次性 {p1}",
   "webp.dl.title": "下载适合你平台的 Rocktier Pic2WebP。",
   "webp.dl.sub": "直接下载。不用账号，不做追踪。",

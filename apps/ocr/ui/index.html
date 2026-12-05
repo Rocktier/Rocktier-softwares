@@ -149,20 +149,17 @@
       /* 实色，不是玻璃（2026-12-04 裁定）：拖放区占的是整个主区，属内容区。
          D-158 §1 的玻璃只用于 chrome 与浮层 —— 内容区挂 backdrop-filter，
          每个滚动帧都要多一层合成，而透光在这里换不来任何信息层次。
-         `--surface-2`（#22242A）是 glass-panel 的实色等价物（原值
-         rgba(34,34,40)），观感上唯一的变化是「不再透出背后的柔光」。
-         虚线边仍取发丝边一档；hover / over 只改边色与投影。 */
-      border: 1px dashed var(--glass-hairline-strong);
+         2026-12-05 浅色画廊档进一步收敛为 `--bg-elevated`（浅色纯白 / 深色
+         #17181C），只留 1px 虚线发丝边，hover / over 只改边色。 */
+      border: 1px dashed var(--border-hover);
       border-radius: var(--glass-radius);
-      background: var(--surface-2);
-      box-shadow: inset 0 0 0 0.5px var(--glass-hairline), var(--glass-shadow);
+      background: var(--bg-elevated);
       cursor: pointer;
-      transition: background .15s, border-color .15s, box-shadow .15s;
+      transition: background-color var(--dur-state) var(--ease), border-color var(--dur-state) var(--ease);
     }
     #drop:hover { border-color: var(--border-strong); }
     #drop.over {
       border-style: solid; border-color: var(--accent);
-      box-shadow: inset 0 0 0 1px var(--accent), var(--glass-shadow);
     }
     #drop:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
     /* 空态主按钮的外观（R6）。不是真按钮：交互仍由 #drop 承担，
@@ -175,17 +172,17 @@
       background: var(--accent-fill); color: var(--on-accent);
       font-size: 12px; font-weight: 500;
       pointer-events: none;
-      transition: background-color var(--dur-hover, .12s) var(--ease, ease);
+      transition: background-color var(--dur-hover) var(--ease);
     }
     #drop:hover .drop-cta { background: var(--accent-hover); }
     #drop .drop-cta[hidden] { display: none; }
     .drop-icon { color: var(--text-tertiary); }
     .drop-icon svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
     #drop .big { font-size: 16.5px; font-weight: 600; letter-spacing: -.01em; }
-    #drop .sub { font-size: 12.5px; color: var(--text-secondary); line-height: 1.7; max-width: 52ch; }
+    #drop .sub { font-size: 13px; color: var(--text-secondary); line-height: 1.7; max-width: 52ch; }
     #drop .formats {
       font-family: var(--font-mono, ui-monospace, monospace);
-      font-size: 10.5px; letter-spacing: .04em; color: var(--text-tertiary);
+      font-size: 12px; letter-spacing: .04em; color: var(--text-tertiary);
     }
     #drop .file {
       display: flex; flex-direction: column; align-items: center; gap: 3px;
@@ -193,10 +190,10 @@
       width: 100%;
     }
     #drop .file[hidden] { display: none; }
-    .file-name { font-size: 12.5px; font-weight: 550; color: var(--text-primary); word-break: break-all; }
+    .file-name { font-size: 13px; font-weight: 550; color: var(--text-primary); word-break: break-all; }
     .file-path {
       font-family: var(--font-mono, ui-monospace, monospace);
-      font-size: 10.5px; color: var(--text-tertiary); word-break: break-all;
+      font-size: 12px; color: var(--text-tertiary); word-break: break-all;
     }
 
     .primary-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -225,12 +222,12 @@
     .prep-item input[type="checkbox"] { margin: 2px 0 0; flex: none; accent-color: var(--accent); }
     .prep-item[data-disabled="true"] { opacity: .45; }
     .prep-item[data-disabled="true"] input { cursor: default; }
-    .prep-name { font-size: 12.5px; color: var(--text-primary); }
-    .prep-hint { display: block; font-size: 11.5px; color: var(--text-tertiary); line-height: 1.5; }
-    .prep-note { font-size: 11.5px; color: var(--accent-warn); line-height: 1.5; margin: 0; }
+    .prep-name { font-size: 13px; color: var(--text-primary); }
+    .prep-hint { display: block; font-size: 12px; color: var(--text-tertiary); line-height: 1.5; }
+    .prep-note { font-size: 12px; color: var(--accent-warn); line-height: 1.5; margin: 0; }
     .prep-note[hidden] { display: none; }
     .prep-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 2px; }
-    .prep-report { font-size: 11.5px; color: var(--text-tertiary); }
+    .prep-report { font-size: 12px; color: var(--text-tertiary); }
     .prep-shot {
       max-width: 100%; max-height: 300px; align-self: flex-start;
       border-radius: var(--radius-sm);
@@ -243,51 +240,50 @@
       display: flex; flex-direction: column; gap: 14px;
       padding: 16px 18px;
       /* 实色，不是玻璃（2026-12-04 裁定，与 #drop 同一批）：结果面板同属内容区。
-         D-158 §9 原本要求「panel 透明度比 MD 更低」，靠把密度高的数字放进
-         .stat 的 raise 浮片来满足 —— 改实色后这条约束自然成立，浮片照旧。 */
+         2026-12-05：由 --surface-2 改为 --bg-elevated，浅色纯白 / 深色暗房，
+         五枚 raise 浮片一并拆掉，改 1px 分隔线 + 留白。 */
+      border: 1px solid var(--border);
       border-radius: var(--glass-radius);
-      background: var(--surface-2);
-      box-shadow: inset 0 0 0 0.5px var(--glass-hairline-strong), var(--glass-shadow);
+      background: var(--bg-elevated);
     }
     .result[hidden] { display: none; }
     .result-head { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
     .result-head h2 { font-size: 13px; font-weight: 600; letter-spacing: -.01em; flex: none; }
     .result-file {
       margin-left: auto; min-width: 0;
-      font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; color: var(--text-tertiary);
+      font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: var(--text-tertiary);
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
-    .result-note { font-size: 12.5px; color: var(--text-secondary); line-height: 1.7; }
+    .result-note { font-size: 13px; color: var(--text-secondary); line-height: 1.7; }
     .result-note b { color: var(--text-primary); font-weight: 600; }
     /* 5 项（页数 / 识别 / 跳过 / 行数 / 耗时）。auto-fit 而不是写死 4 列：
        写死时第 5 项会掉到第二行单独占一格，看着像漏了一项。 */
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 0; }
     .stat[hidden] { display: none; }
+    /* 2026-12-05：结果面板内不再套五枚小卡。数字靠 1px 发丝分隔线与留白分层，
+       避免「卡片套卡片」，也让 tabular-nums 的数字不被圆角框挤成两行。 */
     .stat {
-      padding: 8px 10px; border: none;
-      /* raise 玻璃：玻璃面板里「抬起来的那一枚」，与 MD 的选中分段同一档。
-         数字（dd，18px/600）落在这一层而不是 panel 上，就是上面说的「更实」。 */
-      border-radius: var(--radius-sm);
-      background: linear-gradient(180deg, var(--glass-raise-a) 0%, var(--glass-raise-b) 100%);
-      box-shadow: inset 0 0 0 0.5px var(--glass-hairline), var(--glass-shadow-pill);
+      padding: 8px 10px;
+      border-left: 1px solid var(--glass-hairline);
       min-width: 0;
     }
-    .stat dt { font-size: 11px; color: var(--text-tertiary); white-space: nowrap; }
+    .stat:first-child { border-left: 0; }
+    .stat dt { font-size: 12px; color: var(--text-tertiary); white-space: nowrap; }
     .stat dd { margin: 2px 0 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
     .result-out { display: flex; align-items: baseline; gap: 10px; font-size: 12px; min-width: 0; }
     .out-label { color: var(--text-tertiary); flex: none; }
     .out-path {
-      font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px;
+      font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px;
       color: var(--text-secondary); word-break: break-all; min-width: 0;
     }
     .out-path[data-state="empty"] { color: var(--text-tertiary); }
-    #reveal-out { flex: none; font-size: 11.5px; padding: 2px 8px; }
+    #reveal-out { flex: none; font-size: 12px; padding: 2px 8px; }
     #reveal-out[hidden] { display: none; }
     .result-actions {
       display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
       padding-top: 12px; border-top: 1px solid var(--glass-hairline);
     }
-    .actions-label { font-size: 11.5px; color: var(--text-tertiary); margin-right: 2px; }
+    .actions-label { font-size: 12px; color: var(--text-tertiary); margin-right: 2px; }
 
     /* 详情（折叠）：保留原有运行日志，出错时可展开看原文；不再是主界面的一部分 */
     /* 图文校对：左侧原图 + 逐行列表。低置信度行用 --warning 描边而非红点，
@@ -296,7 +292,7 @@
     .proofread[hidden], .proofread-stage[hidden] { display: none; }
     .proofread-head { display: flex; align-items: baseline; gap: 10px; }
     .proofread-head h2 { font-size: 13px; font-weight: 600; flex: none; }
-    .proofread-note { font-size: 11px; color: var(--text-tertiary); }
+    .proofread-note { font-size: 12px; color: var(--text-tertiary); }
     .proofread-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 10px; }
     .proofread-stage { position: relative; border: 1px solid var(--border); border-radius: var(--radius-md, 10px); overflow: hidden; background: var(--surface-2, rgba(0,0,0,.2)); }
     .proofread-stage img { display: block; width: 100%; height: auto; }
@@ -309,9 +305,9 @@
     .proofread-lines li[data-tier="low"] { border-color: var(--red); }
     .proofread-lines li[aria-current="true"] { background: var(--accent-muted, rgba(10,132,255,.12)); color: var(--text-primary); }
     .proofread-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-    .proofread-tier { flex: none; font-size: 10px; font-variant-numeric: tabular-nums; color: var(--text-tertiary); }
+    .proofread-tier { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-tertiary); }
     .proofread-lines li[data-tier="low"] .proofread-tier { color: var(--red); }
-    .log-wrap { width: 100%; max-width: 680px; font-size: 11.5px; color: var(--text-tertiary); }
+    .log-wrap { width: 100%; max-width: 680px; font-size: 12px; color: var(--text-tertiary); }
     .log-wrap[hidden] { display: none; }
     .log-wrap summary { cursor: pointer; width: fit-content; }
     #log {
@@ -321,7 +317,7 @@
          --pane-bg，边由发丝边描出来，避免和上面的 panel 玻璃混成一团。 */
       background: var(--pane-bg); color: var(--text-secondary);
       box-shadow: inset 0 0 0 0.5px var(--glass-hairline);
-      font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px;
+      font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px;
       white-space: pre-wrap;
     }
 
@@ -347,9 +343,9 @@
     }
     .progress[hidden] { display: none; }
     .progress i { display: block; height: 100%; width: 0%; background: var(--text-primary); transition: width .2s; }
-    .status-note { font-size: 11px; color: var(--text-tertiary); white-space: nowrap; }
+    .status-note { font-size: 12px; color: var(--text-tertiary); white-space: nowrap; }
     #cancel {
-      min-height: 26px; padding: 3px 10px; font-size: 11.5px; font-weight: 500;
+      min-height: 26px; padding: 3px 10px; font-size: 12px; font-weight: 500;
       border-color: transparent; background: transparent; color: var(--text-secondary);
     }
     #cancel:hover:not(:disabled) { background: var(--bg-card-hover); border-color: var(--border); color: var(--text-primary); }
@@ -358,7 +354,7 @@
       font: inherit; font-size: 13px; font-weight: 500;
       padding: 8px 16px; border-radius: var(--radius-sm); cursor: pointer;
       border: 1px solid var(--border); background: var(--bg-card); color: var(--text-primary);
-      transition: background .15s, border-color .15s;
+      transition: background-color var(--dur-state) var(--ease), border-color var(--dur-state) var(--ease);
     }
     button:hover:not(:disabled) { background: var(--bg-card-hover); border-color: var(--border-hover); }
     button.primary { background: var(--accent-fill); color: var(--on-accent); border-color: var(--accent-fill); font-weight: 600; }
@@ -368,7 +364,7 @@
     /* 顶栏「换一份文件」：唯一性的全局入口，比次级按钮略重，但不抢主按钮 */
     #pick {
       display: inline-flex; align-items: center; gap: 7px;
-      height: 32px; padding: 0 12px; font-size: 12.5px;
+      height: 32px; padding: 0 12px; font-size: 13px;
     }
     #pick svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
@@ -427,10 +423,10 @@
     .license-close:hover { color: var(--text-primary); background: var(--bg-card-hover); }
     .license-body { padding: 10px 16px 4px; display: flex; flex-direction: column; gap: 8px; }
     .license-body p { font-size: 12px; color: var(--text-primary); line-height: 1.6; }
-    .license-body small { font-size: 11px; color: var(--text-tertiary); line-height: 1.55; display: block; }
+    .license-body small { font-size: 12px; color: var(--text-tertiary); line-height: 1.55; display: block; }
     .license-body .license-error { color: var(--red-ink); }
     .license-field { display: flex; flex-direction: column; gap: 5px; }
-    .license-field label { font-size: 11px; color: var(--text-secondary); font-weight: 500; }
+    .license-field label { font-size: 12px; color: var(--text-secondary); font-weight: 500; }
     .license-field input {
       border: 1px solid var(--border-hover); border-radius: var(--radius-sm);
       padding: 8px 10px; font-size: 12px; background: var(--bg-card);
@@ -494,7 +490,7 @@
     .update-close:hover { color: var(--text-primary); background: var(--bg-card-hover); }
     .update-body { padding: 10px 16px 4px; display: flex; flex-direction: column; gap: 8px; }
     .update-body p { font-size: 12px; color: var(--text-primary); line-height: 1.6; }
-    .update-body small { font-size: 11px; color: var(--text-tertiary); line-height: 1.55; display: block; }
+    .update-body small { font-size: 12px; color: var(--text-tertiary); line-height: 1.55; display: block; }
     .update-footer { display: flex; align-items: center; gap: 8px; padding: 12px 16px 14px; flex-wrap: wrap; }
     .update-footer-spacer { flex: 1; }
     .update-footer button {
@@ -511,7 +507,7 @@
     .toast {
       position: fixed; left: 50%; bottom: 52px; transform: translateX(-50%); z-index: 90;
       max-width: min(90vw, 440px); padding: 10px 14px; text-align: center;
-      font-size: 12.5px; line-height: 1.5; color: var(--text-primary);
+      font-size: 13px; line-height: 1.5; color: var(--text-primary);
       background: var(--glass-panel-a); border: 1px solid var(--glass-hairline);
       border-radius: 10px; box-shadow: var(--glass-shadow);
       backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));

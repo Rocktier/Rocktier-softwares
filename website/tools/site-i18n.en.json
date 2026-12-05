@@ -78,7 +78,6 @@
     "about.cta.button": "Get updates",
     "cad.title": "Look at DWG. Not at a subscription.",
     "cad.sub": "Rocktier CAD Viewer opens DWG and DXF files in seconds on Windows and macOS. No AutoCAD, no license server, no cloud. {p1} once.",
-    "cad.ctaPrice": "One-time {p1}",
     "reel.title": "Details, not mockups.",
     "reel.sub": "Every image here is a crop of the shipping build, shown close to the size it renders on your screen.",
     "reel.cad-viewer.1": "Drawn to scale, still readable",
@@ -147,8 +146,6 @@
     "changelog.h2.9": "Rocktier Compressor",
     "cp.title": "Shrink PDFs, images and Office files.",
     "cp.sub": "Rocktier Compressor compresses PDF, Office files and images to a target size on your own machine, in batches.",
-    "cp.ctaPrice": "One-time {p1}",
-    "cp.ctaGhost": "See the features",
     "reel.compressor.1": "Seven files, seven verdicts",
     "reel.compressor.1b": "1.2 MB to 333 KB, 484 KB to 103 KB, a PDF that lost a quarter of its weight, and one file honestly reported as already optimized.",
     "reel.compressor.2": "A profile, not a set of sliders",
@@ -239,11 +236,6 @@
     "fb.after4": "We cannot promise every report lands in the next release. We can promise we will not quietly drop it, and that we will tell you if we decide not to do it.",
     "hero.title": "Small tools that stay local.",
     "hero.sub": "Eight small tools for Windows and macOS. They run on your machine, keep your files there, and start at {p1} once.",
-    "hero.ctaGhost": "See the tools",
-    "spec.f1": "Eight tools",
-    "spec.f2": "Windows + macOS",
-    "spec.f3": "No accounts",
-    "spec.f4": "7-day free trial",
     "products.title": "Eight tools, one machine, nothing sent anywhere.",
     "idx.priceNote": "Prices in USD · one-time",
     "idx.platform": "Win · macOS",
@@ -305,8 +297,7 @@
     "lic.noteFamily": "Keep this code safe. It is tied to your purchase and unlocks all eight apps forever. That includes digital signing in Rocktier PDF from 1.1.0.",
     "dev.note": "A code works on up to 3 computers. If you reinstalled or replaced your machine, release the old one here.",
     "md.title": "Double-click a .md. It just opens.",
-    "md.sub": "Rocktier Markdown opens Markdown files straight from Finder, File Explorer or the Dock. No project to create, no plugin to install, no account. Your notes stay as plain .md files on your device.",
-    "md.ctaPrice": "One-time {p1}",
+    "md.sub": "Open .md files straight from Finder or Explorer. No project, no plugin, no account. Your notes stay plain .md on your device.",
     "md.open.title": "One file, three steps, no setup.",
     "md.open.sub": "Rocktier Markdown registers eight Markdown extensions on macOS and Windows. Double-click one and the typeset document is on screen.",
     "md.open.s1t": "Install once",
@@ -339,7 +330,7 @@
     "md.q4.a": "Not for writing, reading or exporting: those work fully offline, on a plane, a train, or a cabin in the woods. You do need a connection to activate a license and to check for the latest version; the app never does either on its own. Every request is listed on our privacy page.",
     "md.read.title": "More on Markdown files",
     "ocr.title": "You scanned it. Now search it.",
-    "ocr.sub": "Rocktier OCR reads scanned PDFs on your own machine and writes an invisible, searchable text layer into a copy that still looks exactly like the scan. Windows and macOS; 7-day free trial, {p1} once.",
+    "ocr.sub": "Turn scanned PDFs into searchable files on your own machine, with no upload. Windows and macOS; 7-day free trial, {p1} once.",
     "reel.ocr.1": "One file, three formats",
     "reel.ocr.1b": "A scan or a single image, PDF, PNG or JPG. Pages that already carry text are skipped and never overwritten.",
     "reel.ocr.2": "The result, counted",
@@ -383,7 +374,7 @@
     "openmd.offlineTitle": "Do you need to upload it anywhere?",
     "openmd.offlineBody": "No. Opening, reading and exporting a .md file all happen on your device. Rocktier Markdown has no account and no cloud, and the file itself never leaves the folder you chose.",
     "pd.title": "Your PDF never leaves your machine.",
-    "pd.sub": "Merge, split, redact, compress, fill forms and sign PDFs offline on Windows and macOS: then export the result to Markdown. No upload, no account, no tracking.",
+    "pd.sub": "Merge, split, redact, compress and sign PDFs offline on Windows and macOS. No upload, no account, no tracking.",
     "pd.f.title": "Everything a PDF needs. Nothing it doesn't.",
     "pd.f1.t": "Rearrange pages",
     "pd.f1.b": "Merge and split documents, rotate either way, delete or extract pages, and undo any of it.",
@@ -426,8 +417,7 @@
     "pd.cardWrite": "A rich-text editor for long documents.",
     "pd.cardCompressor": "Shrink large PDFs for sharing.",
     "webp.title": "WebP, without the web.",
-    "webp.sub": "Rocktier Pic2WebP turns JPGs, PNGs and more into WebP on Windows and macOS: smaller files at the same quality, batch it, and never upload a single image. {p1} once, no subscription.",
-    "webp.ctaPrice": "One-time {p1}",
+    "webp.sub": "Turn JPGs and PNGs into smaller WebP files, in batches, on Windows and macOS. No uploads. {p1} once, no subscription.",
     "reel.pic2webp.1": "The saving, per file",
     "reel.pic2webp.1b": "Five photos, five answers: minus 66 to 67 percent, with the old and new weight on every card.",
     "reel.pic2webp.2": "One card, measured",
@@ -694,7 +684,6 @@
     "vs.ctaLead": "No account and no tracking. Rocktier PDF can be tried for 7 days without a card.",
     "wr.title": "The long form, undisturbed.",
     "wr.sub": "Rocktier Write is a distraction-free editor for manuscripts and long documents on Windows and macOS: everything stays on your machine. 7-day free trial, {p1} once.",
-    "wr.ctaPrice": "One-time {p1}",
     "reel.write.1": "The page is the interface",
     "reel.write.1b": "Times New Roman, double spaced, one-inch margins. No panels competing with the text, and what you see is what prints.",
     "reel.write.2": "Rich, edit, preview",
@@ -1153,7 +1142,6 @@
     "cad-viewer::cad.title": "cad.title",
     "cad-viewer::cad.sub": "cad.sub",
     "cad-viewer::cad.ctaDl": "cp.ctaDl",
-    "cad-viewer::cad.ctaPrice": "cad.ctaPrice",
     "cad-viewer::reel.title": "reel.title",
     "compressor::reel.title": "reel.title",
     "journal::reel.title": "reel.title",
@@ -1349,8 +1337,6 @@
     "compressor::cp.title": "cp.title",
     "compressor::cp.sub": "cp.sub",
     "compressor::cp.ctaDl": "cp.ctaDl",
-    "compressor::cp.ctaPrice": "cp.ctaPrice",
-    "compressor::cp.ctaGhost": "cp.ctaGhost",
     "compressor::reel.compressor.1": "reel.compressor.1",
     "compressor::reel.compressor.1b": "reel.compressor.1b",
     "compressor::reel.compressor.2": "reel.compressor.2",
@@ -1480,11 +1466,6 @@
     "index::hero.title": "hero.title",
     "index::hero.sub": "hero.sub",
     "index::hero.ctaPrimary": "cp.ctaDl",
-    "index::hero.ctaGhost": "hero.ctaGhost",
-    "index::spec.f1": "spec.f1",
-    "index::spec.f2": "spec.f2",
-    "index::spec.f3": "spec.f3",
-    "index::spec.f4": "spec.f4",
     "index::products.title": "products.title",
     "index::idx.priceNote": "idx.priceNote",
     "index::idx.platform": "idx.platform",
@@ -1511,8 +1492,6 @@
     "journal::jr.title": "jr.title",
     "journal::jr.sub": "jr.sub",
     "journal::jr.ctaDl": "cp.ctaDl",
-    "journal::jr.ctaPrice": "cp.ctaPrice",
-    "journal::jr.ctaGhost": "cp.ctaGhost",
     "journal::jr.maintenance": "jr.maintenance",
     "journal::reel.journal.1": "reel.journal.1",
     "journal::reel.journal.1b": "reel.journal.1b",
@@ -1557,7 +1536,6 @@
     "markdown::md.title": "md.title",
     "markdown::md.sub": "md.sub",
     "markdown::md.ctaDl": "cp.ctaDl",
-    "markdown::md.ctaPrice": "md.ctaPrice",
     "markdown::md.open.title": "md.open.title",
     "markdown::md.open.sub": "md.open.sub",
     "markdown::md.open.s1t": "md.open.s1t",
@@ -1599,7 +1577,6 @@
     "ocr::ocr.title": "ocr.title",
     "ocr::ocr.sub": "ocr.sub",
     "ocr::ocr.ctaDl": "cp.ctaDl",
-    "ocr::ocr.ctaPrice": "cad.ctaPrice",
     "ocr::reel.ocr.1": "reel.ocr.1",
     "ocr::reel.ocr.1b": "reel.ocr.1b",
     "ocr::reel.ocr.2": "reel.ocr.2",
@@ -1651,7 +1628,6 @@
     "pdf::pd.title": "pd.title",
     "pdf::pd.sub": "pd.sub",
     "pdf::pd.ctaDl": "cp.ctaDl",
-    "pdf::pd.ctaPrice": "cp.ctaPrice",
     "pdf::pd.f.title": "pd.f.title",
     "pdf::pd.f1.t": "pd.f1.t",
     "pdf::pd.f1.b": "pd.f1.b",
@@ -1702,7 +1678,6 @@
     "pic2webp::webp.title": "webp.title",
     "pic2webp::webp.sub": "webp.sub",
     "pic2webp::webp.ctaDl": "cp.ctaDl",
-    "pic2webp::webp.ctaPrice": "webp.ctaPrice",
     "pic2webp::reel.pic2webp.1": "reel.pic2webp.1",
     "pic2webp::reel.pic2webp.1b": "reel.pic2webp.1b",
     "pic2webp::reel.pic2webp.2": "reel.pic2webp.2",
@@ -1996,7 +1971,6 @@
     "write::wr.title": "wr.title",
     "write::wr.sub": "wr.sub",
     "write::wr.ctaDl": "cp.ctaDl",
-    "write::wr.ctaPrice": "wr.ctaPrice",
     "write::reel.write.1": "reel.write.1",
     "write::reel.write.1b": "reel.write.1b",
     "write::reel.write.2": "reel.write.2",
@@ -2031,9 +2005,6 @@
     "cad.sub": [
       "$14.99"
     ],
-    "cad.ctaPrice": [
-      "$14.99"
-    ],
     "cad-viewer.p.line": [
       "$14.99",
       "$29.99"
@@ -2044,9 +2015,6 @@
     ],
     "cad.p.buy": [
       "$14.99"
-    ],
-    "cp.ctaPrice": [
-      "$9.99"
     ],
     "co.p.buy": [
       "$9.99"
@@ -2095,9 +2063,6 @@
       "$4.99",
       "$14.99"
     ],
-    "md.ctaPrice": [
-      "$6.99"
-    ],
     "ocr.sub": [
       "$14.99"
     ],
@@ -2108,9 +2073,6 @@
       "$9.99"
     ],
     "webp.sub": [
-      "$4.99"
-    ],
-    "webp.ctaPrice": [
       "$4.99"
     ],
     "webp.q3.a": [
@@ -2137,9 +2099,6 @@
       "$4.99"
     ],
     "wr.sub": [
-      "$12.99"
-    ],
-    "wr.ctaPrice": [
       "$12.99"
     ]
   },
@@ -2214,7 +2173,6 @@
       "cad.title": "Look at DWG. Not at a subscription.",
       "cad.sub": "Rocktier CAD Viewer opens DWG and DXF files in seconds on Windows and macOS. No AutoCAD, no license server, no cloud. $14.99 once.",
       "cad.ctaDl": "Download",
-      "cad.ctaPrice": "One-time $14.99",
       "reel.title": "Details, not mockups.",
       "reel.sub": "Every image here is a crop of the shipping build, shown close to the size it renders on your screen.",
       "reel.cad-viewer.1": "Drawn to scale, still readable",
@@ -2320,8 +2278,6 @@
       "cp.title": "Shrink PDFs, images and Office files.",
       "cp.sub": "Rocktier Compressor compresses PDF, Office files and images to a target size on your own machine, in batches.",
       "cp.ctaDl": "Download",
-      "cp.ctaPrice": "One-time $9.99",
-      "cp.ctaGhost": "See the features",
       "reel.title": "Details, not mockups.",
       "reel.sub": "Every image here is a crop of the shipping build, shown close to the size it renders on your screen.",
       "reel.compressor.1": "Seven files, seven verdicts",
@@ -2527,11 +2483,6 @@
       "hero.title": "Small tools that stay local.",
       "hero.sub": "Eight small tools for Windows and macOS. They run on your machine, keep your files there, and start at $4.99 once.",
       "hero.ctaPrimary": "Download",
-      "hero.ctaGhost": "See the tools",
-      "spec.f1": "Eight tools",
-      "spec.f2": "Windows + macOS",
-      "spec.f3": "No accounts",
-      "spec.f4": "7-day free trial",
       "products.title": "Eight tools, one machine, nothing sent anywhere.",
       "idx.priceNote": "Prices in USD · one-time",
       "products.pdf": "Read, search, merge, encrypt, compress and sign PDFs, offline.",
@@ -2591,8 +2542,6 @@
       "jr.title": "A private diary. Encrypted. Offline. Yours alone.",
       "jr.sub": "Rocktier Journal keeps each day on your own machine and encrypts it with AES-256-GCM before it touches the disk. No cloud, no account.",
       "jr.ctaDl": "Download",
-      "jr.ctaPrice": "One-time $9.99",
-      "jr.ctaGhost": "See the features",
       "jr.maintenance": "Maintenance mode: Rocktier Journal receives security and data-integrity fixes only. Existing vaults and backups keep working.",
       "reel.title": "Details, not mockups.",
       "reel.sub": "Every image here is a crop of the shipping build, shown close to the size it renders on your screen.",
@@ -2692,9 +2641,8 @@
       "nav.changelog": "Changelog",
       "nav.download": "Download",
       "md.title": "Double-click a .md. It just opens.",
-      "md.sub": "Rocktier Markdown opens Markdown files straight from Finder, File Explorer or the Dock. No project to create, no plugin to install, no account. Your notes stay as plain .md files on your device.",
+      "md.sub": "Open .md files straight from Finder or Explorer. No project, no plugin, no account. Your notes stay plain .md on your device.",
       "md.ctaDl": "Download",
-      "md.ctaPrice": "One-time $6.99",
       "md.open.title": "One file, three steps, no setup.",
       "md.open.sub": "Rocktier Markdown registers eight Markdown extensions on macOS and Windows. Double-click one and the typeset document is on screen.",
       "md.open.s1t": "Install once",
@@ -2773,9 +2721,8 @@
       "nav.changelog": "Changelog",
       "nav.download": "Download",
       "ocr.title": "You scanned it. Now search it.",
-      "ocr.sub": "Rocktier OCR reads scanned PDFs on your own machine and writes an invisible, searchable text layer into a copy that still looks exactly like the scan. Windows and macOS; 7-day free trial, $14.99 once.",
+      "ocr.sub": "Turn scanned PDFs into searchable files on your own machine, with no upload. Windows and macOS; 7-day free trial, $14.99 once.",
       "ocr.ctaDl": "Download",
-      "ocr.ctaPrice": "One-time $14.99",
       "reel.title": "Details, not mockups.",
       "reel.sub": "Every image here is a crop of the shipping build, shown close to the size it renders on your screen.",
       "reel.ocr.1": "One file, three formats",
@@ -2883,9 +2830,8 @@
       "nav.changelog": "Changelog",
       "nav.download": "Download",
       "pd.title": "Your PDF never leaves your machine.",
-      "pd.sub": "Merge, split, redact, compress, fill forms and sign PDFs offline on Windows and macOS: then export the result to Markdown. No upload, no account, no tracking.",
+      "pd.sub": "Merge, split, redact, compress and sign PDFs offline on Windows and macOS. No upload, no account, no tracking.",
       "pd.ctaDl": "Download",
-      "pd.ctaPrice": "One-time $9.99",
       "pd.f.title": "Everything a PDF needs. Nothing it doesn't.",
       "pd.f1.t": "Rearrange pages",
       "pd.f1.b": "Merge and split documents, rotate either way, delete or extract pages, and undo any of it.",
@@ -2964,9 +2910,8 @@
       "nav.changelog": "Changelog",
       "nav.download": "Download",
       "webp.title": "WebP, without the web.",
-      "webp.sub": "Rocktier Pic2WebP turns JPGs, PNGs and more into WebP on Windows and macOS: smaller files at the same quality, batch it, and never upload a single image. $4.99 once, no subscription.",
+      "webp.sub": "Turn JPGs and PNGs into smaller WebP files, in batches, on Windows and macOS. No uploads. $4.99 once, no subscription.",
       "webp.ctaDl": "Download",
-      "webp.ctaPrice": "One-time $4.99",
       "reel.title": "Details, not mockups.",
       "reel.sub": "Every image here is a crop of the shipping build, shown close to the size it renders on your screen.",
       "reel.pic2webp.1": "The saving, per file",
@@ -3440,7 +3385,6 @@
       "wr.title": "The long form, undisturbed.",
       "wr.sub": "Rocktier Write is a distraction-free editor for manuscripts and long documents on Windows and macOS: everything stays on your machine. 7-day free trial, $12.99 once.",
       "wr.ctaDl": "Download",
-      "wr.ctaPrice": "One-time $12.99",
       "reel.title": "Details, not mockups.",
       "reel.sub": "Every image here is a crop of the shipping build, shown close to the size it renders on your screen.",
       "reel.write.1": "The page is the interface",

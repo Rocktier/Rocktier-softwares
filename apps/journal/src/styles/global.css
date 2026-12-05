@@ -95,9 +95,7 @@ body {
   align-items: center;
   gap: 12px;
   padding: 48px 40px;
-  border-radius: var(--radius-md);
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  /* 2026-12-05：锁屏不再居中套一张卡片。靠留白、字阶与顶栏呼吸灯表达私密感。 */
   /* 2026-11-25 真机（800×600 = 窗口最小尺寸）实测：320px 卡片配 40px 内边距，
      输入框只剩 240px，占位提示被硬切成「Hint question (e.g. First pet's」
      「Old vault's hint answer (requ」——没有省略号，看着像坏掉。
@@ -110,15 +108,6 @@ body {
 /* 占位提示超宽时给省略号，别硬切（WebKit 对 input 的 placeholder 支持） */
 .lock-input::placeholder {
   text-overflow: ellipsis;
-}
-
-.brand-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--red);
-  /* Journal 锁屏/初始化页签名点：使用 tokens.css 的慢呼吸曲线 */
-  animation: dot-breath-idle 4s var(--ease) infinite;
 }
 
 .lock-title {
@@ -135,7 +124,7 @@ body {
 }
 
 .lock-tagline {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
   margin-top: 4px;
   margin-bottom: 20px;
@@ -193,7 +182,7 @@ body {
   background: none;
   border: none;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
   /* 24px 命中区（2026-10-16 UX 审计实测 20px 高） */
   padding: 7px 0;
@@ -233,8 +222,7 @@ body {
 .password-strength-fill.strong { background: var(--success); }
 
 .password-strength-label {
-  font-size: 10px;
-  text-transform: uppercase;
+  font-size: 12px;
   letter-spacing: 0.1em;
   min-width: 48px;
   text-align: right;
@@ -396,7 +384,7 @@ body {
 
 .sidebar-tagline {
   padding: 0 20px 12px;
-  font-size: 10px;
+  font-size: 12px;
   /* 抽屉玻璃上 tertiary 只有 3.4-3.6:1（verify-glass-contrast 红线）→ 提到 secondary */
   color: var(--text-secondary);
   letter-spacing: 0.05em;
@@ -424,7 +412,7 @@ body {
   font-size: 13px;
   cursor: pointer;
   text-align: left;
-  /* 规范 §10：时长只用 --dur-*，缓动只用 --ease；不写 transition: all */
+  /* 规范 §10：时长只用 --dur-*，缓动只用 --ease；过渡属性逐项写明，不用 all 简写 */
   transition: background-color var(--dur-hover) var(--ease),
               color var(--dur-hover) var(--ease);
 }
@@ -684,7 +672,7 @@ body {
 }
 
 .editor-wordcount {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
 }
@@ -693,7 +681,7 @@ body {
   /* 右侧组（状态、错误、删除）整体靠 auto 外边距推右 —— 删除按钮
      出现/消失时状态文字不跳位。 */
   margin-left: auto;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
   min-width: 120px;
@@ -817,7 +805,7 @@ body {
 /* 原 font-family: Georgia —— 家族字体只有 Geist 一套，斜体由浏览器合成 */
 .tb-icon.italic { font-style: italic; font-size: 13px; font-family: var(--font); }
 .tb-icon.strike { text-decoration: line-through; font-size: 13px; }
-.tb-icon.mono { font-family: ui-monospace, monospace; font-size: 11px; }
+.tb-icon.mono { font-family: ui-monospace, monospace; font-size: 12px; }
 .tb-icon.link { font-size: 14px; }
 
 .tb-divider {
@@ -966,7 +954,7 @@ body {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--red);
+  background: var(--text-primary);
 }
 
 /* ============ Calendar ============ */
@@ -1037,10 +1025,9 @@ body {
 
 .calendar-day-name {
   text-align: center;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
   padding: 6px 0;
-  text-transform: uppercase;
   letter-spacing: 0.1em;
 }
 
@@ -1189,13 +1176,13 @@ body {
   cursor: not-allowed;
 }
 
-/* 情绪日历 → 密度红点热力图（7E Phase 1）：有数据红点、无数据空，
-   红色随记录字数加深；--dot（0.55 白）保留给密码强度等强信号位 */
+/* 情绪日历 → 密度热力图（2026-12-05 改中性）：全屏唯一红点是顶栏呼吸灯，
+   这里改用中性点 + 透明度表示记录密度；密码强度仍用语义色。 */
 .calendar-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--red);
+  background: var(--text-secondary);
   opacity: 0.35;
 }
 
@@ -1298,10 +1285,7 @@ body {
   min-height: 280px;
   padding: 40px 24px;
   text-align: center;
-  border-radius: var(--radius-md);
-  background-color: var(--bg-card);
-  background-image: var(--dot-pattern);
-  background-size: var(--dot-size) var(--dot-size);
+  /* 2026-12-05：空态去掉点阵卡片盒，只用字体尺度与留白。 */
 }
 
 .timeline-empty .placeholder {
@@ -1337,32 +1321,36 @@ body {
 .timeline-entries {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 0;
 }
 
+/* 2026-12-05：时间轴改 1px 发丝分隔 + 悬停微上浮，不再每条一张圆角卡。 */
 .timeline-entry {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  border: 1px solid transparent;
-  background: var(--bg-card);
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
   cursor: pointer;
   transition: background-color var(--dur-hover) var(--ease),
-              border-color var(--dur-hover) var(--ease);
+              transform var(--dur-hover) var(--ease);
   text-align: left;
   color: var(--text-primary);
   font-size: 13px;
 }
+.timeline-entry:last-child {
+  border-bottom: 0;
+}
 
 .timeline-entry:hover {
   background: var(--bg-card-hover);
-  border-color: var(--border);
+  transform: translateY(-1px);
 }
 
 .timeline-entry.today {
-  border-color: var(--accent);
+  box-shadow: inset 2px 0 var(--accent);
 }
 
 .timeline-entry.has-images {
@@ -1393,7 +1381,7 @@ body {
 }
 
 .timeline-entry-words {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
 }
 
@@ -1554,7 +1542,7 @@ body {
 }
 
 .search-result-words {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
 }
 
@@ -1569,7 +1557,7 @@ body {
 }
 
 .search-note {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
   margin-top: 24px;
   padding: 8px 12px;
@@ -1624,7 +1612,7 @@ body {
 }
 
 .settings-export-msg {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
   white-space: nowrap;
 }
@@ -1758,7 +1746,7 @@ body {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 12px;
   padding: 5px 10px;
   cursor: pointer;
   white-space: nowrap;
@@ -1867,8 +1855,7 @@ body {
 
 .license-header h3 {
   margin: 0;
-  font-size: 11px;
-  text-transform: uppercase;
+  font-size: 12px;
   letter-spacing: 0.08em;
   color: var(--text-primary);
   font-weight: 600;
@@ -1907,7 +1894,7 @@ body {
 }
 
 .license-field label {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
 }
 
@@ -2010,8 +1997,7 @@ body {
 
 .update-header h3 {
   margin: 0;
-  font-size: 11px;
-  text-transform: uppercase;
+  font-size: 12px;
   letter-spacing: 0.08em;
   color: var(--text-primary);
   font-weight: 600;

@@ -69,7 +69,7 @@
   --accent: #005CC4;
   --on-accent: #ffffff;
   /* 字标 tile 两种主题都保持深色（匹配 Dock 图标），故 letters/badge 仍为白 */
-  --brand-dot: #181818;
+  --wordmark-dot: #181818;
   --focus-ring: rgba(0, 92, 196, 0.85);
   --head-bg: rgba(255, 255, 255, 0.85);
   --selection: rgba(0, 102, 214, 0.20);
@@ -212,7 +212,7 @@ body {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--brand-dot);
+  background: var(--wordmark-dot);
   margin-left: 5px;
   vertical-align: 1px;
 }
@@ -222,7 +222,6 @@ body {
   font-weight: 600;
   font-size: 0.72rem;
   letter-spacing: 0.22em;
-  text-transform: uppercase;
   font-family: var(--mono);
   margin-left: 2px;
   padding-left: 12px;
@@ -319,7 +318,7 @@ body {
   align-items: center;
   gap: 6px;
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text3);
 }
 .units b {
@@ -540,7 +539,6 @@ body {
 
 .eyebrow {
   letter-spacing: 0.22em;
-  text-transform: uppercase;
   font-size: 0.72rem;
   font-weight: 600;
   color: var(--text3);
@@ -561,7 +559,7 @@ body {
   width: 0.18em;
   height: 0.18em;
   border-radius: 50%;
-  background: var(--red);
+  background: var(--wordmark-dot);
   margin-left: 0.1em;
 }
 
@@ -590,7 +588,6 @@ body {
   font-family: var(--mono);
   font-size: 0.68rem;
   letter-spacing: 0.18em;
-  text-transform: uppercase;
   color: var(--text3);
   margin-bottom: 2px;
 }
@@ -673,9 +670,9 @@ body {
 
 .progress-fill {
   height: 100%;
-  background: var(--red);
+  background: var(--text-secondary);
   border-radius: var(--radius-pill);
-  transition: width 0.15s linear;
+  transition: width var(--dur-state) var(--ease);
 }
 
 .overlay-pct {
@@ -734,7 +731,7 @@ body {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--red);
+  background: var(--warning);
   flex: none;
 }
 .toast span {
@@ -785,7 +782,7 @@ body {
   padding: 5px 14px;
   min-height: 28px;
   cursor: pointer;
-  transition: background 0.2s, border-color 0.2s, color 0.2s;
+  transition: background-color var(--dur-state) var(--ease), border-color var(--dur-state) var(--ease), color var(--dur-state) var(--ease);
 }
 .toast-btn:hover {
   background: var(--card-hover);
@@ -827,7 +824,6 @@ body {
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.2em;
-  text-transform: uppercase;
   font-family: var(--mono);
   color: var(--text2);
   display: flex;
@@ -990,13 +986,8 @@ body {
   gap: 6px;
 }
 
-.status-red {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--red);
-  flex: none;
-}
+/* 红色状态点已按 §5.2 废止：全屏唯一红点是顶栏呼吸灯。
+   原 .status-red 无调用点，2026-12-05 连同规则一并删除。 */
 
 /* 中性状态点：非错误的常态指示（布局名、加载进度）。红色留给真错误态。 */
 .status-dot {
@@ -1028,7 +1019,8 @@ body {
   border-radius: var(--radius-pill);
   padding: 7px 18px;
   font-family: var(--mono);
-  font-size: 0.74rem;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--text2);
   z-index: 15;
   display: flex;
@@ -1044,7 +1036,7 @@ body {
 }
 
 .measure-note {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text3);
   white-space: nowrap;
 }
@@ -1245,7 +1237,7 @@ body {
   font-size: 0.75rem;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.2s, border-color 0.2s, color 0.2s;
+  transition: background-color var(--dur-state) var(--ease), border-color var(--dur-state) var(--ease), color var(--dur-state) var(--ease);
 }
 .pill-btn:hover {
   background: var(--card-hover);
