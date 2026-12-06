@@ -22,6 +22,25 @@ pub fn init_license_dir(dir: std::path::PathBuf) {
     let _ = LICENSE_DIR.set(dir);
 }
 
+/// 试用记录用的 app_key。生产恒为 [`crate::APP_KEY`]。
+///
+/// 为什么要留一个可替换的口子：`trial::effective_start` 取**主存储与副存储
+/// 的更早者**，副存储（macOS 的 `com.rocktier.<key>.trial.plist` / Windows
+/// 的 `HKCU\...`）是按 `app_key` 找的。某台机器上若已经跑过本 App，那份
+/// 真实起点会把闸门单测按在「过期」上 —— 测试就不再是在验逻辑，而是在
+/// 读这台机器的历史。单元测试改成喂一个隔离键，副存储里自然没有条目，
+/// 判定回到主存储，测试才真的确定。
+static TRIAL_KEY: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+
+fn trial_key() -> &'static str {
+    TRIAL_KEY.get().copied().unwrap_or(crate::APP_KEY)
+}
+
+#[cfg(test)]
+fn use_trial_key(key: &'static str) {
+    let _ = TRIAL_KEY.set(key);
+}
+
 /// 供闸门发事件用。setup 注入；即使没注入也照样能拦截，只是界面不会自动弹窗。
 static APP_HANDLE: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
 
@@ -50,7 +69,7 @@ fn current_license() -> crate::license::Status {
        家族内唯一，避免两个产品的副存储互相覆盖。 */
     let started = crate::trial::ensure_started(
         dir,
-        crate::APP_KEY,
+        trial_key(),
         now,
         &crate::trial::machine_fingerprint(),
     );
@@ -301,15 +320,22 @@ mod tests {
         if LICENSE_DIR.set(dir.clone()).is_err() {
             panic!("LICENSE_DIR 已被其他测试设置，闸门测试无法控制状态目录");
         }
+        /* 副存储隔离。这条用例原来在本机必红：`effective_start` 取主存储与副存储
+           的更早者，而本机 plist/注册表里存着上一次真实试用的起点（2026-10-28），
+           比这里写进去的「现在」早得多 —— 于是不管用例写什么，算出来都是过期。
+           喂一个隔离 key，副存储里没有条目，判定就只由下面两次写入决定。 */
+        use_trial_key("rt-unit-cad-viewer-gate");
 
         // 试用期第一天：写操作放行。
         let now = now_secs();
-        // 文件名即 trial.rs 的 STATE_FILE（模块私有常量，这里按值写）。
-        std::fs::write(dir.join("state.bin"), now.to_string()).unwrap();
+        // 文件名即 trial.rs 的 STATE_FILE（模块私有常量，这里按值写）；内容用
+        // `<时间戳>|<指纹>` 的现行格式，指纹按本机取，与运行时读到的一致。
+        let record = |ts: i64| format!("{ts}|{}", crate::trial::machine_fingerprint());
+        std::fs::write(dir.join("state.bin"), record(now)).unwrap();
         assert_eq!(ensure_write_allowed(), Ok(()), "试用期内写操作必须放行");
 
         // 把试用起始时间改到 30 天前：状态 = Expired，必须被拦，错误码固定。
-        std::fs::write(dir.join("state.bin"), (now - 30 * 86_400).to_string()).unwrap();
+        std::fs::write(dir.join("state.bin"), record(now - 30 * 86_400)).unwrap();
         let err = ensure_write_allowed().unwrap_err();
         assert!(
             err.contains("LICENSE_EXPIRED"),

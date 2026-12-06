@@ -60,8 +60,77 @@ export function syncCanvasSize(canvas: HTMLCanvasElement, dpr: number): void {
 }
 
 /**
+ * The family stack used when the drawing asks for nothing.
+ *
+ * Uses the system stack so CJK content renders correctly.
+ */
+export const DEFAULT_FONT_STACK =
+  '"Geist", -apple-system, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+
+/** CJK fallbacks per style class, both platforms, in priority order. */
+const SANS_TAIL = '"PingFang SC", "Heiti SC", "Microsoft YaHei", "SimHei", sans-serif';
+const SERIF_TAIL = '"Songti SC", "STSong", "SimSun", "NSimSun", serif';
+const KAI_TAIL = '"Kaiti SC", "STKaiti", "KaiTi", "KaiTi_GB2312", serif';
+const ROUND_TAIL = '"Yuanti SC", "STYuanti", "YouYuan", "Microsoft YaHei", sans-serif';
+const FANG_TAIL = '"Fangsong SC", "STFangsong", "FangSong", "FangSong_GB2312", serif';
+
+/**
+ * AutoCAD font name → CSS family list.
+ *
+ * Chinese plans name the font they were drawn with (`\fNSimSun|b0|i0|c134|p49;`)
+ * and expect the glyphs to match: a 宋体 note and a 黑体 title are different
+ * weights of meaning, not decoration.  The named family goes first so a machine
+ * that actually has it wins; the tail is the closest family the *other*
+ * platform ships, because e.g. macOS has no SimSun and Windows has no Songti SC.
+ *
+ * SHX stroke fonts (`txt`, `simplex`, `romans`, `hztxt`, `gbenor`) have no
+ * system equivalent — their name simply misses and the sans tail draws them,
+ * which is what AutoCAD's own TTF fallback does.
+ */
+export function fontStack(name?: string): string {
+  if (!name) return DEFAULT_FONT_STACK;
+  // `@SimHei` is the vertical-writing variant; the `@` is a layout prefix, not
+  // part of the family.  Extensions appear when the name came from a style.
+  // Only letters, digits, spaces and the three separators a family name may
+  // contain survive: a stray `;` or `:` would turn the whole `ctx.font` value
+  // into a parse error, and canvas keeps the previous font without saying so.
+  const family = name
+    .trim()
+    .replace(/^@+/, "")
+    .replace(/\.(shx|ttf|ttc|otf)$/i, "")
+    .replace(/[^\p{L}\p{N} ._-]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!family) return DEFAULT_FONT_STACK;
+  const key = family.toLowerCase().replace(/[\s_.-]/g, "");
+  const tail = /kai|楷/.test(key)
+    ? KAI_TAIL
+    : /fangsong|仿宋/.test(key)
+      ? FANG_TAIL
+      : /youyuan|yuanti|圆/.test(key)
+        ? ROUND_TAIL
+        : /sun|song|宋|ming|明朝/.test(key)
+          ? SERIF_TAIL
+          : /hei|黑|yahei|pingfang|gothic/.test(key)
+            ? SANS_TAIL
+            : SANS_TAIL;
+  return `"${family}", ${tail}`;
+}
+
+/** `fontStack` is called per text item; families repeat heavily, so memoise. */
+const stackCache = new Map<string, string>();
+
+function memoStack(name: string): string {
+  const s = fontStack(name);
+  // Drawings name a handful of families; the cap only guards against a file
+  // that generates a unique name per label.
+  if (stackCache.size > 64) stackCache.clear();
+  stackCache.set(name, s);
+  return s;
+}
+
+/**
  * Renders text entities on a 2D canvas overlay above the WebGL canvas.
- * Uses the system font stack so CJK content renders correctly.
  */
 export function drawTexts(
   ctx: CanvasRenderingContext2D,
@@ -109,7 +178,8 @@ export function drawTexts(
     const fill =
       opts.mono || item.a === 0 ? opts.autoColor : `rgb(${item.r},${item.g},${item.b})`;
     ctx.fillStyle = fill;
-    ctx.font = `${hPx.toFixed(2)}px "Geist", -apple-system, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
+    const family = item.font ? stackCache.get(item.font) ?? memoStack(item.font) : DEFAULT_FONT_STACK;
+    ctx.font = `${hPx.toFixed(2)}px ${family}`;
 
     let { ha, va } = item;
     let rot = item.rot;

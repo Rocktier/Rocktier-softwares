@@ -9,7 +9,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "node --test tests/format-snap.test.mjs",
+    "test": "node --test tests/format-snap.test.mjs tests/measure.test.mjs tests/text-font.test.mjs",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",

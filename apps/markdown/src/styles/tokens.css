@@ -784,11 +784,14 @@
   flex: none;
 }
 
+/* 18px 光晕里的 7px 点在几何上是居中的（左右各 5.5px），但 5.5 在 125%
+   这类非整数缩放下只能落在半个设备像素上，左右抗锯齿覆盖不等 —— 看到的就是
+   「点没在光晕里居中」（2026-12-07 Windows 实测）。改成与光晕同尺寸的盒子、
+   用径向渐变画那 7px：圆心永远是同一个盒子的中心，任何 DPI 都同心。 */
 .breath-lamp-core {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--red);
+  width: 18px;
+  height: 18px;
+  background: radial-gradient(circle at center, var(--red) 0 3.5px, transparent 3.5px);
   animation: dot-breath-idle 4s var(--ease) infinite;
 }
 

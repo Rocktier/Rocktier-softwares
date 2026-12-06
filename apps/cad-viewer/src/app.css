@@ -826,6 +826,10 @@ body {
 .toast-close {
   flex: none;
   align-self: flex-start;
+  /* 卡片整体 pointer-events:none，只有 .toast-btn 没放开。关闭键是 .ghost，
+     漏了这一句就点不动 —— 2026-12-07 用户实测：打开不存在的文件，错误卡
+     右下角 ✕ 按了没反应，只能靠「打开其他图纸」或重开 App 脱身。 */
+  pointer-events: auto;
 }
 
 /* ---------------- layers panel ---------------- */

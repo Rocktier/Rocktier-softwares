@@ -37,6 +37,11 @@ pub struct TextItem {
     pub ha: u8,
     /// 0 baseline, 1 bottom, 2 middle, 3 top.
     pub va: u8,
+    /// Font family the entity asked for (`MTEXT \f`), if it asked for one and
+    /// the whole string agrees.  The wire format is JSON, so an older frontend
+    /// simply ignores the key, and a newer one defaults to the system stack.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font: Option<String>,
     pub text: String,
 }
 

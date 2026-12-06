@@ -36,7 +36,17 @@ pub fn load(path: &Path) -> Result<(SceneMeta, Vec<u8>), String> {
 /// Same as `load`, but reports progress through `report` so the UI can show a
 /// real bar instead of a spinner.
 pub fn load_with(path: &Path, report: Reporter) -> Result<(SceneMeta, Vec<u8>), String> {
-    let md = std::fs::metadata(path).map_err(|e| format!("无法读取文件: {e}"))?;
+    // 明确的「不存在 / 没权限」不把操作系统的原话（Windows 上是「系统找不到
+    // 指定的文件。」）抛给用户：那句话既没说哪个文件，也没说该怎么办。
+    let md = std::fs::metadata(path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => {
+            format!("文件不存在或已被移动：{}", path.display())
+        }
+        std::io::ErrorKind::PermissionDenied => {
+            format!("没有权限读取该文件：{}", path.display())
+        }
+        _ => format!("无法读取文件: {e}"),
+    })?;
     if md.len() > MAX_DRAWING_MIB * 1024 * 1024 {
         return Err(format!(
             "文件过大（{} MiB > 上限 {} MiB）",

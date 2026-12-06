@@ -7,7 +7,18 @@
 
   type Props = { onOpen: () => void };
   let { onOpen }: Props = $props();
+
+  /* Esc 关掉错误卡。除了 ✕ 之外再给一条键盘出口：卡片挡在画布上时，用户
+     第一反应就是按 Esc，而这之前按了毫无反应（错误卡没有键盘关闭路径）。
+     弹窗打开时让给弹窗 —— 它们各自处理 Esc，这里不能再抢。 */
+  function onKeydown(e: KeyboardEvent) {
+    if (e.key !== "Escape" || !app.error) return;
+    if (app.aboutOpen || app.exportOpen || app.updateOpen || app.licenseOpen) return;
+    app.error = "";
+  }
 </script>
+
+<svelte:window onkeydown={onKeydown} />
 
 <div class="stage">
   <div class="canvas-wrap" class:measuring={app.tool === "measure"}>

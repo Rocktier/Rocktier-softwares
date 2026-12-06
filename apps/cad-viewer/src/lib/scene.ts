@@ -55,6 +55,9 @@ export interface TextItem {
   a: number;
   ha: number;
   va: number;
+  /** Font family the drawing asked for (`MTEXT \f`), absent when it asked
+   *  for none or switched families mid-string. */
+  font?: string;
   text: string;
 }
 

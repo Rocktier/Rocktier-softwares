@@ -1367,7 +1367,7 @@ impl State {
         if display.trim().is_empty() { return; }
         self.set_layer(buf);
         let li = self.current_layer;
-        let Rgba(r, g, b, a) = self.cur_rgba();
+        let Rgba(mut r, mut g, mut b, mut a) = self.cur_rgba();
         // Text inside a block reference inherits the insert's placement.
         let (x, y) = self.apply_xf(f(buf, 10, 0.0), f(buf, 20, 0.0));
         let (_, _, sx, cx, sxn) = self.xf;
@@ -1386,16 +1386,23 @@ impl State {
         };
         // Alignment: TEXT uses 72/73 (justification); MTEXT uses the
         // attachment point 71 — 72 there is the *drawing direction*.
-        // Inline style codes.  `\H` / `\W` / `\A` are per-run, and a run
-        // channel does not exist on the wire, so only a value the whole string
-        // agrees on is applied; see `mtext_overrides`.
-        let (h_override, w_override, a_override) = if is_mtext {
-            mtext_overrides(raw)
-        } else {
-            (None, None, None)
-        };
+        // Inline style codes.  `\H` / `\W` / `\A` / `\C` / `\f` are per-run,
+        // and a run channel does not exist on the wire, so only a value the
+        // whole string agrees on is applied; see `mtext_overrides`.
+        let fmt = if is_mtext { mtext_overrides(raw) } else { MtextFormat::default() };
+        // `\C<n>;` beats the layer colour: a revision note is authored in
+        // cyan or green *because* it must not look like the plan's own line
+        // work.  a = 255 pins it, so the renderer does not re-derive an auto
+        // colour from the theme.
+        if let Some(idx) = fmt.color {
+            let (cr, cg, cb) = crate::aci::aci_to_rgb(idx);
+            r = cr;
+            g = cg;
+            b = cb;
+            a = 255;
+        }
         let mut h_units = f(buf, 40, 1.0);
-        if let Some((v, rel)) = h_override {
+        if let Some((v, rel)) = fmt.height {
             if v > 1e-9 {
                 h_units = if rel { h_units * v } else { v };
             }
@@ -1412,7 +1419,7 @@ impl State {
         };
         // `\A1;` bottom, `\A2;` middle, `\A3;` top — the same axis the
         // attachment point uses, so it maps onto `va` directly.
-        if let Some(a) = a_override {
+        if let Some(a) = fmt.align {
             va = a as i64;
         }
         if let Some((cx0, cy0, cx1, cy1)) = self.clip {
@@ -1473,7 +1480,7 @@ impl State {
             self.push_mask(p[0], p[2], p[3]);
         }
         let mut wf = self.width_factor(buf, is_mtext);
-        if let Some(w) = w_override {
+        if let Some(w) = fmt.width {
             // `\W` multiplies the style's width factor; AutoCAD allows 0.01…
             // 100, and a 0 or a negative would collapse the glyphs.
             wf = (wf * w).clamp(0.01, 100.0);
@@ -1490,6 +1497,7 @@ impl State {
             r, g, b, a,
             ha: ha as u8,
             va: va as u8,
+            font: fmt.font,
             text: display,
         });
     }
@@ -1526,6 +1534,8 @@ impl State {
             r, g, b, a,
             ha: i(buf, 72, 0) as u8,
             va: i(buf, 74, 0) as u8,
+            // ATTRIB has no MTEXT inline formatting to read.
+            font: None,
             text: display,
         });
     }
@@ -2903,17 +2913,52 @@ impl MtextOverride {
     }
 }
 
-/// Height, width factor and alignment an MTEXT string asks for, each `None`
-/// when it is absent or not uniform across the string.
-///
-/// Height returns `(value, is_relative)`: `\H2.5x;` is a multiple of the
-/// entity height, `\H150;` is an absolute height in drawing units.
-fn mtext_overrides(raw: &str) -> (Option<(f64, bool)>, Option<f64>, Option<u8>) {
+/// Everything an MTEXT string's inline codes ask for that a `TextItem` can
+/// carry.  Each field is `None` when the code is absent, invalid, or not
+/// uniform across the string.
+struct MtextFormat {
+    /// `(value, is_relative)`: `\H2.5x;` is a multiple of the entity height,
+    /// `\H150;` an absolute height in drawing units.
+    height: Option<(f64, bool)>,
+    width: Option<f64>,
+    /// `\A1;` bottom, `\A2;` middle, `\A3;` top — the `va` axis.
+    align: Option<u8>,
+    /// `\C<n>;` AutoCAD colour index.  `0` (ByBlock) and `256` (ByLayer) are
+    /// "no opinion" here, because the entity already resolved its layer colour.
+    color: Option<u8>,
+    /// `\f<family>|...;` font name, before the first `|`.  Chinese plans name
+    /// NSimSun / SimHei / KaiTi and expect them to be honoured.
+    font: Option<String>,
+}
+
+impl Default for MtextFormat {
+    fn default() -> Self {
+        Self { height: None, width: None, align: None, color: None, font: None }
+    }
+}
+
+/// One `\f` family name, or `None` when the string switches families.
+fn collect_font(acc: &mut (Option<String>, bool), name: &str) {
+    let name = name.trim();
+    if name.is_empty() {
+        return;
+    }
+    match &acc.0 {
+        None => acc.0 = Some(name.to_string()),
+        Some(first) if !first.eq_ignore_ascii_case(name) => acc.1 = true,
+        Some(_) => {}
+    }
+}
+
+fn mtext_overrides(raw: &str) -> MtextFormat {
     let chars: Vec<char> = raw.chars().collect();
     let mut height = MtextOverride::default();
     let mut height_rel = true;
     let mut width = MtextOverride::default();
     let mut align = MtextOverride::default();
+    let mut color = MtextOverride::default();
+    // (first family seen, saw a different one)
+    let mut font: (Option<String>, bool) = (None, false);
     let mut i = 0usize;
     while i < chars.len() {
         if chars[i] != '\\' {
@@ -2927,7 +2972,7 @@ fn mtext_overrides(raw: &str) -> (Option<(f64, bool)>, Option<f64>, Option<u8>) 
         let code = chars[i];
         i += 1;
         match code {
-            'H' | 'W' | 'A' => {
+            'H' | 'W' | 'A' | 'C' => {
                 let mut param = String::new();
                 while i < chars.len() && chars[i] != ';' && chars[i] != '\\' && chars[i] != '}' {
                     param.push(chars[i]);
@@ -2947,8 +2992,26 @@ fn mtext_overrides(raw: &str) -> (Option<(f64, bool)>, Option<f64>, Option<u8>) 
                         if height.seen { height_rel = height_rel && relative; }
                     }
                     'W' => width.push(v),
-                    _ => align.push(v),
+                    'A' => align.push(v),
+                    // ACI 0 / 256 mean "inherit", not "paint me index 0".
+                    _ if v >= 1.0 && v <= 255.0 => color.push(v),
+                    _ => {}
                 }
+            }
+            'f' => {
+                // `\fNSimSun|b0|i0|c134|p49;` — family is everything before the
+                // first `|`; the rest are weight/slant/charset/pitch hints a
+                // canvas cannot honour anyway.
+                let mut param = String::new();
+                while i < chars.len() && chars[i] != ';' && chars[i] != '\\' && chars[i] != '}' {
+                    param.push(chars[i]);
+                    i += 1;
+                }
+                if i < chars.len() && chars[i] == ';' {
+                    i += 1;
+                }
+                let family = param.split('|').next().unwrap_or("");
+                collect_font(&mut font, family);
             }
             // Everything else is a `;`-terminated parameter this pass does not
             // read: skip it so `\fArial|b1;` cannot be mistaken for a height.
@@ -2967,10 +3030,13 @@ fn mtext_overrides(raw: &str) -> (Option<(f64, bool)>, Option<f64>, Option<u8>) 
             }
         }
     }
-    let h = height.get().map(|v| (v, height_rel));
-    let w = width.get().filter(|v| *v > 1e-9);
-    let a = align.get().map(|v| v.round() as i64).filter(|v| (1..=3).contains(v));
-    (h, w, a.map(|v| v as u8))
+    MtextFormat {
+        height: height.get().map(|v| (v, height_rel)),
+        width: width.get().filter(|v| *v > 1e-9),
+        align: align.get().map(|v| v.round() as i64).filter(|v| (1..=3).contains(v)).map(|v| v as u8),
+        color: color.get().map(|v| v.round() as u8),
+        font: if font.1 { None } else { font.0 },
+    }
 }
 
 /// Pairs of (code_x, code_y) — collects tuples until both x and y are present.
@@ -3626,6 +3692,56 @@ mod tests {
     fn mtext_alignment_code_moves_va() {
         let item = one_mtext(r"\A3;TOP");
         assert_eq!(item.va, 3, "\\A3 = top");
+    }
+
+    /// `\C4;` is a revision note painted cyan.  The layer colour must lose:
+    /// an author who coloured the text did not want it to look like line work.
+    #[test]
+    fn mtext_color_code_paints_the_string() {
+        let item = one_mtext(r"\C4;拆改");
+        assert_eq!(item.a, 255, "an explicit \\C pins the colour");
+        assert_eq!((item.r, item.g, item.b), crate::aci::aci_to_rgb(4));
+        assert_eq!(item.text, "拆改", "the code itself is not text");
+    }
+
+    /// Two different colours in one string cannot be one `TextItem`: keep the
+    /// layer colour instead of painting the whole note in whichever came first.
+    #[test]
+    fn mtext_mixed_colors_fall_back_to_the_layer() {
+        let item = one_mtext(r"\C4;甲\C3;乙");
+        assert_eq!(item.a, 0, "layer colour (auto) kept when the codes disagree");
+    }
+
+    /// `\C256` is ByLayer and `\C0` ByBlock — "inherit", not "paint index 0".
+    #[test]
+    fn mtext_bylayer_color_is_not_painted() {
+        let by_layer = one_mtext(r"\C256;图名");
+        assert_eq!(by_layer.a, 0, "\\C256 keeps the layer colour");
+        let by_block = one_mtext(r"\C0;图名");
+        assert_eq!(by_block.a, 0, "\\C0 keeps the block colour");
+    }
+
+    /// `{\fSimHei|b0|i0|c134|p49;标注}` — the family is the part before `|`.
+    #[test]
+    fn mtext_font_code_sets_the_family() {
+        let item = one_mtext(r"{\fSimHei|b0|i0|c134|p49;标注}");
+        assert_eq!(item.font.as_deref(), Some("SimHei"));
+        assert_eq!(item.text, "标注");
+    }
+
+    /// Switching family mid-string is a run change we cannot represent.
+    #[test]
+    fn mtext_mixed_fonts_drop_the_family() {
+        let item = one_mtext(r"\fArial|b0;A\fSimHei|b0;B");
+        assert_eq!(item.font, None, "two families in one string ⇒ system stack");
+    }
+
+    /// No `\f` at all: `font` stays `None` so the frontend keeps its default.
+    #[test]
+    fn mtext_without_font_code_keeps_none() {
+        let item = one_mtext("普通文字");
+        assert_eq!(item.font, None);
+        assert_eq!(item.a, 0);
     }
 
     /// A three-vertex band also fills each corner, so an L-corner has no notch.
