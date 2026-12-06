@@ -72,19 +72,42 @@ export function PageViewer({
   }, [pages, zoom]);
 
   // 跟踪 .viewer 的滚动与视口高度（ResizeObserver 覆盖窗口尺寸变化）。
+  // 滚动事件按帧合并：150% 下每个 scroll 事件都 setState，会让整个 PageViewer
+  // 每帧重渲染、窗口反复重算，页组件跟着反复挂载 → 渲染请求排成队，回看是
+  // 「灰底占位 6 s 才出图」（stage332 P3）。合并到一帧一次即可。
+  // 顺手给 <html> 打 scrolling 标记，让浮动工具条在滚动时退场（页文字不再从
+  // 胶囊底下穿过）。用 dataset 不用 state 也是同一个理由：这里不能再多一次渲染。
   useEffect(() => {
     const el = viewerRef.current;
     if (!el) return;
-    const update = () => {
+    let raf = 0;
+    let settle = 0;
+    const read = () => {
+      raf = 0;
       setScrollTop(el.scrollTop);
       setViewH(el.clientHeight);
     };
-    update();
-    el.addEventListener('scroll', update, { passive: true });
-    const ro = new ResizeObserver(update);
+    const scheduleRead = () => {
+      if (!raf) raf = requestAnimationFrame(read);
+    };
+    const onScroll = () => {
+      const root = document.documentElement;
+      root.dataset.scrolling = '1';
+      window.clearTimeout(settle);
+      settle = window.setTimeout(() => {
+        delete root.dataset.scrolling;
+      }, 240);
+      scheduleRead();
+    };
+    read();
+    el.addEventListener('scroll', onScroll, { passive: true });
+    const ro = new ResizeObserver(scheduleRead);
     ro.observe(el);
     return () => {
-      el.removeEventListener('scroll', update);
+      window.clearTimeout(settle);
+      if (raf) cancelAnimationFrame(raf);
+      delete document.documentElement.dataset.scrolling;
+      el.removeEventListener('scroll', onScroll);
       ro.disconnect();
     };
   }, []);
@@ -237,18 +260,31 @@ function Page({
     }
 
     let alive = true;
-    getRender(page.index, width)
-      .then((p) => {
-        if (alive) setRendered(p);
-      })
-      .catch((err) => {
-        /* 失败留在占位符上，但绝不允许无声 —— 静默吞掉曾让一次 IPC 循环
-           故障在整版里伪装成"PDF 打不开"。至少留一条可诊断的线索。 */
-        console.error(`render_page failed (page ${page.index}, width ${width})`, err);
-      });
+    let timer = 0;
+    const start = () => {
+      getRender(page.index, width)
+        .then((p) => {
+          if (alive) setRendered(p);
+        })
+        .catch((err) => {
+          /* 失败留在占位符上，但绝不允许无声 —— 静默吞掉曾让一次 IPC 循环
+             故障在整版里伪装成"PDF 打不开"。至少留一条可诊断的线索。 */
+          console.error(`render_page failed (page ${page.index}, width ${width})`, err);
+        });
+    };
+
+    /* 滚动途中刚进缓冲区的页先压 200 ms：快速滑动时这些页多半根本不会停住，
+       提前发请求只会把队列塞满、让真正停下来的那一页排在十几张后面
+       （stage332 P3「灰底占位 6 s」）。压延迟后滚走即被 cleanup 取消。 */
+    if (document.documentElement.dataset.scrolling === '1') {
+      timer = window.setTimeout(start, 200);
+    } else {
+      start();
+    }
 
     return () => {
       alive = false;
+      window.clearTimeout(timer);
     };
   }, [inView, page.index, width, revision]);
 
