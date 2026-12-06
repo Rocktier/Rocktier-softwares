@@ -16,8 +16,9 @@
   <div class="dotframe"></div>
   <div class="empty-in">
     <div class="eyebrow">ROCKTIER · CAD VIEWER</div>
-    <!-- 空态的主标题：display 是页面视觉主标题，语义上也应是 h1（不能整页无标题，D-78） -->
-    <h1 class="display">{app.lang === "zh" ? "看图，快就够了" : "See drawings. Fast."}<i></i></h1>
+    <!-- 空态的主标题：display 是页面视觉主标题，语义上也应是 h1（不能整页无标题，D-78）。
+         英文不加句末句号：紧跟在文字后的 <i> 就是品牌点，与句号并存会读成「Fast..」（stage332 P2）。 -->
+    <h1 class="display">{app.lang === "zh" ? "看图，快就够了" : "See drawings. Fast"}<i></i></h1>
     <p class="lead">{t("emptyLead")}</p>
     <div class="empty-cta">
       <button class="btn" onclick={onOpen}>
