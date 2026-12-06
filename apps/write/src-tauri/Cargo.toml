@@ -1,6 +1,6 @@
 [package]
 name = "rocktier-write"
-version = "1.5.2"
+version = "1.5.3"
 description = "Distraction-free long-form writing, DOCX support"
 authors = ["Rocktier"]
 edition = "2021"

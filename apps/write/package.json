@@ -1,6 +1,6 @@
 {
   "name": "rocktier-write",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "description": "Distraction-free long-form writing — Rocktier family",
   "private": true,
   "type": "module",

@@ -3155,7 +3155,7 @@ version = "0.1.0"
 
 [[package]]
 name = "rocktier-journal"
-version = "0.2.20"
+version = "0.2.21"
 dependencies = [
  "aes-gcm",
  "anyhow",
