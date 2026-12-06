@@ -1,10 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react';
 import { useT } from '../i18n';
 import { getCached, getRender } from '../services/renderCache';
 import type { AnnotTool, MarkupRect, PageInfo, RedactRect, RenderedPage, SearchHit } from '../types';
-import { devicePixelRatioCapped, displayRectToPdf, pdfRectToDisplayFrac, renderWidth } from '../utils';
+import { devicePixelRatioCapped, displayRectToPdf, displaySize, pdfRectToDisplayFrac, renderWidth } from '../utils';
 import { useInView } from '../hooks/useInView';
+import { computePageWindow } from '../services/viewportWindow';
+
+// ── 视口窗口化（百页文档不整挂）─────────────────────────────
+// `.viewer-inner` 是 flex column + gap:24px；`.viewer` padding-top:24px。
+// 窗口外页面用固定高度 spacer 占位，spacer 高度取 displaySize（旋转感知，
+// 与渲染后页面高度一致），gap 由 spacer 高度公式吸收（见 buildChildren）。
+const GAP = 24;
+const PAD_TOP = 24;
+const MARGIN = 2; // 可见页 ±2 页
 
 interface PageViewerProps {
   pages: PageInfo[];
@@ -46,6 +55,71 @@ export function PageViewer({
   onStep,
 }: PageViewerProps) {
   const t = useT();
+  const viewerRef = useRef<HTMLDivElement>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewH, setViewH] = useState(0);
+
+  // 每页显示高度 + 累计偏移（zoom 变化时随 displaySize 重算）。
+  const layout = useMemo(() => {
+    const items: { off: number; h: number }[] = [];
+    let acc = 0;
+    for (const p of pages) {
+      const h = displaySize(p, zoom).height;
+      items.push({ off: acc, h });
+      acc += h;
+    }
+    return { items, total: acc };
+  }, [pages, zoom]);
+
+  // 跟踪 .viewer 的滚动与视口高度（ResizeObserver 覆盖窗口尺寸变化）。
+  useEffect(() => {
+    const el = viewerRef.current;
+    if (!el) return;
+    const update = () => {
+      setScrollTop(el.scrollTop);
+      setViewH(el.clientHeight);
+    };
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener('scroll', update);
+      ro.disconnect();
+    };
+  }, []);
+
+  // 可见页区间（±MARGIN 缓冲）。viewH=0 时用 600px 兜底（首次渲染）。
+  const win = useMemo(
+    () =>
+      computePageWindow(
+        layout,
+        scrollTop,
+        viewH,
+        { margin: MARGIN, gap: GAP, padTop: PAD_TOP },
+        600,
+      ),
+    [layout, scrollTop, viewH],
+  );
+  const winStart = win.start;
+  const winEnd = win.end;
+
+  // 跳页：目标页在窗口外时先滚动到其偏移，滚动事件会驱动窗口重算，
+  // 目标页随之挂载，其自身 useEffect 再做 scrollIntoView 精调。
+  // 仅随 jump?.token 触发（zoom 变化不重跳，保持原行为）。
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
+  useEffect(() => {
+    if (!jump) return;
+    const el = viewerRef.current;
+    const item = layoutRef.current.items[jump.index];
+    if (!el || !item) return;
+    // 理想位置：页顶对齐视口顶（含 padding + 上方页间隙）。
+    // 虚拟化后内容总高不变，spacer 保证页 content-y 与全量布局一致，
+    // 因此直接设 scrollTop 即把目标页带到视口顶（scrollIntoView 精调兜底）。
+    el.scrollTop = item.off + jump.index * GAP + PAD_TOP;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jump?.token]);
 
   // Page Up/Down stay themselves; plain arrows step one page at a time. Without
   // this a long document can only be navigated with the wheel or the rail —
@@ -60,8 +134,42 @@ export function PageViewer({
     }
   };
 
+  // 组装窗口化 children：窗口外为固定高度 spacer（gap 由 spacer 高度吸收）。
+  const children = [];
+  if (winStart > 0 && win.topH > 0) {
+    children.push(<div key="top-spacer" className="viewer-spacer" style={{ height: win.topH }} />);
+  }
+  for (let position = winStart; position <= winEnd; position += 1) {
+    const page = pages[position];
+    children.push(
+      <Page
+        key={`${revision}:${page.index}`}
+        page={page}
+        position={position}
+        revision={revision}
+        zoom={zoom}
+        selected={selected.includes(position)}
+        jump={jump}
+        hits={hits}
+        activeHit={activeHit}
+        markupTool={markupTool}
+        onMarkup={onMarkup}
+        redactMode={redactMode}
+        redactRects={redactRects}
+        onRedactRect={onRedactRect}
+        onNoteAt={onNoteAt}
+        onSelect={onSelect}
+        onVisible={onVisible}
+      />,
+    );
+  }
+  if (winEnd < pages.length - 1 && win.botH > 0) {
+    children.push(<div key="bottom-spacer" className="viewer-spacer" style={{ height: win.botH }} />);
+  }
+
   return (
     <div
+      ref={viewerRef}
       className="viewer"
       tabIndex={0}
       role="region"
@@ -69,27 +177,7 @@ export function PageViewer({
       onKeyDown={onKeyDown}
     >
       <div className="viewer-inner">
-        {pages.map((page, position) => (
-          <Page
-            key={`${revision}:${page.index}`}
-            page={page}
-            position={position}
-            revision={revision}
-            zoom={zoom}
-            selected={selected.includes(position)}
-            jump={jump}
-            hits={hits}
-            activeHit={activeHit}
-            markupTool={markupTool}
-            onMarkup={onMarkup}
-            redactMode={redactMode}
-            redactRects={redactRects}
-            onRedactRect={onRedactRect}
-            onNoteAt={onNoteAt}
-            onSelect={onSelect}
-            onVisible={onVisible}
-          />
-        ))}
+        {children}
       </div>
     </div>
   );

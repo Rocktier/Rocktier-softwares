@@ -226,6 +226,11 @@
   border-radius: 8px;
 }
 
+/* 虚拟化窗口外的占位块：固定高度吸收窗口外 thumb 的高度（gap:0）。 */
+.rail-spacer {
+  width: 1px;
+}
+
 .thumb:hover {
   background: var(--bg-card-hover);
 }
@@ -307,6 +312,12 @@
   align-items: center;
   gap: 24px;
   margin: 0 auto;
+}
+
+/* 虚拟化窗口外的占位块：固定高度吸收窗口外页面的高度 + 间隙（gap 由公式吸收）。 */
+.viewer-spacer {
+  flex: 0 0 auto;
+  width: 1px;
 }
 
 .page {

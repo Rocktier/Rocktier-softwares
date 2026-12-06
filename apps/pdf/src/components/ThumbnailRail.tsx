@@ -1,12 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
 import { useT } from '../i18n';
 import { getCached, getRender } from '../services/renderCache';
 import type { PageInfo, RenderedPage } from '../types';
 import { devicePixelRatioCapped, displaySize } from '../utils';
 import { useInView } from '../hooks/useInView';
+import { computePageWindow } from '../services/viewportWindow';
+import { thumbHeight, THUMB_CSS_WIDTH } from '../services/thumbLayout';
 
-const THUMB_CSS_WIDTH = 104;
+// ── 视口窗口化（百页文档不整挂）─────────────────────────────
+// `.rail` 是滚动容器（overflow-y:auto），`.rail` 上 padding:12px 0。
+// thumb 之间无间隙（gap:0）；每个 thumb 高度由 thumbLayout.thumbHeight 估算。
+const RAIL_GAP = 0;
+const RAIL_PAD_TOP = 12;
+const RAIL_MARGIN = 3; // 高度估算有误差，缓冲略大
 
 interface ThumbnailRailProps {
   pages: PageInfo[];
@@ -27,32 +34,112 @@ export function ThumbnailRail({
 }: ThumbnailRailProps) {
   const t = useT();
   const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewH, setViewH] = useState(0);
+  const [headerH, setHeaderH] = useState(0);
+
+  // 每 thumb 高度 + 累计偏移。
+  const layout = useMemo(() => {
+    const items: { off: number; h: number }[] = [];
+    let acc = 0;
+    for (const p of pages) {
+      const h = thumbHeight(p);
+      items.push({ off: acc, h });
+      acc += h;
+    }
+    return { items, total: acc };
+  }, [pages]);
+
+  // 跟踪 .rail 滚动与视口高度。
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const update = () => {
+      setScrollTop(el.scrollTop);
+      setViewH(el.clientHeight);
+    };
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener('scroll', update);
+      ro.disconnect();
+    };
+  }, []);
+
+  // 测量 header 高度（随 i18n 变化）。
+  useEffect(() => {
+    if (headerRef.current) setHeaderH(headerRef.current.offsetHeight);
+  }, [t, pages.length]);
+
+  // 窗口化区间（gap:0，padTop=rail padding + header）。
+  const win = useMemo(
+    () =>
+      computePageWindow(
+        layout,
+        scrollTop,
+        viewH,
+        { margin: RAIL_MARGIN, gap: RAIL_GAP, padTop: RAIL_PAD_TOP + headerH },
+        300,
+      ),
+    [layout, scrollTop, viewH, headerH],
+  );
+
+  // 当前页 thumb 必须可见：current 变化且不在窗口时，把 .rail 滚到它。
+  // （Thumb 自身的 active scrollIntoView 兜底，但只有挂载后才生效。）
+  useEffect(() => {
+    const el = scrollRef.current;
+    const item = layout.items[current];
+    if (!el || !item) return;
+    const contentY = RAIL_PAD_TOP + headerH + item.off;
+    const thumbBottom = contentY + item.h;
+    const viewTop = el.scrollTop;
+    const viewBottom = viewTop + el.clientHeight;
+    if (thumbBottom > viewBottom) el.scrollTop = thumbBottom - el.clientHeight;
+    else if (contentY < viewTop) el.scrollTop = contentY;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current, layout, headerH]);
+
+  const children = [];
+  if (win.start > 0 && win.topH > 0) {
+    children.push(<div key="rail-top-spacer" className="rail-spacer" style={{ height: win.topH }} />);
+  }
+  for (let position = win.start; position <= win.end; position += 1) {
+    const page = pages[position];
+    children.push(
+      <Thumb
+        key={`${revision}:${page.index}`}
+        page={page}
+        position={position}
+        revision={revision}
+        active={position === current}
+        selected={selected.includes(position)}
+        dragging={dragIndex === position}
+        onSelect={onSelect}
+        onDragStart={() => setDragIndex(position)}
+        onDragEnd={() => setDragIndex(null)}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          if (dragIndex !== null && dragIndex !== position) onMove(dragIndex, position);
+          setDragIndex(null);
+        }}
+      />,
+    );
+  }
+  if (win.end < pages.length - 1 && win.botH > 0) {
+    children.push(<div key="rail-bottom-spacer" className="rail-spacer" style={{ height: win.botH }} />);
+  }
 
   return (
-    <div className="rail">
-      <div className="rail-header">
+    <div ref={scrollRef} className="rail">
+      <div ref={headerRef} className="rail-header">
         {t('rail.pages')} · {pages.length}
       </div>
-      {pages.map((page, position) => (
-        <Thumb
-          key={`${revision}:${page.index}`}
-          page={page}
-          position={position}
-          revision={revision}
-          active={position === current}
-          selected={selected.includes(position)}
-          dragging={dragIndex === position}
-          onSelect={onSelect}
-          onDragStart={() => setDragIndex(position)}
-          onDragEnd={() => setDragIndex(null)}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            if (dragIndex !== null && dragIndex !== position) onMove(dragIndex, position);
-            setDragIndex(null);
-          }}
-        />
-      ))}
+      {children}
     </div>
   );
 }
