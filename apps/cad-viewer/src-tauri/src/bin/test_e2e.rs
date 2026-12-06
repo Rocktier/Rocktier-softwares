@@ -723,16 +723,20 @@ fn test_real_dwg() -> Result<(), String> {
     // DWG → `dwg2dxf` → the very same parser the DXF path uses.
     let (meta, geometry) = rocktier_cad_viewer_lib::drawing::load(&dwg_path)
         .map_err(|e| format!("load real DWG: {e}"))?;
+    let verts = geometry.len() / 12;
+    // 段每条 2 顶点（f32 xy + rgba = 12 B）；差额是 HATCH/SOLID 的填充三角。
+    let tri_verts = verts.saturating_sub((meta.segments as usize) * 2);
     eprintln!(
-        "\n         real DWG → {} segs, {} texts, {} layers, {} kb geometry",
+        "\n         real DWG → {} segs, {} texts, {} layers, {} kb geometry, {} skipped, {} fill-tris (approx)",
         meta.segments,
         meta.text_count,
         meta.layers.len(),
-        geometry.len() / 1024
+        geometry.len() / 1024,
+        meta.skipped,
+        tri_verts / 3
     );
     // Geometric + colour sanity: extents drive fit-to-view, and a drawing whose
     // vertices are all explicit-white disappears on a light canvas.
-    let verts = geometry.len() / 12;
     let auto = (0..verts).filter(|i| geometry[i * 12 + 11] == 0).count();
     let white = (0..verts)
         .filter(|i| geometry[i * 12 + 8..i * 12 + 12] == [255, 255, 255, 255])
