@@ -289,6 +289,22 @@ export default function App() {
     });
   }, []);
 
+  /* 把「保留元数据」当成一次隐私出口，不是普通开关：打开前确认一次。
+     GPS 位置、相机型号、拍摄时间、缩略图会跟着图片一起发出去 —— 这正是
+     「压缩顺手去元数据」默认项要挡住的东西，所以取消即维持「移除」。
+     已开启时再点不重复盘问。 */
+  const enableKeepMetadata = async () => {
+    const ok = await askConfirm(
+      t(
+        "保留元数据会把 GPS 位置、相机型号、拍摄时间和缩略图一起留在压缩后的图片里，图片分享出去时这些信息也跟着走。确定保留？",
+        "Keeping metadata leaves GPS location, camera model, capture time and the thumbnail inside the compressed image, and they travel with it whenever you share the file. Keep anyway?",
+      ),
+      t("仍然保留", "Keep anyway"),
+      false,
+    );
+    if (ok) setKeepMetadata(true);
+  };
+
   /* 检查更新。**只有这里会触发联网检查** —— 右下角入口与帮助菜单共用。
      用 ref 而非 state 判重：连点两次不该发出两个请求。 */
   const runUpdateCheck = useCallback(async () => {
@@ -1111,14 +1127,19 @@ export default function App() {
               <button aria-pressed={!keepMetadata} onClick={() => setKeepMetadata(false)}>
                 {t("移除", "Strip")}
               </button>
-              <button aria-pressed={keepMetadata} onClick={() => setKeepMetadata(true)}>
+              <button
+                aria-pressed={keepMetadata}
+                onClick={() => {
+                  if (!keepMetadata) void enableKeepMetadata();
+                }}
+              >
                 {t("保留", "Keep")}
               </button>
             </div>
             <p className="note">
               {t(
-                "默认移除以保护隐私。保留时仅 JPEG 带回 EXIF / ICC；缩放后 EXIF 方向归 1，PNG 的 iCCP 不在范围内。",
-                "Stripped by default for privacy. When kept, only JPEG restores EXIF / ICC; orientation resets to 1 after resize, and PNG iCCP is out of scope.",
+                "默认移除以保护隐私，打开前会先确认一次。保留时仅 JPEG 带回 EXIF / ICC；缩放后 EXIF 方向归 1，PNG 的 iCCP 不在范围内。",
+                "Stripped by default for privacy, with one confirmation before it is turned on. When kept, only JPEG restores EXIF / ICC; orientation resets to 1 after resize, and PNG iCCP is out of scope.",
               )}
             </p>
           </section>
