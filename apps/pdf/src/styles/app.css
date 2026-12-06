@@ -531,12 +531,30 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* 5 条「最近打开」时内容比可用高度高：原来的 `center` + 不滚动，上下两头都被裁，
+     底部那行快捷键提示正好落在浮动工具条底下（stage332 P2）。
+     改成「顶部起排 + 可滚动」，居中交给下面两条 auto margin —— 内容不溢出时
+     首尾自动 margin 平分剩余空间，视觉与 center 完全一致；溢出时 auto margin
+     归零，内容从顶部排到底、能滚到最后一个像素。
+     不用 `justify-content: safe center`：旧 WKWebView 不认这个关键字，整条声明
+     会被丢弃后回落成普通 center，被裁掉的顶部就再也滚不到了。
+     底部 72px 是给浮动工具条让位：dock 顶边距 .empty 底边 66px
+     （statusbar 28 + 间距 12 + 胶囊 56 − statusbar 占位），再留 6px 呼吸。 */
+  justify-content: flex-start;
   gap: 18px;
-  padding: 40px;
+  padding: 40px 40px 72px;
+  overflow-y: auto;
   text-align: center;
   background-image: var(--dot-pattern);
   background-size: var(--dot-size) var(--dot-size);
+}
+
+.empty > :first-child {
+  margin-top: auto;
+}
+
+.empty > :last-child {
+  margin-bottom: auto;
 }
 
 .empty.dragover .dropzone {
