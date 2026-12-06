@@ -135,6 +135,7 @@ body {
 /* ---------------- app frame ---------------- */
 
 .app {
+  position: relative;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -276,6 +277,28 @@ body {
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
 }
+
+/* Stage 330 task 1: second-row toolbar floats as a glass capsule above the
+   status bar. Base .tool-dock tokens supply radius/blur; app-level rule only
+   positions it and guards narrow windows. role/callbacks stay untouched. */
+.toolbar.tool-dock {
+  position: absolute;
+  bottom: calc(var(--statusbar-h) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  max-width: calc(100vw - 24px);
+  height: auto;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: linear-gradient(180deg, var(--glass-float-a) 0%, var(--glass-float-b) 100%);
+  -webkit-backdrop-filter: blur(20px) saturate(var(--glass-saturate));
+  backdrop-filter: blur(20px) saturate(var(--glass-saturate));
+  box-shadow: inset 0 0 0 0.5px var(--glass-hairline), var(--glass-shadow-pill);
+}
+
 .tool {
   flex: none;
   width: 32px;
@@ -443,7 +466,8 @@ body {
 .app-snackbar {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--statusbar-h) + 12px);
+  /* 抬高到浮动工具胶囊之上（28px 状态栏 + 12px 间距 + ~44px 胶囊） */
+  bottom: calc(var(--statusbar-h) + 56px);
   transform: translateX(-50%);
   z-index: 30;
   max-width: min(560px, 84%);
@@ -470,6 +494,8 @@ body {
   min-width: 0;
   position: relative;
   background: var(--bg2);
+  /* 窄窗安全区：底部悬浮胶囊不遮住图纸与测量横幅 */
+  padding-bottom: 56px;
 }
 
 .canvas-wrap {

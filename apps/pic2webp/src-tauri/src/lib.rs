@@ -285,6 +285,8 @@ pub struct FileProgress {
     pub message: String,
     pub saved_bytes: i64,
     pub saved_pct: i32,
+    #[serde(default)]
+    pub output_path: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1187,7 +1189,15 @@ fn convert_single_file(
         } else {
             format!("grew:{}kb", new_size / 1024)
         };
-        emit_progress(app_handle, src_path, "done", &done_msg, saved_bytes, saved_pct);
+        emit_progress_with_output(
+            app_handle,
+            src_path,
+            "done",
+            &done_msg,
+            saved_bytes,
+            saved_pct,
+            Some(output_str.clone()),
+        );
 
         if request.delete_source && !same_as_source
             && let Err(e) = std::fs::remove_file(src_path)
@@ -1527,12 +1537,25 @@ fn run_cmd_timeout(cmd: &mut Command, secs: u64, cancel_flag: &Arc<AtomicBool>) 
 }
 
 fn emit_progress(app: &AppHandle, file: &str, status: &str, message: &str, saved_bytes: i64, saved_pct: i32) {
+    emit_progress_with_output(app, file, status, message, saved_bytes, saved_pct, None);
+}
+
+fn emit_progress_with_output(
+    app: &AppHandle,
+    file: &str,
+    status: &str,
+    message: &str,
+    saved_bytes: i64,
+    saved_pct: i32,
+    output_path: Option<String>,
+) {
     let progress = FileProgress {
         file: file.to_string(),
         status: status.to_string(),
         message: message.to_string(),
         saved_bytes,
         saved_pct,
+        output_path,
     };
     let _ = app.emit("convert-progress", &progress);
 }

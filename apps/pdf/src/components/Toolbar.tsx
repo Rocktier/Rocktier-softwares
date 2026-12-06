@@ -277,7 +277,7 @@ export function Toolbar({
         </div>
       </header>
 
-      <div className="toolstrip" role="toolbar" aria-label={t('toolbar.toolsLabel')}>
+      <div className="toolstrip tool-dock" role="toolbar" aria-label={t('toolbar.toolsLabel')}>
         <button
           className="tool"
           onClick={onUndo}

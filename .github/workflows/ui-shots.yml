@@ -1,6 +1,7 @@
 name: UI shots
 
-# 八款前端在纯 Chromium 里渲染一遍，深色 / 浅色各一张。
+# 八款前端在纯 Chromium 里渲染一遍，深色 / 浅色各一张（空态）；另外给
+# PDF / CAD Viewer / Pic2WebP 注入 fixture 再拍一轮工作态（3 × 2 × 2 = 12 张）。
 #
 # 为什么放在 CI 而不是本机装包：真机要签名、要挂 8 次 dmg、还要在应用之间来回切；
 # 而这些界面的 chrome（顶栏 / 工具栏 / 状态栏 / 玻璃材质 / 空态）全部由 CSS 决定，
@@ -30,6 +31,12 @@ on:
       - "docs/rocktier/motion.css"
       - "docs/rocktier/tools/ui-shots.mjs"
       - ".github/workflows/ui-shots.yml"
+      # 工作态样本：fixture / 生成器一动，12 张工作态截图就得重拍
+      - "apps/pdf/src-tauri/tests/fixtures/*.pdf"
+      - "apps/pdf/store-assets/*.pdf"
+      - "apps/cad-viewer/fixtures/*.dxf"
+      - "apps/cad-viewer/store-assets/*.dxf"
+      - "apps/pic2webp/tests/windows/make_fixtures.py"
 
 permissions:
   contents: write
@@ -72,7 +79,7 @@ jobs:
             npm run build
           done
 
-      - name: Shoot
+      - name: Shoot (empty)
         env:
           APPS: ${{ inputs.apps }}
           THEMES: ${{ inputs.themes }}
@@ -82,9 +89,28 @@ jobs:
           if [ -n "$APPS" ]; then ARGS=""; for a in $APPS; do ARGS="$ARGS --app $a"; done; fi
           TARGS=""
           if [ -n "$THEMES" ]; then for t in $THEMES; do TARGS="$TARGS --theme $t"; done; fi
-          node docs/rocktier/tools/ui-shots.mjs $ARGS $TARGS \
+          node docs/rocktier/tools/ui-shots.mjs $ARGS $TARGS --state empty \
             --out ui-shots \
             --summary /tmp/summary.md \
+            --repo "${{ github.repository }}"
+
+      # 工作态：PDF / CAD Viewer / Pic2WebP 各注入 fixture，本趟 3 × 2 = 6 张；
+      # 与空态那趟对这三款的 6 张合成 3 × 2 主题 × 2 状态 = 12 张对照矩阵。
+      # 写进同一个 ui-shots/（文件名带 -working 后缀，不覆盖空态那批）；
+      # 工具按目录重建 index.html，所以后跑的这趟也会列出前一趟的图。
+      - name: Shoot working state (6 shots)
+        env:
+          APPS: ${{ inputs.apps }}
+          THEMES: ${{ inputs.themes }}
+        run: |
+          set -e
+          ARGS="--all"
+          if [ -n "$APPS" ]; then ARGS=""; for a in $APPS; do ARGS="$ARGS --app $a"; done; fi
+          TARGS=""
+          if [ -n "$THEMES" ]; then for t in $THEMES; do TARGS="$TARGS --theme $t"; done; fi
+          node docs/rocktier/tools/ui-shots.mjs $ARGS $TARGS --state working \
+            --out ui-shots \
+            --summary /tmp/summary-working.md \
             --repo "${{ github.repository }}"
 
       - name: Upload artifact
@@ -113,7 +139,10 @@ jobs:
 
       - name: Job summary
         if: always()
-        run: cat /tmp/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "没有生成 summary，看 Shoot 那步的日志。" >> "$GITHUB_STEP_SUMMARY"
+        # 两趟各写一份 summary：空态（含品牌 SVG 对比度说明）+ 工作态 12 张。
+        run: |
+          cat /tmp/summary.md /tmp/summary-working.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null \
+            || echo "没有生成 summary，看 Shoot 那步的日志。" >> "$GITHUB_STEP_SUMMARY"
 
       # ── 对比度探针（2026-11-29 新增）────────────────────────────────
       # 静态闸门 contrast-gate 算的是「令牌 × 表面」矩阵；它不知道屏幕上那行字
@@ -134,5 +163,5 @@ jobs:
           if [ -n "$APPS" ]; then ARGS=""; for a in $APPS; do ARGS="$ARGS --app $a"; done; fi
           TARGS=""
           if [ -n "$THEMES" ]; then for t in $THEMES; do TARGS="$TARGS --theme $t"; done; fi
-          node docs/rocktier/tools/ui-shots.mjs $ARGS $TARGS \
+          node docs/rocktier/tools/ui-shots.mjs $ARGS $TARGS --state empty \
             --out /tmp/probe --measure --strict --scale 1

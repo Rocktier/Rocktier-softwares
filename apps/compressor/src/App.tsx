@@ -38,6 +38,7 @@ type CompressResult = {
 const TARGETS: { value: number; label: string }[] = [
   { value: 0, label: "Off" },
   { value: 1_000_000, label: "1 MB" },
+  { value: 2_000_000, label: "2 MB" },
   { value: 5_000_000, label: "5 MB" },
   { value: 10_000_000, label: "10 MB" },
   { value: 25_000_000, label: "25 MB" },
@@ -170,6 +171,33 @@ export default function App() {
      一次运行，混在行数据里会让「重试失败项」把上一轮的耗时算进新的一轮。
      换一批文件（addPaths / 清空）时清掉 —— 屏上的文件和屏上的总览必须是同一批。 */
   const [runSummary, setRunSummary] = useState<RunSummary | null>(null);
+
+  // Stage 330 task 3: Before/After comparison for a single image result.
+  // Kept local to App.tsx (the app's only comparison entry) instead of a new
+  // component file to avoid touching other task areas.
+  const [compareSrc, setCompareSrc] = useState<string | null>(null);
+  const [compareOut, setCompareOut] = useState<string | null>(null);
+  const [compareOutUrl, setCompareOutUrl] = useState<string | null>(null);
+  const [compareSplit, setCompareSplit] = useState(50);
+
+  const openCompare = useCallback((srcPath: string, outPath: string) => {
+    setCompareSrc(srcPath);
+    setCompareOut(outPath);
+    setCompareSplit(50);
+  }, []);
+  const closeCompare = useCallback(() => {
+    setCompareSrc(null);
+    setCompareOut(null);
+  }, []);
+
+  useEffect(() => {
+    if (!compareOut) return;
+    let cancelled = false;
+    invoke<string>("generate_thumbnail", { path: compareOut, size: 1600 })
+      .then((url) => { if (!cancelled) setCompareOutUrl(url); })
+      .catch(() => { if (!cancelled) setCompareOutUrl(null); });
+    return () => { cancelled = true; };
+  }, [compareOut]);
   const [dragOver, setDragOver] = useState(false);
   // 授权（家族 L6）：状态记账 + 对话框开关。null = 尚未取到（或浏览器 dev）。
   const [license, setLicense] = useState<LicenseInfo | null>(null);
@@ -886,11 +914,22 @@ export default function App() {
               const pct = r && r.originalSize > 0
                 ? Math.max(0, Math.min(100, Math.round((r.compressedSize / r.originalSize) * 100)))
                 : 0;
+              const canCompare = Boolean(r?.outputPath && IMAGE_EXTS.has(extOf(f.name)));
               return (
                 <li className="row" key={f.path}>
                   <div className="row-name">
                     <span className="ext">{ext}</span>
                     <span className="file">{f.name}</span>
+                    {canCompare ? (
+                      <button
+                        type="button"
+                        className="compare-btn"
+                        title="Before / After"
+                        onClick={() => openCompare(f.path, r!.outputPath)}
+                      >
+                        ↔
+                      </button>
+                    ) : null}
                     <span className="dim">{origSize ? fmtBytes(origSize) : ""}</span>
                   </div>
                   <div className="meter">
@@ -1189,6 +1228,34 @@ export default function App() {
           empty: t("没有匹配的命令", "No matching command"),
         }}
       />
+
+      {compareSrc && compareOut ? (
+        <div className="cmp-overlay" role="dialog" aria-modal="true" onClick={closeCompare}>
+          <div className="cmp-frame" onClick={(e) => e.stopPropagation()}>
+            <div className="cmp-canvas">
+              <img className="cmp-img" src={compareSrc} alt="" />
+              <img
+                className="cmp-img"
+                src={compareOutUrl || ""}
+                alt=""
+                style={{ clipPath: `inset(0 0 0 ${compareSplit}%)` }}
+              />
+              <span className="cmp-label cmp-label-left">Before</span>
+              <span className="cmp-label cmp-label-right">After</span>
+              <input
+                className="cmp-range"
+                type="range"
+                min={0}
+                max={100}
+                value={compareSplit}
+                aria-label="Before / After split"
+                onClick={(e) => e.stopPropagation()}
+                onChange={(e) => setCompareSplit(Number(e.target.value))}
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

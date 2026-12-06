@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""重做两张 og 图（社交分享缩略图）：assets/og/index.png 与 assets/og/pdf-squeeze.png。
+"""重做 og 图（社交分享缩略图）：assets/og/index.png 与 assets/og/pdf.png。
 
 为什么重做：原图右侧嵌着一张**应用界面截图**，而那张截图是旧版「Rocktier PDF
 Squeeze」压缩器的界面。产品在 2026-09-19 已与 PDF Editor 合并重做为
@@ -104,7 +104,7 @@ CARDS = [
         "note": "On the Microsoft Store.",
     },
     {
-        "file": "pdf-squeeze.png",
+        "file": "pdf.png",
         "title": "Rocktier PDF",
         "sub": "Read, edit and compress PDFs. Fully offline.",
         "label": "IN THE APP",

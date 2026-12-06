@@ -1134,3 +1134,52 @@ button:active:not(:disabled),
   scale: var(--press-scale);
   filter: brightness(0.96);
 }
+
+
+/* Stage 330 task 3: Before/After split overlay (shares .ql-overlay chrome). */
+.cmp-frame {
+  position: relative;
+  width: min(1100px, 88vw);
+  height: min(720px, 84vh);
+  transform: none;
+  transition: none;
+}
+.cmp-canvas {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+}
+.cmp-canvas img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+}
+.cmp-label {
+  position: absolute;
+  top: 10px;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
+  pointer-events: none;
+}
+.cmp-label-left { left: 10px; }
+.cmp-label-right { right: 10px; }
+.cmp-range {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  width: min(420px, 60%);
+  pointer-events: auto;
+}

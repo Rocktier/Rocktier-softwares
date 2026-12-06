@@ -2,9 +2,30 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use std::io::Cursor;
 use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri_plugin_opener::OpenerExt;
 use tauri::{Emitter, Manager, WindowEvent};
+
+/// Stage 330 task 3: thumbnail for Before/After comparison. Only image inputs
+/// reach this command; PDF/Office results stay on the existing path.
+#[tauri::command]
+fn generate_thumbnail(path: String, size: Option<u32>) -> Result<String, String> {
+    let sz = size.unwrap_or(1600).clamp(1, 4096);
+    let img = image::ImageReader::open(&path)
+        .map_err(|e| format!("open_fail:{}", e))?
+        .with_guessed_format()
+        .map_err(|e| format!("format_fail:{}", e))?
+        .decode()
+        .map_err(|e| format!("decode_fail:{}", e))?;
+    let thumb = img.resize(sz, sz, image::imageops::FilterType::Lanczos3);
+    let mut buf = Cursor::new(Vec::new());
+    thumb
+        .write_to(&mut buf, image::ImageFormat::WebP)
+        .map_err(|e| format!("encode_fail:{}", e))?;
+    let base64 = base64::engine::general_purpose::STANDARD.encode(buf.into_inner());
+    Ok(format!("data:image/webp;base64,{}", base64))
+}
 
 // 授权：试用状态与回执验签（单一来源 docs/rocktier/license.rs，规程 FAMILY-LICENSE.md）。
 // 写命令的拦截在下方 ensure_write_allowed，界面在前端 LicenseDialog。
@@ -867,6 +888,7 @@ pub fn run() {
             clear_receipt,
             report_machine_fingerprint,
             store_receipt,
+            generate_thumbnail,
             share::share_items,
         ]);
 

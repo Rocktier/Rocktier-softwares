@@ -1257,3 +1257,69 @@ button:active:not(:disabled),
   scale: var(--press-scale);
   filter: brightness(0.96);
 }
+
+
+/* Stage 330 task 3: Before/After comparison overlay for image results.
+   Reuses the shell-float visual contract without adding new color values. */
+.compare-btn {
+  border: 0;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0 4px;
+}
+.compare-btn:hover { color: var(--text-primary); }
+
+.cmp-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+.cmp-frame {
+  width: min(1100px, 92vw);
+  height: min(720px, 86vh);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--bg-primary);
+  box-shadow: var(--glass-shadow-pill);
+}
+.cmp-canvas {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.cmp-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+}
+.cmp-label {
+  position: absolute;
+  top: 10px;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
+  pointer-events: none;
+}
+.cmp-label-left { left: 10px; }
+.cmp-label-right { right: 10px; }
+.cmp-range {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  width: min(420px, 60%);
+  pointer-events: auto;
+}

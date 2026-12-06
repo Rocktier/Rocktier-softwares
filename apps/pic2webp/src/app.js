@@ -10,6 +10,7 @@ import {
 import { DIALOG_IMAGE_EXTENSIONS, TEXT_EXPORT_FILTERS } from "./formats.js";
 import { hideProgressUi, resetResultUi } from "./result-ui.js";
 import { initQuickLook } from "./quicklook.js";
+import { initCompare } from "./compare.js";
 /* 命令面板渲染器：core-command-palette.js 是 packages/core-ui/src/command-palette-dom.js
    的逐字副本（契约闸门判据 5 守一致）。写成副作用导入 —— 它把 API 挂到
    globalThis 上，OCR 那边同一个文件是用 <script src> 加载的，两种加载方式这才统一。 */
@@ -1892,6 +1893,13 @@ async function init() {
 
   // 空格预览：读的是实时 files 数组，不是渲染时快照
   initQuickLook({ getPaths: () => files.map((f) => f.path) });
+  // 分屏对比：双击产物入口，读实时 files 数组里的 outputPath
+  const compare = initCompare({ getFile: (p) => files.find((f) => f.path === p) });
+  document.getElementById("file-list")?.addEventListener("dblclick", (e) => {
+    const item = e.target.closest(".file-item");
+    if (!item) return;
+    compare.open(item.dataset.path || "");
+  });
 
   // 授权（家族 L6）：启动拉状态更新胶囊；订阅 license-expired 开激活对话框
   initLicense();

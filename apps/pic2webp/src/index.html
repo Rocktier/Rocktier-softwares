@@ -233,6 +233,19 @@
       </div>
     </div>
 
+    <!-- Stage 330 task 3: Before/After comparison for one converted image. -->
+    <div class="ql-overlay" id="cmp-overlay" hidden role="dialog" aria-modal="true" aria-label="Before / After">
+      <div class="ql-frame cmp-frame" id="cmp-frame">
+        <div class="cmp-canvas">
+          <img id="cmp-before" alt="" />
+          <img id="cmp-after" alt="" />
+          <span class="cmp-label cmp-label-left">Before</span>
+          <span class="cmp-label cmp-label-right">After</span>
+          <input id="cmp-range" class="cmp-range" type="range" min="0" max="100" value="50" aria-label="Before / After split" />
+        </div>
+      </div>
+    </div>
+
   </div>
 
   <script type="module" src="/app.js"></script>

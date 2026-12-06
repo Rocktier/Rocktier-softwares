@@ -350,7 +350,7 @@
        适应窗口 / 适应内容 / 测距 / 文字转正 / 图层面板。右侧单位来自
        $INSUNITS（unitless 时不显示，不编造）。 -->
   {#if app.scene}
-    <div class="toolbar" role="toolbar" aria-label={t("toolbarLabel")}>
+    <div class="toolbar tool-dock" role="toolbar" aria-label={t("toolbarLabel")}>
       <button
         class="tool"
         title={t("fitView")} aria-label={t("fitView")}

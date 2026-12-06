@@ -1,5 +1,6 @@
 /* ── App shell ────────────────────────────────────────────────── */
 .app {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -463,6 +464,8 @@
   display: flex;
   flex: 1;
   min-width: 0;
+  /* 窄窗安全区：底部悬浮胶囊不遮住最后一页的内容 */
+  padding-bottom: 56px;
 }
 
 .findbar {
@@ -833,7 +836,8 @@
 /* ── Toast ────────────────────────────────────────────────────── */
 .toast {
   position: fixed;
-  bottom: 48px;
+  /* 抬高到浮动工具胶囊之上（28px 状态栏 + 12px 间距 + ~44px 胶囊） */
+  bottom: calc(var(--statusbar-h) + 56px);
   left: 50%;
   transform: translateX(-50%);
   padding: 9px 16px;
@@ -1182,6 +1186,29 @@
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   box-shadow: inset 0 0 0 0.5px var(--glass-hairline), inset 0 -1px 0 var(--glass-seam);
+}
+
+/* Stage 330 task 1: the secondary tool strip floats as a glass capsule above
+   the status bar. The base .tool-dock tokens (tokens.css:829) supply the pill
+   radius and blur; this app-level rule adds positioning and the narrow-window
+   guard without changing any role or business callback. */
+.toolstrip.tool-dock {
+  position: absolute;
+  bottom: calc(var(--statusbar-h) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  max-width: calc(100vw - 24px);
+  flex-wrap: wrap;
+  justify-content: center;
+  min-height: 0;
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: linear-gradient(180deg, var(--glass-float-a) 0%, var(--glass-float-b) 100%);
+  backdrop-filter: blur(20px) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(20px) saturate(var(--glass-saturate));
+  box-shadow: inset 0 0 0 0.5px var(--glass-hairline), var(--glass-shadow-pill);
 }
 
 .tool {
