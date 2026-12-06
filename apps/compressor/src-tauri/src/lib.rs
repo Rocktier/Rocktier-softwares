@@ -11,6 +11,7 @@ use tauri::{Emitter, Manager, WindowEvent};
 /// reach this command; PDF/Office results stay on the existing path.
 #[tauri::command]
 fn generate_thumbnail(path: String, size: Option<u32>) -> Result<String, String> {
+    use base64::Engine;
     let sz = size.unwrap_or(1600).clamp(1, 4096);
     let img = image::ImageReader::open(&path)
         .map_err(|e| format!("open_fail:{}", e))?
