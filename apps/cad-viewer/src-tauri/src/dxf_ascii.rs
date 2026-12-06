@@ -31,6 +31,17 @@ type BlockEntity = (String, Vec<(i32, String)>);
 /// BLOCKS 段：块名 → 该块的实体列表。
 type BlockMap = std::collections::HashMap<String, Vec<BlockEntity>>;
 
+/// Vertices the geometry region may hold before the builder stops adding more.
+///
+/// Entry vertex = 12 bytes (x, y, RGBA), so this is a ~24 MB blob.  A drawing
+/// past it is not failed: what was parsed so far is kept and `truncated` is
+/// set, so the window shows a real (partial) drawing and the status bar says
+/// why.  Before this cap a hostile or simply enormous file could allocate
+/// without bound and take the whole machine down with it — the failure mode
+/// cadcraft guards against with its own display-point budget.
+const MAX_DISPLAY_POINTS: usize = 2_000_000;
+
+
 /// Parse ASCII DXF text into `(SceneMeta, geometry_blob)`.
 ///
 /// `file_time_ms` is included in meta so the caller can surface parse time in
@@ -131,8 +142,12 @@ struct PolyAcc {
     layer: usize,
     color: Option<(u8, u8, u8, u8)>,
     closed: bool,
+    /// POLYLINE's own group 43 constant width, in drawing units.
+    width: f64,
     pts: Vec<(f64, f64)>,
     bulges: Vec<f64>,
+    /// Effective width per vertex (VERTEX 40/41, else `width`).
+    widths: Vec<f64>,
 }
 
 struct State {
@@ -196,6 +211,15 @@ struct State {
     /// Count of recognised-but-unsupported entity types (HATCH / DIMENSION /
     /// unresolved INSERT).  Bubbles through to the UI.
     skipped: u64,
+    /// Vertices emitted so far, against [`MAX_DISPLAY_POINTS`].
+    points_used: usize,
+    /// Set once the budget is hit; later entities are left out, not failed.
+    truncated: bool,
+    /// $PDMODE: which marker a POINT draws (0 = a dot, 2 = cross, 3 = X,
+    /// 4 = vertical tick, plus 32/64/96 for a circle/square enclosure).
+    pdmode: i32,
+    /// $PDSIZE: marker size in drawing units; ≤ 0 means "5 % of the view".
+    pdsize: f64,
 }
 
 impl State {
@@ -234,6 +258,10 @@ impl State {
             samples: Vec::new(),
             sample_seen: 0,
             skipped: 0,
+            points_used: 0,
+            truncated: false,
+            pdmode: 0,
+            pdsize: 0.0,
         }
     }
 
@@ -302,6 +330,13 @@ impl State {
     fn emit_seg(&mut self, x1: f64, y1: f64, x2: f64, y2: f64) {
         let (x1, y1) = self.apply_xf(x1, y1);
         let (x2, y2) = self.apply_xf(x2, y2);
+        self.emit_ready(x1, y1, x2, y2);
+    }
+
+    /// Emit a segment that is already in drawing coordinates (the block
+    /// transform has been applied).  POINT markers and MTEXT backgrounds use
+    /// this so their geometry is not transformed twice.
+    fn emit_ready(&mut self, x1: f64, y1: f64, x2: f64, y2: f64) {
         let (x1, y1, x2, y2) = match self.clip {
             Some(rect) => match clip_segment(x1, y1, x2, y2, rect) {
                 Some(s) => s,
@@ -309,6 +344,9 @@ impl State {
             },
             None => (x1, y1, x2, y2),
         };
+        if !self.reserve_points(2) {
+            return;
+        }
         self.set_extents(x1, y1);
         self.set_extents(x2, y2);
         let li = self.current_layer;
@@ -316,6 +354,21 @@ impl State {
         let lay = &mut self.layouts[self.cur_layout];
         lay.reserve(li);
         append_line(&mut lay.lines[li], x1, y1, x2, y2, color);
+    }
+
+    /// Claim `n` vertices from the geometry budget.
+    ///
+    /// Returns false once the drawing would pass [`MAX_DISPLAY_POINTS`]; the
+    /// caller then drops that primitive.  The drawing stays usable up to the
+    /// cut and is flagged `truncated`, which is the whole point: a viewer that
+    /// refuses to open a big file is worse than one that opens most of it.
+    fn reserve_points(&mut self, n: usize) -> bool {
+        if self.points_used.saturating_add(n) > MAX_DISPLAY_POINTS {
+            self.truncated = true;
+            return false;
+        }
+        self.points_used += n;
+        true
     }
 
     /// Dash-aware line: splits the segment according to the active linetype.
@@ -377,12 +430,70 @@ impl State {
                 return;
             }
         }
-        self.set_extents(x, y);
-        let li = self.current_layer;
-        let color = self.cur_rgba();
-        let lay = &mut self.layouts[self.cur_layout];
-        lay.reserve(li);
-        append_point(&mut lay.points[li], x, y, color);
+        // $PDMODE chooses the marker, $PDSIZE its size in drawing units.  With
+        // neither set (the common case, and every file that leaves them at 0)
+        // a POINT stays what it always was here: one screen-space dot.
+        //
+        // PDMODE is a bit-ish code: the low value picks the shape (2 cross,
+        // 3 X, 4 vertical tick) and 32 / 64 / 96 wrap it in a circle, a square,
+        // or both — so 35 is "vertical tick inside a circle".
+        let mode = self.pdmode.rem_euclid(32) as u32;
+        let ring = (self.pdmode / 32).rem_euclid(4) as u32;
+        let size = if self.pdsize > 0.0 {
+            self.pdsize
+        } else if self.pdsize < 0.0 {
+            // A negative $PDSIZE is a percentage of the viewport height, which
+            // a headless parse does not have; 1 % of the drawing's largest
+            // extent keeps the marker visible at any zoom instead of invisible.
+            (self.max_valid * 0.01 * self.pdsize.abs()).max(1e-9)
+        } else {
+            0.0
+        };
+        if size <= 0.0 || (mode <= 1 && ring == 0) {
+            if !self.reserve_points(1) {
+                return;
+            }
+            self.set_extents(x, y);
+            let li = self.current_layer;
+            let color = self.cur_rgba();
+            let lay = &mut self.layouts[self.cur_layout];
+            lay.reserve(li);
+            append_point(&mut lay.points[li], x, y, color);
+            return;
+        }
+        // Marker geometry is drawn as lines, not points: a POINT's marker is
+        // real geometry in AutoCAD (it even carries its own linetype), and a
+        // fixed screen dot cannot show "X inside a square" at all.
+        let r = size;
+        match mode {
+            2 => {
+                self.emit_ready(x - r, y, x + r, y);
+                self.emit_ready(x, y - r, x, y + r);
+            }
+            3 => {
+                let d = r * std::f64::consts::FRAC_1_SQRT_2;
+                self.emit_ready(x - d, y - d, x + d, y + d);
+                self.emit_ready(x - d, y + d, x + d, y - d);
+            }
+            4 => self.emit_ready(x, y - r, x, y + r),
+            _ => {}
+        }
+        if ring == 1 || ring == 3 {
+            let steps = 16;
+            let mut prev = (x + r, y);
+            for k in 1..=steps {
+                let t = k as f64 / steps as f64 * std::f64::consts::TAU;
+                let p = (x + r * t.cos(), y + r * t.sin());
+                self.emit_ready(prev.0, prev.1, p.0, p.1);
+                prev = p;
+            }
+        }
+        if ring == 2 || ring == 3 {
+            self.emit_ready(x - r, y - r, x + r, y - r);
+            self.emit_ready(x + r, y - r, x + r, y + r);
+            self.emit_ready(x + r, y + r, x - r, y + r);
+            self.emit_ready(x - r, y + r, x - r, y - r);
+        }
     }
 
     /// Mask triangle (WIPEOUT).  Stored in its own stream because it must be
@@ -391,11 +502,19 @@ impl State {
         let a = self.apply_xf(a.0, a.1);
         let b = self.apply_xf(b.0, b.1);
         let c = self.apply_xf(c.0, c.1);
+        self.push_mask_ready(a, b, c);
+    }
+
+    /// Mask triangle already in drawing coordinates.
+    fn push_mask_ready(&mut self, a: (f64, f64), b: (f64, f64), c: (f64, f64)) {
         if let Some((cx0, cy0, cx1, cy1)) = self.clip {
             let inside = |p: (f64, f64)| p.0 >= cx0 && p.0 <= cx1 && p.1 >= cy0 && p.1 <= cy1;
             if !(inside(a) && inside(b) && inside(c)) {
                 return;
             }
+        }
+        if !self.reserve_points(3) {
+            return;
         }
         let li = self.current_layer;
         let lay = &mut self.layouts[self.cur_layout];
@@ -408,6 +527,11 @@ impl State {
         let a = self.apply_xf(a.0, a.1);
         let b = self.apply_xf(b.0, b.1);
         let c = self.apply_xf(c.0, c.1);
+        self.push_tri_ready(a, b, c);
+    }
+
+    /// Filled triangle already in drawing coordinates.
+    fn push_tri_ready(&mut self, a: (f64, f64), b: (f64, f64), c: (f64, f64)) {
         if let Some((cx0, cy0, cx1, cy1)) = self.clip {
             // Triangles are dropped rather than clipped when they straddle the
             // viewport edge: a hole at the sheet border beats a wrong shape.
@@ -419,6 +543,9 @@ impl State {
         self.set_extents(a.0, a.1);
         self.set_extents(b.0, b.1);
         self.set_extents(c.0, c.1);
+        if !self.reserve_points(3) {
+            return;
+        }
         let li = self.current_layer;
         let color = self.cur_rgba();
         let lay = &mut self.layouts[self.cur_layout];
@@ -439,6 +566,8 @@ impl State {
         // Whole-number code (1=in … 6=m); round() absorbs float fuzz from the
         // text pre-scan, out-of-range codes degrade to "unitless" on the UI side.
         self.insunits = scan_header_var(input, "INSUNITS", 0.0).round() as i32;
+        self.pdmode = scan_header_var(input, "PDMODE", 0.0).round() as i32;
+        self.pdsize = scan_header_var(input, "PDSIZE", 0.0);
         self.style_width = scan_style_table(input);
         self.blocks = scan_blocks(input);
 
@@ -749,26 +878,145 @@ impl State {
 
     /// Emit edges for a vertex list.  `bulges[i]` is the bulge of the edge
     /// leaving vertex `i` (DXF group code 42 semantics), 0.0 = straight.
-    fn emit_polyline(&mut self, pts: &[(f64, f64)], bulges: &[f64], closed: bool) {
+    /// Emit a polyline: tessellate bulges, then draw it either as plain
+    /// segments (with the active linetype) or, when `widths` carries a real
+    /// width, as a filled band.
+    ///
+    /// `widths` is per vertex in drawing units; 0 means "hairline".  Wide bands
+    /// are drawn solid and ignore the linetype — cutting dashes out of a band
+    /// is a second tessellator, and a drawing that puts both on one polyline is
+    /// vanishingly rare.
+    fn emit_polyline(
+        &mut self,
+        pts: &[(f64, f64)],
+        bulges: &[f64],
+        closed: bool,
+        widths: &[f64],
+    ) {
         let n = pts.len();
         if n < 2 { return; }
         let edge_count = if closed { n } else { n - 1 };
+        let w_at = |i: usize| widths.get(i % n.max(1)).copied().unwrap_or(0.0).max(0.0);
+
+        // One chain, so a bulge arc and the straight edges around it stroke as
+        // a single continuous band instead of a pile of independent pieces.
+        let mut chain: Vec<(f64, f64)> = Vec::with_capacity(n + 16);
+        let mut chain_w: Vec<f64> = Vec::with_capacity(n + 16);
         for i in 0..edge_count {
             let j = (i + 1) % n;
             let (x1, y1) = pts[i];
             let (x2, y2) = pts[j];
+            let (w1, w2) = (w_at(i), w_at(j));
             let bulge = bulges.get(i).copied().unwrap_or(0.0);
             if bulge.abs() >= 1e-9 {
-                self.sample_arc_bulge(x1, y1, x2, y2, bulge);
+                let arc = arc_points(x1, y1, x2, y2, bulge);
+                let m = arc.len().max(2);
+                for (k, p) in arc.iter().enumerate() {
+                    // The arc already starts where the previous edge ended.
+                    if k == 0 && !chain.is_empty() { continue; }
+                    let t = k as f64 / (m - 1) as f64;
+                    chain.push(*p);
+                    chain_w.push(w1 + (w2 - w1) * t);
+                }
             } else {
-                self.push_line(x1, y1, x2, y2);
+                if chain.is_empty() {
+                    chain.push((x1, y1));
+                    chain_w.push(w1);
+                }
+                chain.push((x2, y2));
+                chain_w.push(w2);
             }
+        }
+        // A closed band needs its first vertex repeated: `windows(2)` has no
+        // wrap-around edge of its own.
+        if closed && chain.len() > 2 {
+            let first = chain[0];
+            let last = *chain.last().unwrap();
+            if (first.0 - last.0).abs() > 1e-12 || (first.1 - last.1).abs() > 1e-12 {
+                chain.push(first);
+                chain_w.push(chain_w[0]);
+            }
+        }
+        if chain.len() < 2 { return; }
+        let widest = chain_w.iter().cloned().fold(0.0f64, f64::max);
+        if widest <= 1e-9 {
+            // Hairline: the original path, dashes and all.
+            for w in chain.windows(2) {
+                self.push_line(w[0].0, w[0].1, w[1].0, w[1].1);
+            }
+            return;
+        }
+        self.stroke_band(&chain, &chain_w);
+    }
+
+    /// Stroke a tessellated chain as a filled band.
+    ///
+    /// One quad per segment (two triangles) plus a joint quad at every interior
+    /// vertex.  The joints are what make it look drawn rather than stitched:
+    /// two butt-ended quads meeting at a corner leave a wedge-shaped notch,
+    /// which on a 240 mm wall reads as a broken corner.  Each joint is a square
+    /// turned to the corner's bisector and stretched to the miter length, so
+    /// its outer edge lands on the line the two segments would have met on.
+    /// The stretch is capped at 4× the half width (a miter limit of 4), which
+    /// keeps a nearly reversed corner from shooting a spike across the sheet.
+    fn stroke_band(&mut self, chain: &[(f64, f64)], widths: &[f64]) {
+        let n = chain.len();
+        let scale = self.xf.2.abs().max(1e-12);
+        let mut pts: Vec<(f64, f64)> = Vec::with_capacity(n);
+        for p in chain {
+            pts.push(self.apply_xf(p.0, p.1));
+        }
+        let hw: Vec<f64> = widths.iter().map(|w| w * 0.5 * scale).collect();
+        let dir = |a: (f64, f64), b: (f64, f64)| -> (f64, f64, f64) {
+            let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+            let l = (dx * dx + dy * dy).sqrt();
+            if l < 1e-12 { (0.0, 0.0, 0.0) } else { (dx / l, dy / l, l) }
+        };
+        for i in 0..n - 1 {
+            let (ux, uy, len) = dir(pts[i], pts[i + 1]);
+            if len == 0.0 { continue; }
+            let (nx, ny) = (-uy, ux);
+            let (a0, a1) = (hw[i], hw[i + 1]);
+            let l0 = (pts[i].0 + nx * a0, pts[i].1 + ny * a0);
+            let r0 = (pts[i].0 - nx * a0, pts[i].1 - ny * a0);
+            let l1 = (pts[i + 1].0 + nx * a1, pts[i + 1].1 + ny * a1);
+            let r1 = (pts[i + 1].0 - nx * a1, pts[i + 1].1 - ny * a1);
+            self.push_tri_ready(l0, r0, r1);
+            self.push_tri_ready(l0, r1, l1);
+        }
+        for i in 1..n - 1 {
+            let h = hw[i];
+            if h <= 0.0 { continue; }
+            let (dx0, dy0, l0) = dir(pts[i - 1], pts[i]);
+            let (dx1, dy1, l1) = dir(pts[i], pts[i + 1]);
+            if l0 == 0.0 || l1 == 0.0 { continue; }
+            let (sx, sy) = (dx0 + dx1, dy0 + dy1);
+            let sl = (sx * sx + sy * sy).sqrt();
+            // A 180° reversal has no bisector; its two quads already meet.
+            if sl < 1e-9 { continue; }
+            let (ux, uy) = (sx / sl, sy / sl);
+            let (vx, vy) = (-uy, ux);
+            let cos_half = (dx0 * ux + dy0 * uy).abs().clamp(0.25, 1.0);
+            let m = h / cos_half;
+            let p = pts[i];
+            let a = (p.0 + vx * m + ux * h, p.1 + vy * m + uy * h);
+            let b = (p.0 + vx * m - ux * h, p.1 + vy * m - uy * h);
+            let c = (p.0 - vx * m - ux * h, p.1 - vy * m - uy * h);
+            let d = (p.0 - vx * m + ux * h, p.1 - vy * m + uy * h);
+            self.push_tri_ready(a, b, c);
+            self.push_tri_ready(a, c, d);
         }
     }
 
     fn parse_lwpolyline(&mut self, buf: &[(i32, String)]) {
         let mut pts: Vec<(f64, f64)> = Vec::new();
         let mut bulges: std::collections::HashMap<usize, f64> = std::collections::HashMap::new();
+        // Per-vertex width (40 start / 41 end) and the constant width (43).
+        // A drawing normally uses one or the other; when one vertex carries
+        // both, the wider wins — a tapered wall that averages to a hairline is
+        // a wall the reader cannot find.
+        let mut vw: std::collections::HashMap<usize, f64> = std::collections::HashMap::new();
+        let mut const_w = 0.0f64;
         let mut last_vertex: Option<usize> = None;
 
         for (c, v) in buf {
@@ -798,6 +1046,21 @@ impl State {
                         bulges.insert(orig, b);
                     }
                 }
+                40 | 41 => {
+                    // Widths follow the vertex they belong to, the same way the
+                    // bulge does, and some writers put them before the Y.
+                    if let Some(orig) = last_vertex {
+                        if let Ok(w) = v.parse::<f64>() {
+                            let e = vw.entry(orig).or_insert(0.0);
+                            *e = e.max(w.max(0.0));
+                        }
+                    }
+                }
+                43 => {
+                    if let Ok(w) = v.parse::<f64>() {
+                        const_w = w.max(0.0);
+                    }
+                }
                 _ => {}
             }
         }
@@ -807,16 +1070,21 @@ impl State {
         // list stays aligned.
         let mut kept: Vec<(f64, f64)> = Vec::new();
         let mut kept_bulges: Vec<f64> = Vec::new();
+        let mut kept_w: Vec<f64> = Vec::new();
         for (i, p) in pts.iter().enumerate() {
             if p.1.is_finite() {
                 kept.push(*p);
                 kept_bulges.push(bulges.get(&i).copied().unwrap_or(0.0));
+                kept_w.push(match vw.get(&i).copied() {
+                    Some(w) if w > 0.0 => w,
+                    _ => const_w,
+                });
             }
         }
         if kept.len() < 2 { return; }
 
         self.set_layer(buf);
-        self.emit_polyline(&kept, &kept_bulges, closed_flag(buf));
+        self.emit_polyline(&kept, &kept_bulges, closed_flag(buf), &kept_w);
     }
 
     // ------------------------------------------------------------ POLYLINE
@@ -828,8 +1096,10 @@ impl State {
             layer: self.current_layer,
             color: self.cur_color,
             closed: closed_flag(buf),
+            width: f(buf, 43, 0.0).max(0.0),
             pts: Vec::new(),
             bulges: Vec::new(),
+            widths: Vec::new(),
         });
     }
 
@@ -838,9 +1108,12 @@ impl State {
         let y = f(buf, 20, f64::NAN);
         if !(x.is_finite() && y.is_finite()) { return; }
         let bulge = f(buf, 42, 0.0);
+        // VERTEX carries its own 40/41; without them the POLYLINE's 43 applies.
+        let w = f(buf, 40, 0.0).max(f(buf, 41, 0.0)).max(0.0);
         if let Some(p) = self.poly.as_mut() {
             p.pts.push((x, y));
             p.bulges.push(bulge);
+            p.widths.push(if w > 0.0 { w } else { p.width });
         }
     }
 
@@ -849,7 +1122,7 @@ impl State {
             if p.pts.len() >= 2 {
                 self.current_layer = p.layer;
                 self.cur_color = p.color;
-                self.emit_polyline(&p.pts, &p.bulges, p.closed);
+                self.emit_polyline(&p.pts, &p.bulges, p.closed, &p.widths);
             }
         }
     }
@@ -940,12 +1213,6 @@ impl State {
         }
         self.set_layer(buf);
         self.expand_block(&name, 0.0, 0.0, 1.0, 0.0);
-    }
-
-    fn sample_arc_bulge(&mut self, x1: f64, y1: f64, x2: f64, y2: f64, bulge: f64) {
-        for w in arc_points(x1, y1, x2, y2, bulge).windows(2) {
-            self.push_line(w[0].0, w[0].1, w[1].0, w[1].1);
-        }
     }
 
     fn parse_ellipse(&mut self, buf: &[(i32, String)]) {
@@ -1080,6 +1347,58 @@ impl State {
             if x < cx0 || x > cx1 || y < cy0 || y > cy1 {
                 return;
             }
+        }
+        // MTEXT background fill (group 90).  AutoCAD paints a rectangle behind
+        // the text so a label stays readable over a hatch or a scanned plan;
+        // it is the same "erase what is under me" idea as WIPEOUT, so it goes
+        // to the masks stream and is painted last in the background colour.
+        //
+        // The box is built in the entity's own coordinates and handed to
+        // `push_mask`, which applies the block transform (scale included) —
+        // sizing it after the transform would ignore a scaled block.
+        if is_mtext && i(buf, 90, 0) != 0 {
+            let (ox, oy) = (f(buf, 10, 0.0), f(buf, 20, 0.0));
+            let line_h = f(buf, 40, 1.0).max(1e-9);
+            let line_count = display.split('\n').count().max(1);
+            // Single line spacing is about 1.6 × the character height.
+            let box_h = line_count as f64 * line_h * 1.6;
+            let ref_w = f(buf, 41, f64::NAN);
+            let text_w = if ref_w.is_finite() && ref_w > 0.0 {
+                ref_w
+            } else {
+                // No reference width: 0.62 × height per character is the usual
+                // average advance for the mixed CJK/Latin text in these plans.
+                let longest = display.split('\n').map(|l| l.chars().count()).max().unwrap_or(1);
+                longest.max(1) as f64 * line_h * 0.62
+            };
+            // 45 = fill-box scale relative to the text box (default 1.5).
+            let fs = {
+                let v = f(buf, 45, 1.5);
+                if v.is_finite() && v > 0.0 { v } else { 1.5 }
+            };
+            let pad = (fs - 1.0) * 0.5;
+            let w = text_w * (1.0 + pad * 2.0);
+            let bh = box_h * (1.0 + pad * 2.0);
+            // 71 = attachment point: which corner of the box the insertion
+            // point sits on.
+            let (hx, vy) = match i(buf, 71, 5) {
+                1 => (0.0, 1.0), 2 => (0.5, 1.0), 3 => (1.0, 1.0),
+                4 => (0.0, 0.5), 5 => (0.5, 0.5), 6 => (1.0, 0.5),
+                7 => (0.0, 0.0), 8 => (0.5, 0.0), 9 => (1.0, 0.0),
+                _ => (0.0, 1.0),
+            };
+            let x0 = ox - hx * w;
+            let x1 = x0 + w;
+            let y1 = oy + (1.0 - vy) * bh;
+            let y0 = y1 - bh;
+            let (sn, cs) = (rot.to_radians().sin(), rot.to_radians().cos());
+            let put = |px: f64, py: f64| {
+                let (dx, dy) = (px - ox, py - oy);
+                (ox + cs * dx - sn * dy, oy + sn * dx + cs * dy)
+            };
+            let p = [put(x0, y0), put(x1, y0), put(x1, y1), put(x0, y1)];
+            self.push_mask(p[0], p[1], p[2]);
+            self.push_mask(p[0], p[2], p[3]);
         }
         let wf = self.width_factor(buf, is_mtext);
         self.texts.push(TextItem {
@@ -1627,6 +1946,7 @@ impl State {
             convert_ms,
             was_dwg,
             skipped: self.skipped,
+            truncated: self.truncated,
             insunits: self.insunits,
             // The parser works on an already-decoded &str, so it cannot know
             // the original byte encoding; drawing.rs overrides both fields
@@ -2844,5 +3164,90 @@ mod tests {
         let plain = "0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n";
         let (meta, _) = parse_and_build(plain, 0, false, 0).unwrap();
         assert_eq!(meta.insunits, 0, "no header var means unitless");
+    }
+
+    /// $PDMODE 2 draws a cross instead of a dot: a survey/setting-out plan is
+    /// unreadable when every marker collapses to the same screen pixel.
+    #[test]
+    fn pdmode_draws_marker_geometry() {
+        let dxf = "\
+0\nSECTION\n2\nHEADER\n9\n$PDMODE\n70\n2\n9\n$PDSIZE\n40\n1.0\n0\nENDSEC\n\
+0\nSECTION\n2\nENTITIES\n0\nPOINT\n8\nPTS\n10\n0\n20\n0\n0\nENDSEC\n0\nEOF\n";
+        let (meta, _) = parse_and_build(dxf, 0, false, 0).unwrap();
+        // Cross = two segments, so the point stream must be empty.
+        assert_eq!(meta.layouts[0].points_len, 0, "PDMODE != 0 must not fall back to a dot");
+        assert_eq!(meta.segments, 2, "a cross is two segments");
+    }
+
+    /// With neither variable set, a POINT stays one screen-space dot (the
+    /// behaviour every drawing that never touched $PDMODE expects).
+    #[test]
+    fn plain_point_stays_a_dot() {
+        let dxf = "0\nSECTION\n2\nENTITIES\n0\nPOINT\n8\n0\n10\n0\n20\n0\n0\nENDSEC\n0\nEOF\n";
+        let (meta, _) = parse_and_build(dxf, 0, false, 0).unwrap();
+        assert!(meta.layouts[0].points_len > 0, "a plain POINT is a point");
+        assert_eq!(meta.segments, 0);
+    }
+
+    /// MTEXT with background fill (group 90) writes two mask triangles, so a
+    /// label over a hatch stays readable instead of sitting under it.
+    #[test]
+    fn mtext_background_becomes_a_mask() {
+        let dxf = "\
+0\nSECTION\n2\nENTITIES\n0\nMTEXT\n8\n0\n10\n0\n20\n0\n40\n2.0\n41\n10.0\n\
+71\n1\n90\n1\n45\n1.5\n1\nROOM A\n0\nENDSEC\n0\nEOF\n";
+        let (meta, geo) = parse_and_build(dxf, 0, false, 0).unwrap();
+        let m = &meta.layouts[0];
+        assert_eq!(m.masks_len, 2 * 36, "two triangles, three vertices each");
+        // Masks carry no colour: the renderer paints them with the background.
+        let bytes = &geo[m.masks_offset as usize..][..m.masks_len as usize];
+        assert_eq!(&bytes[8..12], &[0, 0, 0, 0]);
+    }
+
+    /// Reaching the vertex budget keeps what was built and flags the scene; it
+    /// must never make the parse fail or silently report a complete drawing.
+    #[test]
+    fn geometry_budget_truncates_instead_of_failing() {
+        let mut st = State::new();
+        st.points_used = MAX_DISPLAY_POINTS - 1;
+        assert!(!st.reserve_points(2), "one vertex over the cap is refused");
+        assert!(st.truncated);
+        assert_eq!(st.points_used, MAX_DISPLAY_POINTS - 1, "the refused vertices are not counted");
+    }
+
+    /// A LWPOLYLINE with a constant width (group 43) is a filled band: it must
+    /// produce triangles instead of hairline segments, or a 240 mm wall draws
+    /// as a 1 px line.
+    #[test]
+    fn wide_lwpolyline_becomes_a_band() {
+        let dxf = "\
+0\nSECTION\n2\nENTITIES\n0\nLWPOLYLINE\n8\nWALL\n90\n2\n70\n0\n43\n0.2\n\
+10\n0\n20\n0\n10\n10\n20\n0\n0\nENDSEC\n0\nEOF\n";
+        let (meta, _) = parse_and_build(dxf, 0, false, 0).unwrap();
+        assert_eq!(meta.segments, 0, "a band draws triangles, not segments");
+        assert_eq!(meta.layouts[0].tris_len, 2 * 36, "one quad = two triangles");
+    }
+
+    /// Per-vertex widths (40/41) are honoured the same way.
+    #[test]
+    fn vertex_widths_make_a_band() {
+        let dxf = "\
+0\nSECTION\n2\nENTITIES\n0\nLWPOLYLINE\n8\nWALL\n90\n2\n70\n0\n\
+10\n0\n20\n0\n40\n0.1\n41\n0.1\n10\n10\n20\n0\n40\n0.1\n41\n0.1\n\
+0\nENDSEC\n0\nEOF\n";
+        let (meta, _) = parse_and_build(dxf, 0, false, 0).unwrap();
+        assert_eq!(meta.segments, 0);
+        assert!(meta.layouts[0].tris_len >= 2 * 36);
+    }
+
+    /// A three-vertex band also fills each corner, so an L-corner has no notch.
+    #[test]
+    fn band_fills_its_corners() {
+        let dxf = "\
+0\nSECTION\n2\nENTITIES\n0\nLWPOLYLINE\n8\nWALL\n90\n3\n70\n0\n43\n0.2\n\
+10\n0\n20\n0\n10\n10\n20\n0\n10\n10\n20\n10\n0\nENDSEC\n0\nEOF\n";
+        let (meta, _) = parse_and_build(dxf, 0, false, 0).unwrap();
+        // Two segments (4 triangles) plus one joint (2 triangles).
+        assert_eq!(meta.layouts[0].tris_len, 6 * 36);
     }
 }

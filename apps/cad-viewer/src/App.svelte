@@ -468,6 +468,12 @@
       <span class="grow"></span>
       <span class="status-item mono">X {formatCoord(app.coords?.x ?? NaN, unitLabel(app.scene?.meta.insunits))}</span>
       <span class="status-item mono">Y {formatCoord(app.coords?.y ?? NaN, unitLabel(app.scene?.meta.insunits))}</span>
+      {#if app.scene.meta.truncated}
+        <!-- 中性色，不用红：家族 §5.2 红色只留给顶栏唯一呼吸灯。 -->
+        <span class="status-item mono status-muted" title={t("truncatedHint")}>
+          {t("truncated")}
+        </span>
+      {/if}
       {#if app.scene.meta.skipped > 0}
         <span class="status-item mono status-muted" title={t("skippedHint")}>
           {t("skipped")} {formatCount(app.scene.meta.skipped)}

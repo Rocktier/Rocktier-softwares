@@ -71,6 +71,12 @@ export interface SceneMeta {
   was_dwg: boolean;
   /** Entities recognised but not renderable (HATCH, unresolved INSERT, …). */
   skipped: number;
+  /**
+   * The geometry budget was reached and the rest of the drawing is not in the
+   * blob.  The window still shows what was parsed; the status bar says so
+   * instead of leaving people to wonder why a big plan stops halfway.
+   */
+  truncated?: boolean;
   /** $INSUNITS from the DXF header (0 = unitless / unspecified). */
   insunits?: number;
   /**

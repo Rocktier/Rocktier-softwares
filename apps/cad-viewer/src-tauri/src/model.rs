@@ -91,6 +91,11 @@ pub struct SceneMeta {
     pub was_dwg: bool,
     /// Number of entities that were not understood / cannot be tessellated.
     pub skipped: u64,
+    /// True when the geometry budget ([`MAX_DISPLAY_POINTS`]) was reached and
+    /// the rest of the drawing was left out.  The UI says so instead of
+    /// silently showing a drawing that stops halfway.
+    #[serde(default)]
+    pub truncated: bool,
     /// $INSUNITS from the DXF header (group 70; 0 = unitless / unspecified).
     /// DWG loads inherit it from the dwg2dxf conversion output.
     pub insunits: i32,

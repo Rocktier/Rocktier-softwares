@@ -71,8 +71,11 @@ const zh: Dict = {
   segs: "图元",
   texts: "文字",
   skipped: "未绘制图元",
+  truncated: "已截断",
+  truncatedHint:
+    "图纸超过显示上限，已按上限画完这一部分，其余没有载入。窗口仍可正常缩放查看，原文件未被改动。",
   skippedHint:
-    "填充与实体现已绘制；此处统计的是仍未绘制的部分：引线/多重引线、WIPEOUT 遮罩，以及未解析的外部参照块。",
+    "识别到但没法画的图元：多重引线、光栅底图、未解析的外部参照块。射线与构造线只画了定义段，也计在这里。",
   textLost: "文字乱码",
   textLostHint:
     "有字符既不是 UTF-8 也不是 GBK 能解出来的，图上会显示成方块。常见原因是图纸用了日文 Shift-JIS 或西欧编码，或导出时字符串被截断。本应用只读，不会改动原文件。",
@@ -188,8 +191,11 @@ const en: Dict = {
   segs: "Entities",
   texts: "Texts",
   skipped: "not drawn",
+  truncated: "truncated",
+  truncatedHint:
+    "This drawing is past the display limit. Everything up to the limit is drawn and the rest was not loaded. Panning and zooming still work, and the source file is untouched.",
   skippedHint:
-    "Hatch fills and solids now render; this counts what is still undrawn: leaders/multileaders, WIPEOUT masks and unresolved xref blocks.",
+    "Recognised but not drawn: multileaders, raster underlays and unresolved xref blocks. Rays and construction lines only draw their definition segment, and count here too.",
   textLost: "garbled text",
   textLostHint:
     "Some characters decoded as neither UTF-8 nor GBK and render as boxes. Usually a Shift-JIS or Western-encoded drawing, or strings truncated on export. The app is read-only and never modifies the source file.",
