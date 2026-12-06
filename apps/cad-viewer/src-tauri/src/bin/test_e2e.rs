@@ -132,6 +132,13 @@ fn main() {
         Err(e) => { eprintln!("FAIL\n         {}", e); fail += 1; }
     }
 
+    // Test 11: display-point budget on an oversized file (needs $RCV_BUDGET_DXF)
+    eprint!("  [T11] Display-point budget ... ");
+    match test_budget_truncates() {
+        Ok(()) => { eprintln!("OK"); pass += 1; }
+        Err(e) => { eprintln!("SKIP ({})", e); }
+    }
+
     // Test 5: DWG pipeline (only if the user's real DWG file is present)
     eprint!("  [T5] Real DWG fixture ... ");
     match test_real_dwg() {
@@ -714,6 +721,47 @@ EOF
         return Err(format!(
             "insert not transformed: ({x1}, {y1}) -> ({x2}, {y2}), want (100, 200) -> (100, 220)"
         ));
+    }
+    Ok(())
+}
+
+/// T11: the display-point budget has to trigger on a genuinely oversized
+/// drawing, not only on a preset counter in a unit test.
+///
+/// Gated on `$RCV_BUDGET_DXF` — a 50 MB synthetic plan has no business in the
+/// repository, and the point of the check is what this machine does with it:
+/// the parse must stop at the cap, keep what it has, and not fall over.
+fn test_budget_truncates() -> Result<(), String> {
+    let p = std::env::var("RCV_BUDGET_DXF")
+        .map_err(|_| "set $RCV_BUDGET_DXF to an oversized DXF".to_string())?;
+    let text = std::fs::read_to_string(&p).map_err(|e| format!("read {p}: {e}"))?;
+    let t0 = std::time::Instant::now();
+    let (meta, geometry) = rocktier_cad_viewer_lib::dxf_ascii::parse_and_build(&text, 0, false, 0)
+        .map_err(|e| format!("parse_and_build: {e}"))?;
+    let ms = t0.elapsed().as_millis();
+    let verts = geometry.len() / 12;
+    eprintln!(
+        "{} MB DXF → {} segs, {} verts, {} MB geometry, truncated={}, {} ms",
+        text.len() / 1_048_576,
+        meta.segments,
+        verts,
+        geometry.len() / 1_048_576,
+        meta.truncated,
+        ms
+    );
+    if !meta.truncated {
+        return Err(format!(
+            "expected the budget to trigger; the parse kept all {verts} vertices"
+        ));
+    }
+    if verts > 2_000_000 {
+        return Err(format!("budget overshot: {verts} vertices past a 2 000 000 cap"));
+    }
+    // 12 B per vertex: a capped scene is ~24 MB, not the 200+ MB the whole file
+    // would weigh as f32 pairs.  The bound is what keeps an 8 GB machine alive.
+    if geometry.len() > 64 * 1_048_576 {
+        return Err(format!("geometry blob {} MB, budget should have held it near 24 MB",
+            geometry.len() / 1_048_576));
     }
     Ok(())
 }

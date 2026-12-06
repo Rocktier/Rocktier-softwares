@@ -83,6 +83,9 @@ struct LayerRec {
     b: u8,
     auto: bool,
     off: bool,
+    /// LAYER record group 370, in 1/100 mm.  `f64::NAN` = the record did not
+    /// state one, so the global `$LWDEFAULT` applies.
+    lw100: f64,
 }
 
 /// Geometry sinks for one layout, indexed by layer.  Layout 0 is model space;
@@ -148,13 +151,19 @@ struct PolyAcc {
     bulges: Vec<f64>,
     /// Effective width per vertex (VERTEX 40/41, else `width`).
     widths: Vec<f64>,
+    /// Lineweight in force on the POLYLINE header (group 370 / layer / default),
+    /// in drawing units.  VERTEX children carry no 370 of their own, so the
+    /// header's value has to survive until `poly_flush`.
+    lw: f64,
 }
 
 struct State {
     layers: Vec<LayerRec>,
     layer_index: std::collections::HashMap<String, usize>,
-    /// LAYER table records: name → (ACI colour, is-off, linetype).
-    layer_table: std::collections::HashMap<String, (u8, bool, String)>,
+    /// LAYER table records: name → (ACI colour, is-off, linetype, lineweight).
+    /// The lineweight is group 370 in 1/100 mm, `f64::NAN` when the record
+    /// leaves it at the drawing default.
+    layer_table: std::collections::HashMap<String, (u8, bool, String, f64)>,
     /// LAYER table names in file order (a HashMap would shuffle the panel).
     layer_names: Vec<String>,
     /// LTYPE table: name → dash pattern (group 49 values).
@@ -166,6 +175,22 @@ struct State {
     /// Drawing units ($INSUNITS, header group 70); 0 = unitless / unspecified.
     /// Surfaced in SceneMeta so the UI can label coordinates and measurements.
     insunits: i32,
+    /// Drawing units per millimetre, derived from `insunits`: lineweights are
+    /// authored in printed millimetres (group 370), so they only become a
+    /// width in drawing units once the unit is known.  Unitless drawings are
+    /// read as millimetres — the AutoCAD default for metric plans.
+    units_per_mm: f64,
+    /// `$LWDEFAULT` in 1/100 mm (AutoCAD's default is 25 = 0.25 mm).
+    lw_default: f64,
+    /// True when `$LWDISPLAY` is on.  Off by default, which is also AutoCAD's
+    /// own default: with lineweight display off, every entity draws at a
+    /// hairline and group 370 is data the drawing carries but does not show.
+    /// Turning it on unconditionally would thicken every line of every plan
+    /// to 0.25 mm and change how existing drawings look — not a viewer's call.
+    lw_display: bool,
+    /// Lineweight of the entity being parsed, in drawing units (0 = hairline).
+    /// Resolved by `set_layer` from entity 370 → layer 370 → `$LWDEFAULT`.
+    cur_lw: f64,
     /// STYLE table: text style name → width factor (group 41).  Chinese
     /// drawings lean on condensed styles (0.5…0.8) for labels and dimension
     /// text; drawing them at 1.0 makes every such note visibly too wide.
@@ -236,6 +261,10 @@ impl State {
             layer_ltype: std::collections::HashMap::new(),
             ltscale: 1.0,
             insunits: 0,
+            units_per_mm: 1.0,
+            lw_default: 25.0,
+            lw_display: false,
+            cur_lw: 0.0,
             style_width: std::collections::HashMap::new(),
             blocks: std::collections::HashMap::new(),
             xf: (0.0, 0.0, 1.0, 1.0, 0.0),
@@ -273,15 +302,15 @@ impl State {
         self.layer_index.insert(name.to_string(), i);
         // Colour from the TABLES/LAYER record when present (ACI 7 = "auto"),
         // otherwise ACI 7 from the start.
-        let (aci, off, _) = self
+        let (aci, off, _, lw100) = self
             .layer_table
             .get(name)
             .cloned()
-            .unwrap_or((7, false, String::new()));
+            .unwrap_or((7, false, String::new(), f64::NAN));
         let (r, g, b) = aci_to_rgb(aci);
         self.layers.push(LayerRec {
             name: name.to_string(),
-            r, g, b, auto: aci == 7, off,
+            r, g, b, auto: aci == 7, off, lw100,
         });
         i
     }
@@ -566,6 +595,10 @@ impl State {
         // Whole-number code (1=in … 6=m); round() absorbs float fuzz from the
         // text pre-scan, out-of-range codes degrade to "unitless" on the UI side.
         self.insunits = scan_header_var(input, "INSUNITS", 0.0).round() as i32;
+        self.units_per_mm = units_per_mm(self.insunits);
+        // Lineweight: authored in printed millimetres — group 370 is 1/100 mm.
+        self.lw_default = scan_header_var(input, "LWDEFAULT", 25.0);
+        self.lw_display = scan_header_var_opt(input, "LWDISPLAY").is_some_and(|v| v != 0.0);
         self.pdmode = scan_header_var(input, "PDMODE", 0.0).round() as i32;
         self.pdsize = scan_header_var(input, "PDSIZE", 0.0);
         self.style_width = scan_style_table(input);
@@ -834,7 +867,16 @@ impl State {
         let y2 = f(buf, 21, y1);
         if (x1, y1) != (x2, y2) {
             self.set_layer(buf);
-            self.push_line(x1, y1, x2, y2);
+            // Lineweight (370 / layer / $LWDEFAULT).  A wall drawn as one LINE
+            // on a 0.5 mm layer has to look like a wall, so the entity takes
+            // the same band path a wide polyline does.  Dashes are dropped on
+            // a band, exactly as in `emit_polyline`.
+            let lw = self.cur_lw;
+            if lw > 1e-9 {
+                self.stroke_band(&[(x1, y1), (x2, y2)], &[lw, lw]);
+            } else {
+                self.push_line(x1, y1, x2, y2);
+            }
         }
     }
 
@@ -938,7 +980,16 @@ impl State {
             }
         }
         if chain.len() < 2 { return; }
-        let widest = chain_w.iter().cloned().fold(0.0f64, f64::max);
+        let mut widest = chain_w.iter().cloned().fold(0.0f64, f64::max);
+        if widest <= 1e-9 && self.cur_lw > 1e-9 {
+            // No geometric width on the polyline itself: the lineweight still
+            // applies.  Plans drawn without LWPOLYLINE 43 rely on exactly
+            // this — the layer carries the weight, not the vertex.
+            for w in chain_w.iter_mut() {
+                *w = self.cur_lw;
+            }
+            widest = self.cur_lw;
+        }
         if widest <= 1e-9 {
             // Hairline: the original path, dashes and all.
             for w in chain.windows(2) {
@@ -1100,6 +1151,7 @@ impl State {
             pts: Vec::new(),
             bulges: Vec::new(),
             widths: Vec::new(),
+            lw: self.cur_lw,
         });
     }
 
@@ -1122,6 +1174,7 @@ impl State {
             if p.pts.len() >= 2 {
                 self.current_layer = p.layer;
                 self.cur_color = p.color;
+                self.cur_lw = p.lw;
                 self.emit_polyline(&p.pts, &p.bulges, p.closed, &p.widths);
             }
         }
@@ -1333,7 +1386,21 @@ impl State {
         };
         // Alignment: TEXT uses 72/73 (justification); MTEXT uses the
         // attachment point 71 — 72 there is the *drawing direction*.
-        let (ha, va) = if is_mtext {
+        // Inline style codes.  `\H` / `\W` / `\A` are per-run, and a run
+        // channel does not exist on the wire, so only a value the whole string
+        // agrees on is applied; see `mtext_overrides`.
+        let (h_override, w_override, a_override) = if is_mtext {
+            mtext_overrides(raw)
+        } else {
+            (None, None, None)
+        };
+        let mut h_units = f(buf, 40, 1.0);
+        if let Some((v, rel)) = h_override {
+            if v > 1e-9 {
+                h_units = if rel { h_units * v } else { v };
+            }
+        }
+        let (ha, mut va) = if is_mtext {
             match i(buf, 71, 5) {
                 1 => (0, 3), 2 => (1, 3), 3 => (2, 3),
                 4 => (0, 2), 5 => (1, 2), 6 => (2, 2),
@@ -1343,6 +1410,11 @@ impl State {
         } else {
             (i(buf, 72, 0), i(buf, 73, 0))
         };
+        // `\A1;` bottom, `\A2;` middle, `\A3;` top — the same axis the
+        // attachment point uses, so it maps onto `va` directly.
+        if let Some(a) = a_override {
+            va = a as i64;
+        }
         if let Some((cx0, cy0, cx1, cy1)) = self.clip {
             if x < cx0 || x > cx1 || y < cy0 || y > cy1 {
                 return;
@@ -1400,14 +1472,19 @@ impl State {
             self.push_mask(p[0], p[1], p[2]);
             self.push_mask(p[0], p[2], p[3]);
         }
-        let wf = self.width_factor(buf, is_mtext);
+        let mut wf = self.width_factor(buf, is_mtext);
+        if let Some(w) = w_override {
+            // `\W` multiplies the style's width factor; AutoCAD allows 0.01…
+            // 100, and a 0 or a negative would collapse the glyphs.
+            wf = (wf * w).clamp(0.01, 100.0);
+        }
         self.texts.push(TextItem {
             // Layout index (0 = model space), not a layer index.
             layout: self.cur_layout as u32,
             layer: li as u32,
             x: x as f32,
             y: y as f32,
-            h: (f(buf, 40, 1.0) * sx) as f32,
+            h: (h_units * sx) as f32,
             wf: wf as f32,
             rot: (rot + sxn.atan2(cx).to_degrees()) as f32,
             r, g, b, a,
@@ -1483,11 +1560,14 @@ impl State {
 
     /// HATCH: boundary paths, plus a solid fill when group 70 bit 1 is set.
     ///
-    /// The pattern definition that follows the paths is skipped, so a pattern
-    /// hatch draws as its boundary — the honest subset (AutoCAD's own default
-    /// for "regen without patterns" looks the same).  Islands are not
-    /// subtracted: a solid hatch with a hole fills the hole.  Both are visible
-    /// decisions, not missing geometry.
+    /// A pattern hatch draws its boundary plus the pattern lines clipped to the
+    /// loops (`pattern_lines`), an unmapped pattern still draws the boundary —
+    /// which is what a drawing looks like when AutoCAD regenerates without
+    /// patterns.  Islands are subtracted: pattern lines are clipped by the
+    /// even-odd rule over all loops, and a solid fill is scan-converted with
+    /// the same rule, so a hatch with a hole leaves the hole empty.  (This
+    /// comment used to claim the opposite; it described an earlier version and
+    /// was wrong from the day islands landed.)
     fn parse_hatch(&mut self, buf: &[(i32, String)]) {
         let solid = i(buf, 70, 0) & 1 != 0;
         let name = s(buf, 2);
@@ -1838,6 +1918,33 @@ impl State {
             _ => None,                 // absent / BYLAYER → layer colour
         };
         self.cur_dash = self.resolve_dash(buf);
+        self.cur_lw = self.resolve_lw(buf);
+    }
+
+    /// Lineweight in force for the entity being parsed, in drawing units.
+    ///
+    /// Group 370 on the entity wins, then the layer's own 370, then
+    /// `$LWDEFAULT`.  The special values are AutoCAD's: -1 ByLayer,
+    /// -2 ByBlock (read as ByLayer — `set_layer` already resolved the block's
+    /// layer), -3 Default.  Everything is authored in 1/100 printed
+    /// millimetres, so `units_per_mm` turns it into a width the geometry
+    /// buffer can use.  Zero means "hairline": the ordinary `gl.LINES` path.
+    fn resolve_lw(&self, buf: &[(i32, String)]) -> f64 {
+        if !self.lw_display {
+            return 0.0;
+        }
+        let mm100 = match i(buf, 370, -1) {
+            v if v >= 0 => v as f64,
+            -3 => self.lw_default,
+            _ => {
+                let layer_lw = self.layers[self.current_layer].lw100;
+                if layer_lw.is_finite() && layer_lw >= 0.0 { layer_lw } else { self.lw_default }
+            }
+        };
+        if !mm100.is_finite() || mm100 <= 0.0 {
+            return 0.0;
+        }
+        mm100 * 0.01 * self.units_per_mm
     }
 
     /// Linetype in force for the entity being parsed.
@@ -2591,19 +2698,56 @@ fn triangulate(poly: &[(f64, f64)]) -> Vec<[usize; 3]> {
 
 /// $NAME / value out of the HEADER section (group 9 names it, the next pair
 /// carries the value).
+/// Drawing units per millimetre for a `$INSUNITS` code.
+///
+/// Lineweights are printed widths (group 370 = 1/100 mm), so they only mean
+/// something once the drawing says what a unit is.  Unitless (0) is read as
+/// millimetres — AutoCAD's default for the metric plans this viewer meets —
+/// and an unrecognised code degrades to the same, which is wrong by a constant
+/// factor rather than by the several orders of magnitude a metre plan would
+/// otherwise put on a 0.25 mm line.
+fn units_per_mm(insunits: i32) -> f64 {
+    match insunits {
+        1 => 1.0 / 25.4,        // inch
+        2 => 1.0 / 304.8,       // foot
+        3 => 1.0 / 1_609_344.0, // mile
+        4 => 1.0,               // millimetre
+        5 => 0.1,               // centimetre
+        6 => 0.001,             // metre
+        7 => 1.0e-6,            // kilometre
+        9 => 0.0254,            // mil
+        10 => 0.9144,           // yard
+        11 => 1.0e-7,           // angstrom
+        12 => 1.0e-6,           // nanometre
+        13 => 0.001,            // micron
+        14 => 100.0,            // decimetre
+        15 => 1.0e-4,           // decametre
+        16 => 1.0e-5,           // hectometre
+        _ => 1.0,               // unitless / unknown
+    }
+}
+
 fn scan_header_var(input: &str, name: &str, default: f64) -> f64 {
+    scan_header_var_opt(input, name).unwrap_or(default)
+}
+
+/// Same scan, but reports whether the header states the variable at all.
+///
+/// `$LWDISPLAY` needs the difference: absent (a writer that never tracked it)
+/// is not the same statement as an explicit 0.
+fn scan_header_var_opt(input: &str, name: &str) -> Option<f64> {
     let lines: Vec<&str> = input.lines().collect();
     let needle = format!("${name}");
     let mut i = 0usize;
     while i + 3 < lines.len() {
         if lines[i].trim() == "9" && lines[i + 1].trim_end_matches('\r').trim() == needle {
             if let Ok(v) = lines[i + 3].trim().parse::<f64>() {
-                return v;
+                return Some(v);
             }
         }
         i += 2;
     }
-    default
+    None
 }
 
 /// LTYPE records: name → dash pattern (group 49 entries, gaps negative).
@@ -2725,6 +2869,110 @@ pub(crate) fn decode_mtext(s: &str) -> String {
         .replace("%%%", "%")
 }
 
+/// One MTEXT inline override, kept only while every occurrence agrees.
+///
+/// `\H` (height), `\W` (width factor) and `\A` (vertical alignment) are
+/// per-run codes: a single MTEXT can hold three sizes at once.  A `TextItem`
+/// is one string with one height and one width factor, so a run-level split
+/// needs a run channel the wire protocol does not have.  Applying a uniform
+/// value is exact and covers the common case (a note whose whole body was
+/// re-sized or condensed); a mixed value is left to the entity/style settings
+/// rather than shrinking the whole line to one run's size.
+#[derive(Default, Clone, Copy)]
+struct MtextOverride {
+    value: f64,
+    seen: bool,
+    mixed: bool,
+}
+
+impl MtextOverride {
+    fn push(&mut self, v: f64) {
+        if !v.is_finite() {
+            return;
+        }
+        if !self.seen {
+            self.value = v;
+            self.seen = true;
+        } else if (self.value - v).abs() > 1e-9 {
+            self.mixed = true;
+        }
+    }
+
+    fn get(&self) -> Option<f64> {
+        if self.seen && !self.mixed { Some(self.value) } else { None }
+    }
+}
+
+/// Height, width factor and alignment an MTEXT string asks for, each `None`
+/// when it is absent or not uniform across the string.
+///
+/// Height returns `(value, is_relative)`: `\H2.5x;` is a multiple of the
+/// entity height, `\H150;` is an absolute height in drawing units.
+fn mtext_overrides(raw: &str) -> (Option<(f64, bool)>, Option<f64>, Option<u8>) {
+    let chars: Vec<char> = raw.chars().collect();
+    let mut height = MtextOverride::default();
+    let mut height_rel = true;
+    let mut width = MtextOverride::default();
+    let mut align = MtextOverride::default();
+    let mut i = 0usize;
+    while i < chars.len() {
+        if chars[i] != '\\' {
+            i += 1;
+            continue;
+        }
+        i += 1;
+        if i >= chars.len() {
+            break;
+        }
+        let code = chars[i];
+        i += 1;
+        match code {
+            'H' | 'W' | 'A' => {
+                let mut param = String::new();
+                while i < chars.len() && chars[i] != ';' && chars[i] != '\\' && chars[i] != '}' {
+                    param.push(chars[i]);
+                    i += 1;
+                }
+                if i < chars.len() && chars[i] == ';' {
+                    i += 1;
+                }
+                let num: String = param.chars().take_while(|c| *c != 'x' && *c != 'X').collect();
+                let Ok(v) = num.trim().parse::<f64>() else { continue };
+                let relative = param.contains('x') || param.contains('X');
+                match code {
+                    'H' => {
+                        height.push(v);
+                        // One absolute and one relative occurrence is already a
+                        // mix, even when both happen to resolve to the same size.
+                        if height.seen { height_rel = height_rel && relative; }
+                    }
+                    'W' => width.push(v),
+                    _ => align.push(v),
+                }
+            }
+            // Everything else is a `;`-terminated parameter this pass does not
+            // read: skip it so `\fArial|b1;` cannot be mistaken for a height.
+            _ => {
+                while i < chars.len()
+                    && chars[i] != ';'
+                    && chars[i] != '\\'
+                    && chars[i] != '{'
+                    && chars[i] != '}'
+                {
+                    i += 1;
+                }
+                if i < chars.len() && chars[i] == ';' {
+                    i += 1;
+                }
+            }
+        }
+    }
+    let h = height.get().map(|v| (v, height_rel));
+    let w = width.get().filter(|v| *v > 1e-9);
+    let a = align.get().map(|v| v.round() as i64).filter(|v| (1..=3).contains(v));
+    (h, w, a.map(|v| v as u8))
+}
+
 /// Pairs of (code_x, code_y) — collects tuples until both x and y are present.
 fn extract_pairs<'a>(
     buf: &'a [(i32, String)],
@@ -2770,13 +3018,13 @@ fn closed_flag(buf: &[(i32, String)]) -> bool {
 fn scan_layer_table(
     input: &str,
 ) -> (
-    std::collections::HashMap<String, (u8, bool, String)>,
+    std::collections::HashMap<String, (u8, bool, String, f64)>,
     Vec<String>,
     std::collections::HashMap<String, String>,
 ) {
     use std::collections::HashMap;
     let lines: Vec<&str> = input.lines().collect();
-    let mut out: HashMap<String, (u8, bool, String)> = HashMap::new();
+    let mut out: HashMap<String, (u8, bool, String, f64)> = HashMap::new();
     let mut ltypes: HashMap<String, String> = HashMap::new();
     let mut order: Vec<String> = Vec::new();
     let mut in_tables = false;
@@ -2784,6 +3032,10 @@ fn scan_layer_table(
     let mut name: Option<String> = None;
     let mut color = 7i32;
     let mut ltype = String::new();
+    // LAYER group 370: lineweight in 1/100 mm.  NAN = unstated, so the global
+    // $LWDEFAULT applies; -1 (ByLayer) / -3 (Default) on a layer record land
+    // in the same place.
+    let mut lw100 = f64::NAN;
     // LAYER 组码 70 的 bit 1（值 1）= 冻结。AutoCAD 不绘制冻结图层，此前只判了
     // "负色号 = 关闭"，冻结图层的内容会被画出来。
     let mut frozen = false;
@@ -2807,7 +3059,7 @@ fn scan_layer_table(
             if let Some(n) = name.take() {
                 // 0 is not a legal ACI for a layer record; fall back to 7.
                 let aci = if color == 0 { 7 } else { color.abs().min(255) as u8 };
-                if out.insert(n.clone(), (aci, color < 0 || frozen, ltype.clone())).is_none() {
+                if out.insert(n.clone(), (aci, color < 0 || frozen, ltype.clone(), lw100)).is_none() {
                     order.push(n.clone());
                 }
                 if !ltype.is_empty() {
@@ -2819,6 +3071,7 @@ fn scan_layer_table(
             color = 7;
             ltype.clear();
             frozen = false;
+            lw100 = f64::NAN;
             continue;
         }
         if is_layer {
@@ -2826,6 +3079,11 @@ fn scan_layer_table(
             if code == 62 { if let Ok(c) = value.parse::<i32>() { color = c; } }
             if code == 70 { if let Ok(f) = value.parse::<i32>() { frozen = f & 1 != 0; } }
             if code == 6 { ltype = value.to_string(); }
+            if code == 370 {
+                if let Ok(w) = value.parse::<f64>() {
+                    lw100 = if w >= 0.0 { w } else { f64::NAN };
+                }
+            }
         }
     }
     (out, order, ltypes)
@@ -3238,6 +3496,136 @@ mod tests {
         let (meta, _) = parse_and_build(dxf, 0, false, 0).unwrap();
         assert_eq!(meta.segments, 0);
         assert!(meta.layouts[0].tris_len >= 2 * 36);
+    }
+
+    /// Vertical spread of every triangle vertex in the first layout's `tris`
+    /// channel — the band's width is twice that.
+    fn tris_y_spread(meta: &crate::model::SceneMeta, geo: &[u8]) -> (f32, f32) {
+        let m = &meta.layouts[0];
+        let b = &geo[m.tris_offset as usize..][..m.tris_len as usize];
+        let mut lo = f32::INFINITY;
+        let mut hi = f32::NEG_INFINITY;
+        for i in (0..b.len()).step_by(12) {
+            let v = &b[i..i + 12];
+            let y = f32::from_le_bytes([v[4], v[5], v[6], v[7]]);
+            lo = lo.min(y);
+            hi = hi.max(y);
+        }
+        (lo, hi)
+    }
+
+    /// Lineweight (group 370) is a printed width in 1/100 mm.  With
+    /// `$LWDISPLAY` on, a plain LINE on a 0.5 mm layer must become a band —
+    /// otherwise the layer hierarchy AutoCAD shows is lost.
+    #[test]
+    fn layer_lineweight_widens_a_plain_line() {
+        let dxf = "\
+0\nSECTION\n2\nHEADER\n9\n$LWDISPLAY\n70\n1\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n\
+0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n0\nLAYER\n2\nWALL\n70\n0\n62\n7\n370\n50\n\
+0\nENDTAB\n0\nENDSEC\n\
+0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALL\n10\n0\n20\n0\n11\n100\n21\n0\n0\nENDSEC\n0\nEOF\n";
+        let (meta, geo) = parse_and_build(dxf, 0, false, 0).unwrap();
+        assert_eq!(meta.segments, 0, "a weighted line draws triangles");
+        assert_eq!(meta.layouts[0].tris_len, 2 * 36, "one quad = two triangles");
+        let (lo, hi) = tris_y_spread(&meta, &geo);
+        assert!((hi - lo - 0.5).abs() < 1e-4, "0.5 mm at 1 unit/mm, got {}", hi - lo);
+    }
+
+    /// The entity's own 370 wins over the layer's.
+    #[test]
+    fn entity_lineweight_beats_the_layer() {
+        let dxf = "\
+0\nSECTION\n2\nHEADER\n9\n$LWDISPLAY\n70\n1\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n\
+0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n0\nLAYER\n2\nWALL\n70\n0\n62\n7\n370\n50\n\
+0\nENDTAB\n0\nENDSEC\n\
+0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALL\n370\n100\n10\n0\n20\n0\n11\n100\n21\n0\n0\nENDSEC\n0\nEOF\n";
+        let (meta, geo) = parse_and_build(dxf, 0, false, 0).unwrap();
+        let (lo, hi) = tris_y_spread(&meta, &geo);
+        assert!((hi - lo - 1.0).abs() < 1e-4, "1.0 mm overrides the 0.5 mm layer, got {}", hi - lo);
+    }
+
+    /// A metre-unit drawing converts the printed width too: 0.5 mm is 0.0005
+    /// units, not 0.5 — otherwise every line turns into a 500 mm slab.
+    #[test]
+    fn lineweight_follows_insunits() {
+        let dxf = "\
+0\nSECTION\n2\nHEADER\n9\n$LWDISPLAY\n70\n1\n9\n$INSUNITS\n70\n6\n0\nENDSEC\n\
+0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n0\nLAYER\n2\nWALL\n70\n0\n62\n7\n370\n50\n\
+0\nENDTAB\n0\nENDSEC\n\
+0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALL\n10\n0\n20\n0\n11\n100\n21\n0\n0\nENDSEC\n0\nEOF\n";
+        let (meta, geo) = parse_and_build(dxf, 0, false, 0).unwrap();
+        let (lo, hi) = tris_y_spread(&meta, &geo);
+        assert!((hi - lo - 0.0005).abs() < 1e-7, "0.5 mm in metres, got {}", hi - lo);
+    }
+
+    /// `$LWDISPLAY` off (AutoCAD's default, and what most files state) leaves
+    /// every line a hairline: the weights are data the drawing does not show.
+    #[test]
+    fn lineweight_is_ignored_when_display_is_off() {
+        let dxf = "\
+0\nSECTION\n2\nHEADER\n9\n$LWDISPLAY\n70\n0\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n\
+0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n0\nLAYER\n2\nWALL\n70\n0\n62\n7\n370\n50\n\
+0\nENDTAB\n0\nENDSEC\n\
+0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALL\n10\n0\n20\n0\n11\n100\n21\n0\n0\nENDSEC\n0\nEOF\n";
+        let (meta, _) = parse_and_build(dxf, 0, false, 0).unwrap();
+        assert_eq!(meta.segments, 1);
+        assert_eq!(meta.layouts[0].tris_len, 0);
+    }
+
+    /// A polyline with no geometric width still takes the layer's weight.
+    #[test]
+    fn polyline_takes_the_layer_weight() {
+        let dxf = "\
+0\nSECTION\n2\nHEADER\n9\n$LWDISPLAY\n70\n1\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n\
+0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n0\nLAYER\n2\nWALL\n70\n0\n62\n7\n370\n50\n\
+0\nENDTAB\n0\nENDSEC\n\
+0\nSECTION\n2\nENTITIES\n0\nLWPOLYLINE\n8\nWALL\n90\n2\n70\n0\n\
+10\n0\n20\n0\n10\n10\n20\n0\n0\nENDSEC\n0\nEOF\n";
+        let (meta, _) = parse_and_build(dxf, 0, false, 0).unwrap();
+        assert_eq!(meta.segments, 0, "the weight turns it into a band");
+        assert_eq!(meta.layouts[0].tris_len, 2 * 36);
+    }
+
+    /// An MTEXT string is parsed for the test on its own.
+    fn one_mtext(text: &str) -> crate::model::TextItem {
+        let dxf = format!(
+            "0\nSECTION\n2\nENTITIES\n0\nMTEXT\n8\n0\n10\n0\n20\n0\n40\n2.0\n71\n1\n1\n{text}\n0\nENDSEC\n0\nEOF\n"
+        );
+        let (meta, _) = parse_and_build(&dxf, 0, false, 0).unwrap();
+        assert_eq!(meta.texts.len(), 1, "one MTEXT, one text item");
+        meta.texts[0].clone()
+    }
+
+    /// `\H2.5x;` is a multiple of the entity height, `\H150;` an absolute one.
+    #[test]
+    fn mtext_height_codes_apply_when_uniform() {
+        let rel = one_mtext(r"\H2.5x;NOTE");
+        assert!((rel.h - 5.0).abs() < 1e-4, "2.0 × 2.5 = 5.0, got {}", rel.h);
+        assert_eq!(rel.text, "NOTE", "the code itself is not text");
+        let abs = one_mtext(r"\H150;NOTE");
+        assert!((abs.h - 150.0).abs() < 1e-4, "absolute height wins, got {}", abs.h);
+    }
+
+    /// Two different heights in one string cannot be one `TextItem`: keep the
+    /// entity height instead of shrinking half the note to the other half.
+    #[test]
+    fn mtext_mixed_heights_fall_back_to_the_entity() {
+        let item = one_mtext(r"\H2x;BIG\H3x;small");
+        assert!((item.h - 2.0).abs() < 1e-4, "entity height kept, got {}", item.h);
+    }
+
+    /// `\W` multiplies the style width factor.
+    #[test]
+    fn mtext_width_code_applies_to_wf() {
+        let item = one_mtext(r"\W0.7;CONDENSED");
+        assert!((item.wf - 0.7).abs() < 1e-4, "width factor 0.7, got {}", item.wf);
+    }
+
+    /// `\A3;` puts the block's top on the attachment point, which is `va` 3.
+    #[test]
+    fn mtext_alignment_code_moves_va() {
+        let item = one_mtext(r"\A3;TOP");
+        assert_eq!(item.va, 3, "\\A3 = top");
     }
 
     /// A three-vertex band also fills each corner, so an L-corner has no notch.
