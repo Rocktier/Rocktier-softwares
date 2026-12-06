@@ -283,7 +283,7 @@ func TestCompressIsIdempotentOnAlreadyCompressed(t *testing.T) {
 	if first.Error != "" || first.OutputPath == "" {
 		t.Fatalf("first pass failed: err=%q out=%q", first.Error, first.OutputPath)
 	}
-	second := cmdCompress(first.OutputPath, "default", "medium", 0)
+	second := cmdCompress(first.OutputPath, "default", "medium", 0, false)
 	if second.Error != "" {
 		t.Fatalf("second pass errored: %s", second.Error)
 	}
