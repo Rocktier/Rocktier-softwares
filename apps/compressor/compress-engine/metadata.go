@@ -71,7 +71,10 @@ func injectJPEGMetadata(encoded []byte, segs []jpegSegment) ([]byte, error) {
 		return nil, errBadJPEG
 	}
 	pos := 2
-	if encoded[pos] == 0xFF && encoded[pos+1] == 0xE0 {
+	// 先确认 APP0 的标记 + 2 字节长度字段都在界内再读。截断输入（例如
+	// FF D8 FF E0 只有 4 字节）直接按「没有 APP0」处理，插到 SOI 之后即可；
+	// 早先这里无条件切 encoded[4:6]，遇到这种输入会 slice 越界 panic。
+	if pos+4 <= len(encoded) && encoded[pos] == 0xFF && encoded[pos+1] == 0xE0 {
 		n := int(binary.BigEndian.Uint16(encoded[pos+2 : pos+4]))
 		if n >= 2 && pos+2+n <= len(encoded) {
 			pos += 2 + n
