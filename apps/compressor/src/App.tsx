@@ -879,30 +879,40 @@ export default function App() {
           {/* 拖放区与「开始压缩」是兄弟按钮，不嵌套：此前外层是 role="button"
               并挂了 onClick=openAdd，里面的 primary 一点就冒泡去开文件框，
               键盘 Enter/Space 也被外层的 preventDefault 吞掉。 */}
-          <div className={"drop" + (dragOver ? " dragover" : "")}>
-            <button
-              type="button"
-              className="drop-target"
-              onClick={() => { if (!busy) openAdd(); }}
-              disabled={busy}
-              aria-label={t("把文件拖进来，或点击选择文件", "Drop files here, or click to browse")}
-            >
-              <span className="drop-glyph"><DropzoneGlyph /></span>
-              <span className="drop-copy">
-                <strong>{t("把文件拖进来", "Drop files here")}</strong>
-                <span>{t("PDF、Word、Excel、PPT、JPG、PNG、TIFF", "PDF, Word, Excel, PPT, JPG, PNG, TIFF")}</span>
-              </span>
-            </button>
-            <button className="primary" disabled={pendingCount === 0 || busy} onClick={() => compress()}>
-              {busy ? t("压缩中…", "Compressing…") : t("开始压缩", "Compress")}
-            </button>
-          </div>
+          {/* 空态只留中心一套入口：顶部拖放条与「开始压缩」在无文件时不渲染，
+              否则「Drop files here」与中心的「拖进来」上下各说一遍，两个按钮
+              又都指向同一个文件对话框（stage332 P3）。有文件后拖放照旧可用 ——
+              `tauri://drag-drop` 是窗口级监听，不依赖这条 UI。 */}
+          {files.length > 0 ? (
+            <div className={"drop" + (dragOver ? " dragover" : "")}>
+              <button
+                type="button"
+                className="drop-target"
+                onClick={() => { if (!busy) openAdd(); }}
+                disabled={busy}
+                aria-label={t("把文件拖进来，或点击选择文件", "Drop files here, or click to browse")}
+              >
+                <span className="drop-glyph"><DropzoneGlyph /></span>
+                <span className="drop-copy">
+                  <strong>{t("把文件拖进来", "Drop files here")}</strong>
+                  <span>{t("PDF、Word、Excel、PPT、JPG、PNG、TIFF", "PDF, Word, Excel, PPT, JPG, PNG, TIFF")}</span>
+                </span>
+              </button>
+              <button className="primary" disabled={pendingCount === 0 || busy} onClick={() => compress()}>
+                {busy ? t("压缩中…", "Compressing…") : t("开始压缩", "Compress")}
+              </button>
+            </div>
+          ) : null}
 
-          <div className="table-head" aria-hidden="true">
-            <span>{t("文件", "File")}</span>
-            <span>{t("压缩前后", "Before / after")}</span>
-            <span className="right">{t("状态", "Status")}</span>
-          </div>
+          {/* 空表头同理：没有文件时这一行只是「空表格的壳」，与中心空态并存会
+              让人以为列表加载失败。 */}
+          {files.length > 0 ? (
+            <div className="table-head" aria-hidden="true">
+              <span>{t("文件", "File")}</span>
+              <span>{t("压缩前后", "Before / after")}</span>
+              <span className="right">{t("状态", "Status")}</span>
+            </div>
+          ) : null}
 
           {files.length > 0 ? (
             <ul className="rows">
@@ -1005,7 +1015,8 @@ export default function App() {
           ) : null}
 
           {files.length === 0 ? (
-            <div className="empty">
+            /* 顶部拖放条在空态不渲染，所以拖入的反馈必须落在这一块上（.empty.dragover）。 */
+            <div className={"empty" + (dragOver ? " dragover" : "")}>
               <p>{t("还没有文件", "No files yet")}</p>
               {/* R6 空态三件套：主句说「这里是什么」，次要行说「能放什么」，
                   主按钮说「从哪开始」。此前只写「点右上角添加文件」—— 把入口

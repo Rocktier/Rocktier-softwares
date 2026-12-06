@@ -487,7 +487,8 @@ body {
   color: var(--danger);
 }
 
-/* 空列表：drop 条已说明入口，这里只补一句，不重复按钮 */
+/* 空列表：drop 条在空态不渲染（同一句拖放提示不再上下各说一遍），
+   于是这一块自己承担拖入反馈 —— 虚线描边在盒子外扩一圈，不参与布局。 */
 .empty {
   margin: auto;
   padding: 24px;
@@ -495,6 +496,12 @@ body {
   display: flex;
   flex-direction: column;
   gap: 3px;
+}
+
+.empty.dragover {
+  outline: 1px dashed var(--accent);
+  outline-offset: 10px;
+  border-radius: 10px;
 }
 .empty p {
   font-size: 13px;
