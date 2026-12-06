@@ -67,6 +67,13 @@ export const app = $state({
   scene: null as Scene | null,
   activeLayout: 0,
   hidden: new SvelteSet<number>(),
+  /**
+   * 打开的图纸标签页。app.scene / fileName / filePath / activeLayout / hidden
+   * 始终是「当前标签」的镜像——渲染器、导出器、图层面板全部只读那几个字段，
+   * 所以多开只需在 state 层管好 tab 切换时的同步，消费方一行不用改。
+   */
+  tabs: [] as DrawingTab[],
+  activeTab: -1,
   tool: "pan" as Tool,
   /** `snapped` = both ends landed on real geometry (endpoint/midpoint), so the
    *  measurement tag may honestly say so.  Absent while nothing is measured. */
@@ -90,7 +97,7 @@ export const app = $state({
   licenseRevoked: false,
   panelOpen: true,
   /** Live camera snapshot — the exporter reproduces the current view from it. */
-  camera: { cx: 0, cy: 0, scale: 0, vw: 1, vh: 1 },
+  camera: { cx: 0, cy: 0, scale: 0, fitScale: 1, vw: 1, vh: 1 },
   dragging: false,
   /** Bumped to request "fit the whole drawing" (includes stray geometry). */
   fitTick: 0,
@@ -166,7 +173,41 @@ app.recents = getRecent();
 
 // ---------------------------------------------------------------- open
 
-/** Loads a drawing file through the Rust backend (auto-converts DWG via dwg2dxf). */
+export interface DrawingTab {
+  path: string;
+  name: string;
+  scene: Scene;
+  activeLayout: number;
+  hidden: SvelteSet<number>;
+  /** 每个标签保留自己的相机，切回来不会跳到别的缩放/位置。
+   *  fitScale 一起存：它是缩放百分比的分母，丢了会显示假的 zoom%。 */
+  camera: { cx: number; cy: number; scale: number; fitScale: number } | null;
+}
+
+/** 把当前 tab 的字段镜像到 app.*——渲染/导出/图层面板的统一同步点。 */
+function syncTabToApp() {
+  const tab = app.tabs[app.activeTab];
+  if (!tab) {
+    app.scene = null;
+    app.fileName = "";
+    app.filePath = "";
+    app.activeLayout = 0;
+    app.hidden.clear();
+    return;
+  }
+  app.scene = tab.scene;
+  app.fileName = tab.name;
+  app.filePath = tab.path;
+  app.activeLayout = tab.activeLayout;
+  app.hidden.clear();
+  for (const i of tab.hidden) app.hidden.add(i);
+  // 测量状态属于某张图纸，切标签时必须清掉：否则 A 图量出的距离会画在 B 图上。
+  app.measureResult = null;
+  app.chainPoints = [];
+  app.chainResult = null;
+  app.tool = "pan";
+}
+
 let statusTimer: ReturnType<typeof setTimeout> | undefined;
 export function setStatus(msg: string) {
   app.status = msg;
@@ -185,7 +226,7 @@ const OPEN_STALL_MS = 60_000;
    （旧的迟迟返回 + 用户点重试后的新的）；以最后一次点击为准，迟到者的结果丢弃。 */
 let loadSeq = 0;
 
-export async function openFile(path: string) {
+export async function openFile(path: string, mode: "append" | "replace" = "append") {
   // One load at a time: a second drop while a big drawing is parsing would
   // race the first, and whichever finished last would win.  Say so instead of
   // swallowing the request — a silent no-op reads as a broken button.
@@ -239,25 +280,83 @@ export async function openFile(path: string) {
     app.loadingMsg = t("building");
     app.progress = { pct: 97, phase: "build", detail: "" };
     const scene = parseBlob(res as ArrayBuffer);
-    app.scene = scene;
-    app.activeLayout = 0;
-    app.hidden.clear();
+    const name = path.split(/[\\/]/).pop() ?? path;
+    const hidden = new SvelteSet<number>();
     // Layers switched off inside the drawing start hidden ("Show all" reveals).
     scene.meta.layers.forEach((l, i) => {
-      if (l.off) app.hidden.add(i);
+      if (l.off) hidden.add(i);
     });
-    app.measureResult = null;
-    app.tool = "pan";
+    const tab: DrawingTab = { path, name, scene, activeLayout: 0, hidden, camera: null };
+    if (mode === "replace" || app.tabs.length === 0) {
+      app.tabs = [tab];
+      app.activeTab = 0;
+    } else {
+      // 同名重复打开：更新那个标签，不开出两个一模一样的。
+      const at = app.tabs.findIndex((t) => t.path === path);
+      if (at >= 0) {
+        app.tabs[at] = tab;
+        app.activeTab = at;
+      } else {
+        app.tabs.push(tab);
+        app.activeTab = app.tabs.length - 1;
+      }
+    }
+    syncTabToApp();
     addRecent(path);
   } catch (e) {
     if (seq !== loadSeq) return; // 迟到者报错也不该打断更新的那一次
-    app.scene = null;
+    // 已有别的标签时打开失败：保留当前图纸，别把整个工作区打回空态。
+    if (!app.tabs.length) app.scene = null;
     app.error = `${t("errTitle")}: ${e}`;
   } finally {
     clearTimeout(watchdog);
     unlisten();
     if (seq === loadSeq) app.loading = false;
   }
+}
+
+/**
+ * 打开一批文件（拖拽 / 冷启动 / 运行中打开事件 / Open 对话框共用）。
+ * 串行而非并行：openFile 内部有全局 loading 锁和 seq 机制，并发会互相踩。
+ * 谁失败都不影响其余文件继续尝试。
+ */
+export async function openFiles(paths: string[] | null | undefined, mode: "append" | "replace" = "append") {
+  if (!paths?.length) return;
+  // 过滤掉非 CAD 后缀，免得一个无关文件把整批卡在 unsupportedFmt 错误卡上。
+  const valid = paths.filter((p) => /\.(dxf|dwg)$/i.test(p));
+  if (!valid.length) return;
+  for (let i = 0; i < valid.length; i++) {
+    await openFile(valid[i], i === 0 ? mode : "append");
+  }
+}
+
+/** 切到指定标签；先把当前标签的相机/布局/隐藏层存回去。 */
+export function switchTab(i: number) {
+  if (i < 0 || i >= app.tabs.length || i === app.activeTab) return;
+  const cur = app.tabs[app.activeTab];
+  if (cur) {
+    cur.activeLayout = app.activeLayout;
+    cur.hidden = new SvelteSet(Array.from(app.hidden));
+    cur.camera = app.camera.scale > 0
+      ? { cx: app.camera.cx, cy: app.camera.cy, scale: app.camera.scale, fitScale: app.camera.fitScale }
+      : null;
+  }
+  app.activeTab = i;
+  syncTabToApp();
+}
+
+/** 关闭标签。关掉当前标签时退到相邻那个，最后一个关掉回空态。 */
+export function closeTab(i: number) {
+  if (i < 0 || i >= app.tabs.length) return;
+  app.tabs.splice(i, 1);
+  if (app.tabs.length === 0) {
+    app.activeTab = -1;
+    syncTabToApp();
+    return;
+  }
+  if (i < app.activeTab) app.activeTab--;
+  else if (i === app.activeTab) app.activeTab = Math.min(i, app.tabs.length - 1);
+  syncTabToApp();
 }
 
 /** Re-open the drawing that just failed (error card "retry" action). */

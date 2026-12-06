@@ -10,6 +10,8 @@ export interface TextDrawOptions {
   viewport?: { w: number; h: number };
   /** Draw every label in `autoColor` — the print/export mode. */
   mono?: boolean;
+  /** 文字描边色，用来把字从线稿里托出来。暗底查看器传近黑，白纸导出传近白。 */
+  haloColor?: string;
   /**
    * Turn upside-down text upright (default in the UI).  Drawings routinely
    * hold unit blocks inserted with a 180° rotation, so half the room labels
@@ -60,6 +62,7 @@ export function syncCanvasSize(canvas: HTMLCanvasElement, dpr: number): void {
 }
 
 /**
+
  * The family stack used when the drawing asks for nothing.
  *
  * Uses the system stack so CJK content renders correctly.
@@ -130,6 +133,26 @@ function memoStack(name: string): string {
 }
 
 /**
+ * 暗底查看器的可读性修正：ACI 8/9 灰是 AutoCAD 的设计色，0x808080 的细体
+ * 压在线稿上几乎读不出来。只提亮「中性灰」——彩色实体（黄色标注、洋红墙线）
+ * 保持原色，才能让图层的颜色语义继续有效。
+ *
+ * 提亮克制：中灰 +0x2E、浅灰 +0x12，仍比 ACI 7 的纯白暗一档，不会把
+ * 「房间名（白）」和「材料标注（灰）」的层级抹平。白纸打印模式不走这里。
+ */
+export function liftNeutralGrey(r: number, g: number, b: number): [number, number, number] {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  // 三通道差得开 → 有彩色语义，原样保留。
+  if (max - min > 12) return [r, g, b];
+  // 已经接近黑的字不该被提亮成亮字（会把被关掉的层误读成有效标注）。
+  if (max < 70) return [r, g, b];
+  const lift = max <= 160 ? 46 : 18;
+  return [Math.min(255, r + lift), Math.min(255, g + lift), Math.min(255, b + lift)];
+
+}
+
+/**
  * Renders text entities on a 2D canvas overlay above the WebGL canvas.
  */
 export function drawTexts(
@@ -175,11 +198,19 @@ export function drawTexts(
     const p = cam.screenFromWorld(item.x, item.y);
     const lines = item.text.split("\n");
     const lineH = hPx * 1.66;
+    const rgb = liftNeutralGrey(item.r, item.g, item.b);
     const fill =
-      opts.mono || item.a === 0 ? opts.autoColor : `rgb(${item.r},${item.g},${item.b})`;
+      opts.mono || item.a === 0 ? opts.autoColor : `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
     ctx.fillStyle = fill;
+
+    // 描边色随画布：暗底用近黑，白纸导出用近白。宽度跟字号走但有上下限，
+    // 保证放大到几十 px 的标注有足够轮廓，又不至于把笔画本身吃掉。
+    ctx.strokeStyle = opts.haloColor ?? "rgba(10,10,10,0.92)";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = Math.max(2, Math.min(hPx * 0.14, 5));
     const family = item.font ? stackCache.get(item.font) ?? memoStack(item.font) : DEFAULT_FONT_STACK;
     ctx.font = `${hPx.toFixed(2)}px ${family}`;
+
 
     let { ha, va } = item;
     let rot = item.rot;
@@ -215,6 +246,8 @@ export function drawTexts(
         dy = i * lineH;
       }
       ctx.textBaseline = baseline;
+      // 先描边再填字：线稿穿过字身时仍有一圈底色托着，不再糊成一团。
+      ctx.strokeText(lines[i], 0, dy);
       ctx.fillText(lines[i], 0, dy);
     }
     ctx.restore();

@@ -128,6 +128,8 @@ export function renderScene(o: ExportOptions): RenderedExport {
         viewport: { w, h },
         mono: pal.mono,
         upright: o.upright,
+        // 描边色跟着纸张走：黑底用近黑托字，白纸用近白，别把黑字勾成黑边。
+        haloColor: pal.mono ? "rgba(255,255,255,0.92)" : "rgba(10,10,10,0.92)",
       });
     }
 

@@ -246,6 +246,67 @@ body {
   max-width: 320px;
 }
 
+/* 多图纸标签栏：2 张以上才出现，34px 高，不抢工具条的 52px。 */
+.tabstrip {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  height: 34px;
+  padding: 0 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: var(--glass-chrome-a);
+  border-bottom: 1px solid var(--glass-seam);
+  z-index: 9;
+}
+.tab {
+  display: flex;
+  align-items: center;
+  flex: none;
+  max-width: 240px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  color: var(--text2);
+}
+.tab:hover { background: var(--card-hover); color: var(--text); }
+.tab.active {
+  background: var(--card);
+  color: var(--text);
+  border-color: var(--border);
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.tab-main {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 0.75rem;
+  padding: 0 4px 0 10px;
+  cursor: pointer;
+  text-align: left;
+}
+.tab-close {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.tab-close:hover { background: var(--card-hover); }
+
 .head-actions {
   margin-left: auto;
   display: flex;

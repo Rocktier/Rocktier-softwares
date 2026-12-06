@@ -14,7 +14,7 @@
   import CommandPalette from "./components/CommandPalette.svelte";
   import { HAS_SHARE_SHEET, shareFiles, nextLampState, BREATH_DONE_MS } from "./family-core";
   import type { PaletteCommand, BreathLampState } from "./family-core";
-  import { app, openFile, setStatus, setLang, setUprightText } from "./lib/state.svelte";
+  import { app, openFiles, switchTab, closeTab, setStatus, setLang, setUprightText } from "./lib/state.svelte";
   import { openLicense, onLicenseExpired, refreshLicense, revalidateLicence } from "./lib/license";
   import { checkForUpdates, currentVersion, type UpdateResult, type UpdateState } from "./lib/updates";
   import { t } from "./lib/i18n.svelte";
@@ -24,10 +24,12 @@
 
   async function pickFile() {
     const sel = await open({
-      multiple: false,
+      multiple: true,
       filters: [{ name: "CAD", extensions: ["dxf", "dwg"] }],
     });
-    if (typeof sel === "string") await openFile(sel);
+    // 一次可多选；返回可能是 string（单）或 string[]（多），统一交给 openFiles 串行打开。
+    if (Array.isArray(sel)) await openFiles(sel);
+    else if (typeof sel === "string") await openFiles([sel]);
   }
 
   function toggleTool() {
@@ -186,11 +188,9 @@
     { id: "website", title: t("website"), group: t("cmdkGroupApp"), keywords: ["website", "home"], run: () => { invoke("open_url", { url: "https://rocktier.com" }).catch(() => {}); } },
   ]);
 
-  /** Open a drawing the OS handed us (file association / "Open with"). */
-  function openFirst(paths: string[] | null | undefined) {
-    if (!paths?.length) return;
-    if (paths.length > 1) setStatus(t("oneFileOnly"));
-    void openFile(paths[0]);
+  /** 打开 OS 交给我们的图纸（拖拽 / 文件关联 / 运行中打开事件），支持一次多张。 */
+  function openPaths(paths: string[] | null | undefined) {
+    void openFiles(paths);
   }
 
   onMount(() => {
@@ -216,7 +216,7 @@
         } else if (p.type === "leave" || p.type === "drop") {
           clearTimeout(dragTimer);
           app.dragging = false;
-          if (p.type === "drop") openFirst(p.paths);
+          if (p.type === "drop") openPaths(p.paths);
         }
       }),
     );
@@ -256,11 +256,11 @@
     invoke<string[]>("opened_files")
       .then((paths) => {
         // 组件已卸载则丢弃结果：否则卸载后仍会触发打开
-        if (!disposed) openFirst(paths);
+        if (!disposed) openPaths(paths);
       })
       .catch(() => {});
     // … and while it was already running.
-    keep(listen<string[]>("opened", (e) => openFirst(e.payload)));
+    keep(listen<string[]>("opened", (e) => openPaths(e.payload)));
 
     return () => {
       disposed = true;
@@ -345,6 +345,29 @@
       <button class="ghost" title={t("about")} aria-label={t("about")} onclick={() => (app.aboutOpen = true)}>i</button>
     </div>
   </header>
+
+  <!-- 多图纸标签栏：只在 2 张以上时出现。单张时页头已有 file-chip，不重复占高。 -->
+  {#if app.tabs.length > 1}
+    <div class="tabstrip" role="tablist" aria-label={t("openDrawings")}>
+      {#each app.tabs as tab, i}
+        <div class="tab" class:active={i === app.activeTab}>
+          <button
+            class="tab-main"
+            role="tab"
+            aria-selected={i === app.activeTab}
+            title={tab.path}
+            onclick={() => switchTab(i)}
+          >{tab.name}</button>
+          <button
+            class="tab-close"
+            title={`${t("closeTab")}: ${tab.name}`}
+            aria-label={`${t("closeTab")}: ${tab.name}`}
+            onclick={() => closeTab(i)}
+          >×</button>
+        </div>
+      {/each}
+    </div>
+  {/if}
 
   <!-- 第二行工具条（05-cad 设计稿 .toolbar）：只放真实存在的查看工具 ——
        适应窗口 / 适应内容 / 测距 / 文字转正 / 图层面板。右侧单位来自

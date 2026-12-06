@@ -25,6 +25,8 @@
   let ro: ResizeObserver | null = null;
   /** Pending fit: false = none, otherwise which box to use. */
   let fitRequested: false | "all" | "core" = false;
+  /** 上次绘制时的标签，用来检测切换并恢复各自的相机。 */
+  let lastTab = -1;
   let pending: { x: number; y: number } | null = null;
   let cursorWorld: { x: number; y: number } | null = null;
   let dragging = false;
@@ -52,6 +54,20 @@
 
   function draw() {
     raf = 0;
+    // 标签切换：恢复目标标签上次的相机；从未看过（camera=null）则整图适配。
+    if (app.activeTab !== lastTab) {
+      lastTab = app.activeTab;
+      const tab = app.tabs[app.activeTab];
+      if (tab?.camera) {
+        cam.cx = tab.camera.cx;
+        cam.cy = tab.camera.cy;
+        cam.scale = tab.camera.scale;
+        cam.fitScale = tab.camera.fitScale;
+        app.zoomPct = Math.min(99999, Math.max(1, Math.round((cam.scale / cam.fitScale) * 100)));
+      } else {
+        fitRequested = "all";
+      }
+    }
     if (fitRequested) {
       const mode = fitRequested;
       fitRequested = false;
@@ -82,7 +98,7 @@
     }
     // The exporter needs the live view; a plain snapshot assignment keeps the
     // reactivity graph quiet (nothing renders from these numbers).
-    app.camera = { cx: cam.cx, cy: cam.cy, scale: cam.scale, vw: cam.vw, vh: cam.vh };
+    app.camera = { cx: cam.cx, cy: cam.cy, scale: cam.scale, fitScale: cam.fitScale, vw: cam.vw, vh: cam.vh };
     const th = themeColors();
     const unit = unitLabel(app.scene.meta.insunits);
     if (glUsable) {
@@ -101,6 +117,7 @@
         hidden: app.hidden,
         dpr: dpr(),
         upright: app.uprightText,
+        haloColor: "rgba(10,10,10,0.92)",
       });
       if (app.tool === "measureChain" && app.chainPoints.length) {
         drawChain(ctx, cam, app.chainPoints, cursorWorld, dpr(), th.red);
