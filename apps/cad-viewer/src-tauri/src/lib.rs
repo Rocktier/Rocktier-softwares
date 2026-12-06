@@ -45,7 +45,19 @@ static PENDING_OPEN: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 fn looks_like_drawing(path: &str) -> bool {
     let lower = path.to_ascii_lowercase();
-    lower.ends_with(".dxf") || lower.ends_with(".dwg")
+    !path.starts_with('-') && (lower.ends_with(".dxf") || lower.ends_with(".dwg"))
+}
+
+/// 从命令行参数提取待打开的图纸路径（Windows/Linux 冷启动走 argv，
+/// `single_instance` 仅在二次拉起时触发，首次启动必须自读）。
+fn collect_arg_drawings<I>(args: I) -> Vec<String>
+where
+    I: IntoIterator<Item = std::ffi::OsString>,
+{
+    args.into_iter()
+        .filter_map(|a| a.into_string().ok())
+        .filter(|p| looks_like_drawing(p))
+        .collect()
 }
 
 fn push_opened_files(app: &tauri::AppHandle, paths: Vec<String>) {
@@ -119,11 +131,16 @@ pub fn run() {
         .setup(|app| {
             // tao#1235：把冷启动队列里的图纸搬进托管状态（此刻窗口与
             // 前端尚未就绪，前端挂载后会通过 opened_files 命令拉走）。
-            let queued: Vec<String> = PENDING_OPEN
+            let mut queued: Vec<String> = PENDING_OPEN
                 .lock()
                 .expect("PENDING_OPEN poisoned")
                 .drain(..)
                 .collect();
+            for p in collect_arg_drawings(std::env::args_os().skip(1)) {
+                if !queued.contains(&p) {
+                    queued.push(p);
+                }
+            }
             if let Some(state) = app.try_state::<OpenedFiles>() {
                 if let Ok(mut slot) = state.0.lock() {
                     slot.extend(queued);
@@ -168,4 +185,25 @@ pub fn run() {
                 let _ = (app, event);
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::collect_arg_drawings;
+    use std::ffi::OsString;
+
+    #[test]
+    fn collects_multiple_drawings_and_skips_flags() {
+        let args = [
+            "--disable-gpu",
+            "a.dwg",
+            "-flag.dxf",
+            "B.DXF",
+            "readme.txt",
+            "c.Dwg",
+        ]
+        .into_iter()
+        .map(OsString::from);
+        assert_eq!(collect_arg_drawings(args), vec!["a.dwg", "B.DXF", "c.Dwg"]);
+    }
 }
