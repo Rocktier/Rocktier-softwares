@@ -91,7 +91,7 @@ export default {
   "dl.win": "Windows",
   "dl.mac": "macOS",
   "dl.macIntel": "Intel Mac（x86_64）",
-  "dl.macBoth": "macOS 仅提供 Apple Silicon 版，暂无 Intel 版。",
+  "dl.macBoth": "macOS 仅提供 Apple Silicon 版：OCR 识别引擎没有 Intel 版。",
   "dl.trialWP": "7 天试用，之后 {p1}",
   "dl.trialMD": "7 天试用，之后 {p1}",
   "dl.trialCV": "7 天试用，之后 {p1}",

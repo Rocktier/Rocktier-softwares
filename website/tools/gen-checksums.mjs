@@ -72,6 +72,12 @@ for (const [code, prefix] of PRODUCTS) {
     continue;
   }
   const assets = rel.assets || [];
+  /* Intel 腿缺失要能自解释：站点按 `x64.url + sha256` 显隐 Intel 子链接，
+     空对象既会被正确隐藏，也会让人以为「抓取漏了」。OCR 是已知例外
+     （见 products.mjs INTEL_ALLOWED_EMPTY），这里给它留一句说明；
+     其他产品若真有资产却没摘要，`entry()` 已经 warn 过，保持空对象以便对账报红。 */
+  const x64Asset = pick(assets, [/_x64\.dmg$/i]);
+  const x64 = entry(x64Asset);
   products[code] = {
     repo: MONO_REPO,
     version: rel.tag_name,
@@ -79,7 +85,11 @@ for (const [code, prefix] of PRODUCTS) {
     windows: entry(pick(assets, WIN_PREFS)),
     macos: {
       aarch64: entry(pick(assets, [/_aarch64\.dmg$/i])),
-      x64: entry(pick(assets, [/_x64\.dmg$/i])),
+      x64: x64.sha256
+        ? x64
+        : x64Asset
+          ? {}
+          : { note: "not published: this app ships no Intel macOS build" },
     },
   };
   console.log(`${code}: ${rel.tag_name}`);
