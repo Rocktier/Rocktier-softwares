@@ -2916,6 +2916,7 @@ impl MtextOverride {
 /// Everything an MTEXT string's inline codes ask for that a `TextItem` can
 /// carry.  Each field is `None` when the code is absent, invalid, or not
 /// uniform across the string.
+#[derive(Default)]
 struct MtextFormat {
     /// `(value, is_relative)`: `\H2.5x;` is a multiple of the entity height,
     /// `\H150;` an absolute height in drawing units.
@@ -2929,12 +2930,6 @@ struct MtextFormat {
     /// `\f<family>|...;` font name, before the first `|`.  Chinese plans name
     /// NSimSun / SimHei / KaiTi and expect them to be honoured.
     font: Option<String>,
-}
-
-impl Default for MtextFormat {
-    fn default() -> Self {
-        Self { height: None, width: None, align: None, color: None, font: None }
-    }
 }
 
 /// One `\f` family name, or `None` when the string switches families.
@@ -2994,7 +2989,7 @@ fn mtext_overrides(raw: &str) -> MtextFormat {
                     'W' => width.push(v),
                     'A' => align.push(v),
                     // ACI 0 / 256 mean "inherit", not "paint me index 0".
-                    _ if v >= 1.0 && v <= 255.0 => color.push(v),
+                    _ if (1.0..=255.0).contains(&v) => color.push(v),
                     _ => {}
                 }
             }
