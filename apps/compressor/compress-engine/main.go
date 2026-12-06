@@ -67,7 +67,7 @@ func outputFile(input string) string {
 // cmdCompress routes a single file to the correct pipeline based on detected
 // format and returns the result (does not print). `compress` prints it directly;
 // `batch` accumulates several into a single JSON array.
-func cmdCompress(input, profile, quality string, targetBytes int64) CompressResult {
+func cmdCompress(input, profile, quality string, targetBytes int64, keepMeta bool) CompressResult {
 	info, err := os.Stat(input)
 	if err != nil {
 		return CompressResult{InputPath: input, Error: fmt.Sprintf("cannot stat input: %v", err)}
@@ -101,13 +101,13 @@ func cmdCompress(input, profile, quality string, targetBytes int64) CompressResu
 		result = compressPptx(input, profile, quality, result)
 	case "jpeg", "png", "tiff":
 		if targetBytes > 0 {
-			if note, err := compressImageToTarget(input, result.OutputPath, profile, quality, targetBytes); err != nil {
+			if note, err := compressImageToTarget(input, result.OutputPath, profile, quality, targetBytes, keepMeta); err != nil {
 				result.Error = fmt.Sprintf("Image compression failed: %v", err)
 			} else {
 				result.Note = note
 			}
 		} else {
-			result = compressImage(input, profile, quality, result)
+			result = compressImage(input, profile, quality, keepMeta, result)
 		}
 	case "xls-legacy":
 		// Legacy binary .xls: not a ZIP, so the OOXML re-packaging pipeline
@@ -175,17 +175,18 @@ func main() {
 	switch os.Args[1] {
 	case "compress":
 		if len(os.Args) < 6 {
-			fmt.Fprintln(os.Stderr, "usage: compress-engine compress --input <path> --profile <name> --quality <q> [--target-bytes <n>]")
+			fmt.Fprintln(os.Stderr, "usage: compress-engine compress --input <path> --profile <name> --quality <q> [--target-bytes <n>] [--keep-metadata]")
 			os.Exit(1)
 		}
-		input, profile, quality, targetBytes := parseFlags(os.Args[2:])
-		outputJSON(cmdCompress(input, profile, quality, targetBytes))
+		input, profile, quality, targetBytes, keepMeta := parseFlags(os.Args[2:])
+		outputJSON(cmdCompress(input, profile, quality, targetBytes, keepMeta))
 
 	case "batch":
 		args := os.Args[2:]
 		profile := "default"
 		quality := "medium"
 		var targetBytes int64
+		keepMeta := false
 		var paths []string
 		for i := 0; i < len(args); i++ {
 			switch args[i] {
@@ -198,13 +199,15 @@ func main() {
 			case "--target-bytes":
 				fmt.Sscanf(args[i+1], "%d", &targetBytes)
 				i++
+			case "--keep-metadata":
+				keepMeta = true
 			default:
 				paths = append(paths, args[i])
 			}
 		}
 		var results []CompressResult
 		for _, p := range paths {
-			results = append(results, cmdCompress(p, profile, quality, targetBytes))
+			results = append(results, cmdCompress(p, profile, quality, targetBytes, keepMeta))
 		}
 		outputJSON(results)
 
@@ -218,7 +221,7 @@ func main() {
 }
 
 // parseFlags extracts named flags from argument list.
-func parseFlags(args []string) (input, profile, quality string, targetBytes int64) {
+func parseFlags(args []string) (input, profile, quality string, targetBytes int64, keepMeta bool) {
 	profile = "default"
 	quality = "medium"
 	for i := 0; i < len(args); i++ {
@@ -235,6 +238,8 @@ func parseFlags(args []string) (input, profile, quality string, targetBytes int6
 		case "--target-bytes":
 			fmt.Sscanf(args[i+1], "%d", &targetBytes)
 			i++
+		case "--keep-metadata":
+			keepMeta = true
 		}
 	}
 	return

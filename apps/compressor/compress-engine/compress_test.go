@@ -101,7 +101,7 @@ func TestCmdCompressLegacyXlsLeavesNoOutput(t *testing.T) {
 	if err := os.WriteFile(input, make([]byte, 512), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	res := cmdCompress(input, "default", "medium", 0)
+	res := cmdCompress(input, "default", "medium", 0, false)
 	if res.Error == "" {
 		t.Fatal("expected an error for legacy .xls")
 	}
@@ -129,7 +129,7 @@ func TestCmdCompressSweepsStaleTmpFromKilledRun(t *testing.T) {
 	if err := os.WriteFile(stale, []byte("orphan from a killed run"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	res := cmdCompress(input, "default", "medium", 0)
+	res := cmdCompress(input, "default", "medium", 0, false)
 	if res.Error == "" {
 		t.Fatal("expected the fake xlsx to fail compression")
 	}

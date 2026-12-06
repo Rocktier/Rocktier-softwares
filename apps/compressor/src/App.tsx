@@ -151,6 +151,10 @@ export default function App() {
     () => (localStorage.getItem("rocktier.quality") as "low" | "medium" | "high") || "medium",
   );
   const [target, setTarget] = useState<number>(() => Number(localStorage.getItem("rocktier.target") || 0));
+  // 元数据保留默认关闭：家族的隐私底线是「压缩顺手去元数据」，打开是例外。
+  const [keepMetadata, setKeepMetadata] = useState(
+    () => localStorage.getItem("rocktier.compressor.keepMetadata") === "1",
+  );
   const [files, setFiles] = useState<FileItem[]>([]);
   const [busy, setBusy] = useState(false);
   /* 抬头呼吸灯三档：批量跑起来快呼吸，跑完那一拍常亮 3s 再回空闲（规范 v2 §5.1）。
@@ -215,11 +219,13 @@ export default function App() {
   const busyRef = useRef(false);
   const cancelRef = useRef(false);
   const targetRef = useRef(target);
+  const keepMetadataRef = useRef(keepMetadata);
   langRef.current = lang;
   filesRef.current = files;
   profileRef.current = profile;
   qualityRef.current = quality;
   targetRef.current = target;
+  keepMetadataRef.current = keepMetadata;
 
   /* 8 门语言查表（见 i18n.ts）。签名不变，所以 42 个调用点无需改动。
    *
@@ -486,6 +492,7 @@ export default function App() {
           quality: qualityRef.current,
           target_bytes:
             IMAGE_EXTS.has(extOf(f.name)) && targetRef.current > 0 ? targetRef.current : undefined,
+          keep_metadata: keepMetadataRef.current || undefined,
         });
         setFiles((prev) =>
           prev.map((x) =>
@@ -677,6 +684,9 @@ export default function App() {
   useEffect(() => { localStorage.setItem("rocktier.profile", profile); }, [profile]);
   useEffect(() => { localStorage.setItem("rocktier.quality", quality); }, [quality]);
   useEffect(() => { localStorage.setItem("rocktier.target", String(target)); }, [target]);
+  useEffect(() => {
+    localStorage.setItem("rocktier.compressor.keepMetadata", keepMetadata ? "1" : "0");
+  }, [keepMetadata]);
 
   const pendingCount = files.filter((f) => f.status !== "done").length;
   const selProfile = profiles.find((p) => p.name === profile);
@@ -757,7 +767,8 @@ export default function App() {
           : t("还没有可比较的结果", "Nothing to compare yet");
   const settingsSummary =
     `${activeProfile ? profileLabel(activeProfile) : t("默认", "Default")} · ${qualityLabel(quality)}` +
-    (!hideTarget && target > 0 ? ` · ${t("目标", "Target")} ${targetLabel}` : "");
+    (!hideTarget && target > 0 ? ` · ${t("目标", "Target")} ${targetLabel}` : "") +
+    (keepMetadata ? ` · ${t("保留元数据", "Keep metadata")}` : "");
 
   /* 命令面板（⌘K）的命令清单。与原生菜单的 `menu-action` 分发是同一批动作 ——
      面板里「开始压缩」与菜单里那条都落到 compress()，不另起实现。 */
@@ -1091,6 +1102,26 @@ export default function App() {
               <p className="note">{t("只对图片生效；列表里没有图片时这一段会自动收起。", "Applies to images only. Hides when the list has no images.")}</p>
             </section>
           )}
+
+          {/* 阶段 333 任务 1：默认「移除」守住隐私；「保留」是显式例外。
+              边界写在开关下面，避免用户以为所有格式的所有元数据都会回来。 */}
+          <section>
+            <h2>{t("元数据", "Metadata")}</h2>
+            <div className="seg" role="group" aria-label={t("EXIF / ICC 处理", "EXIF / ICC handling")}>
+              <button aria-pressed={!keepMetadata} onClick={() => setKeepMetadata(false)}>
+                {t("移除", "Strip")}
+              </button>
+              <button aria-pressed={keepMetadata} onClick={() => setKeepMetadata(true)}>
+                {t("保留", "Keep")}
+              </button>
+            </div>
+            <p className="note">
+              {t(
+                "默认移除以保护隐私。保留时仅 JPEG 带回 EXIF / ICC；缩放后 EXIF 方向归 1，PNG 的 iCCP 不在范围内。",
+                "Stripped by default for privacy. When kept, only JPEG restores EXIF / ICC; orientation resets to 1 after resize, and PNG iCCP is out of scope.",
+              )}
+            </p>
+          </section>
 
           <div className="rule" />
 

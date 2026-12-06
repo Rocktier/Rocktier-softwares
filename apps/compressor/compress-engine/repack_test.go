@@ -258,7 +258,7 @@ func TestCmdCompressProducesOutputForMediaDominantXlsx(t *testing.T) {
 	src := filepath.Join(dir, "doc.xlsx")
 	buildTestZip(t, src, opaquePNG(t))
 
-	res := cmdCompress(src, "default", "medium", 0)
+	res := cmdCompress(src, "default", "medium", 0, false)
 	if res.Error != "" {
 		t.Fatalf("unexpected error: %s", res.Error)
 	}
@@ -279,7 +279,7 @@ func TestCompressIsIdempotentOnAlreadyCompressed(t *testing.T) {
 	src := filepath.Join(dir, "doc.xlsx")
 	buildTestZip(t, src, opaquePNG(t))
 
-	first := cmdCompress(src, "default", "medium", 0)
+	first := cmdCompress(src, "default", "medium", 0, false)
 	if first.Error != "" || first.OutputPath == "" {
 		t.Fatalf("first pass failed: err=%q out=%q", first.Error, first.OutputPath)
 	}

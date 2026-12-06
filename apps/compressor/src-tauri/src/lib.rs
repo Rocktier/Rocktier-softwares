@@ -283,6 +283,7 @@ async fn compress_file(
     profile: String,
     quality: String,
     target_bytes: Option<u64>,
+    keep_metadata: Option<bool>,
 ) -> Result<serde_json::Value, String> {
     // 压缩会产出新文件：受授权闸门保护（FAMILY-LICENSE.md §2）。必须在
     // spawn_blocking **之前**拦——未授权时不该再起线程干活。前端是逐文件循环调用
@@ -314,6 +315,10 @@ async fn compress_file(
         ]);
         if let Some(n) = target_bytes.filter(|n| *n > 0) {
             cmd.arg("--target-bytes").arg(n.to_string());
+        }
+        // 默认关闭：只有前端明确传 true 才给 Go 引擎加这个 flag，隐私口径不变。
+        if keep_metadata.unwrap_or(false) {
+            cmd.arg("--keep-metadata");
         }
         let output = cmd
             .output()
@@ -374,6 +379,7 @@ fn batch_compress(
     profile: String,
     quality: String,
     target_bytes: Option<u64>,
+    keep_metadata: Option<bool>,
 ) -> Result<serde_json::Value, String> {
     // 批量压缩同样产出新文件：受授权闸门保护（FAMILY-LICENSE.md §2「及批量入口」）。
     // 目前前端未调用本命令（走 compress_file 逐文件循环），先接好闸门防将来漏拦。
@@ -402,6 +408,9 @@ fn batch_compress(
     if let Some(n) = target_bytes.filter(|n| *n > 0) {
         args.push("--target-bytes".to_string());
         args.push(n.to_string());
+    }
+    if keep_metadata.unwrap_or(false) {
+        args.push("--keep-metadata".to_string());
     }
     args.extend(paths.iter().map(|p| p.to_string()));
 

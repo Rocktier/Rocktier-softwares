@@ -47,8 +47,8 @@ func maxImageEdge(profile string) int {
 }
 
 // compressImage reduces an image by re-encoding at the family quality ladder.
-func compressImage(input, profile, quality string, result CompressResult) CompressResult {
-	if err := reencodeImage(input, result.OutputPath, profile, quality); err != nil {
+func compressImage(input, profile, quality string, keepMeta bool, result CompressResult) CompressResult {
+	if err := reencodeImage(input, result.OutputPath, profile, quality, keepMeta); err != nil {
 		result.Error = fmt.Sprintf("Image compression failed: %v", err)
 		return result
 	}
@@ -56,44 +56,68 @@ func compressImage(input, profile, quality string, result CompressResult) Compre
 }
 
 // reencodeImage decodes the source, optionally downsamples the long edge to
-// the profile cap, and re-encodes. Going through Go's image packages also
-// strips EXIF/GPS metadata — a deliberate privacy win, matching family apps.
-func reencodeImage(input, output, profile, quality string) error {
+// the profile cap, and re-encodes. Going through Go's image packages strips
+// EXIF/GPS metadata — a deliberate privacy default, matching family apps.
+// The opt-in `keepMeta` switch re-inserts only JPEG APP1(EXIF)/APP2(ICC);
+// PNG iCCP is out of scope and called out in the UI.
+func reencodeImage(input, output, profile, quality string, keepMeta bool) error {
 	src, err := loadImage(input)
 	if err != nil {
 		return fmt.Errorf("cannot decode image: %w", err)
 	}
 
+	downscaled := false
 	if limit := maxImageEdge(profile); limit > 0 {
-		src = downsample(src, limit)
+		b := src.Bounds()
+		if b.Dx() > limit || b.Dy() > limit {
+			src = downsample(src, limit)
+			downscaled = true
+		}
 	}
 
-	out, err := os.Create(output)
-	if err != nil {
-		return fmt.Errorf("cannot create output: %w", err)
+	format := detectFormat(input)
+	var segs []jpegSegment
+	if keepMeta && format == "jpeg" {
+		if raw, err := os.ReadFile(input); err == nil {
+			segs = readJPEGMetadata(raw)
+			if downscaled {
+				segs = resetOrientation(segs)
+			}
+		}
 	}
-	defer out.Close()
 
-	switch detectFormat(input) {
+	// 编码进内存再回插：jpeg.Encode 需要 io.Writer，段必须写在 SOI 之后。
+	var buf bytes.Buffer
+	switch format {
 	case "jpeg":
 		q := jpegQuality(quality)
 		if profile == "maximum" {
 			q = jpegQuality("low")
 		}
-		return jpeg.Encode(out, src, &jpeg.Options{Quality: q})
+		err = jpeg.Encode(&buf, src, &jpeg.Options{Quality: q})
 	case "png":
 		if quality == "low" || profile == "maximum" {
 			// Screenshots and flat artwork shrink enormously with a
 			// 256-color palette; acceptable loss at "low" quality.
-			return png.Encode(out, quantize256(src))
+			err = png.Encode(&buf, quantize256(src))
+		} else {
+			enc := png.Encoder{CompressionLevel: png.BestCompression}
+			err = enc.Encode(&buf, src)
 		}
-		enc := png.Encoder{CompressionLevel: png.BestCompression}
-		return enc.Encode(out, src)
 	case "tiff":
-		return tiff.Encode(out, src, &tiff.Options{Compression: tiff.Deflate})
+		err = tiff.Encode(&buf, src, &tiff.Options{Compression: tiff.Deflate})
 	default:
-		return fmt.Errorf("unsupported image format: %s", detectFormat(input))
+		return fmt.Errorf("unsupported image format: %s", format)
 	}
+	if err != nil {
+		return err
+	}
+
+	data, err := injectJPEGMetadata(buf.Bytes(), segs)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(output, data, 0644)
 }
 
 func loadImage(path string) (image.Image, error) {
@@ -143,13 +167,37 @@ var targetResizeLadder = []int{0, 1920, 1280, 1024, 800, 640, 480}
 // output fits the target byte budget. JPEG binary-searches quality per rung;
 // PNG/TIFF walk their fixed levers. Returns a note when the target is
 // unreachable — we keep the smallest attempt and say so instead of lying.
-func compressImageToTarget(input, output, profile, quality string, target int64) (string, error) {
+func compressImageToTarget(input, output, profile, quality string, target int64, keepMeta bool) (string, error) {
 	src, err := loadImage(input)
 	if err != nil {
 		return "", fmt.Errorf("cannot decode image: %w", err)
 	}
 	format := detectFormat(input)
 	startQ := jpegQuality(quality)
+
+	var segs []jpegSegment
+	if keepMeta && format == "jpeg" {
+		if raw, err := os.ReadFile(input); err == nil {
+			segs = readJPEGMetadata(raw)
+		}
+	}
+	// ladder 第 0 档不缩放；其余档重采样后 Orientation 必须归 1。
+	segsScaled := segs
+	if len(segs) > 0 {
+		segsScaled = resetOrientation(segs)
+	}
+
+	/* 预算扣除的正确做法：编码完成后先把元数据插回去，再拿**注入后的长度**
+	   和 target 比。这样二分/候选搜索天然把元数据的 4+payload 字节算进预算，
+	   不会「图片达标、回插后超限」。target 小到连元数据都放不下时一路搜不到
+	   fit，最后回退最小尝试并如实给 note，同样不超限。 */
+	encodeWith := func(img image.Image, q int, meta []jpegSegment) ([]byte, error) {
+		data, err := encodeImage(format, img, q)
+		if err != nil || len(meta) == 0 {
+			return data, err
+		}
+		return injectJPEGMetadata(data, meta)
+	}
 
 	best := make([]byte, 0)
 	bestSize := int64(1) << 62
@@ -165,15 +213,17 @@ func compressImageToTarget(input, output, profile, quality string, target int64)
 
 	for _, rung := range targetResizeLadder {
 		img := src
+		meta := segs
 		if rung > 0 {
 			img = downsample(src, rung)
+			meta = segsScaled
 		}
 		if format == "jpeg" {
 			lo, hi := 30, 95
 			var fit []byte
 			for lo <= hi {
 				mid := (lo + hi) / 2
-				data, err := encodeImage(format, img, mid)
+				data, err := encodeWith(img, mid, meta)
 				if err != nil {
 					return "", err
 				}
@@ -193,7 +243,7 @@ func compressImageToTarget(input, output, profile, quality string, target int64)
 			}
 		} else {
 			for _, q := range []int{startQ, 60} {
-				data, err := encodeImage(format, img, q)
+				data, err := encodeWith(img, q, meta)
 				consider(data, err)
 				if err == nil && int64(len(data)) <= target {
 					if err := os.WriteFile(output, data, 0644); err != nil {
