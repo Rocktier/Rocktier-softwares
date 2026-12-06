@@ -300,8 +300,9 @@ fn close_ack(state: tauri::State<CloseWatch>) {
 #[tauri::command]
 fn git_branch(dir: String) -> Option<String> {
     let output = with_scoped(std::path::Path::new(&dir), || {
-        Command::new("git")
-            .args(["rev-parse", "--abbrev-ref", "HEAD"])
+        let mut cmd = Command::new("git");
+        rocktier_core::no_window(&mut cmd);
+        cmd.args(["rev-parse", "--abbrev-ref", "HEAD"])
             .current_dir(&dir)
             .output()
             .ok()

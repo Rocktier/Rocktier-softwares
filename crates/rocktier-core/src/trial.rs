@@ -123,14 +123,15 @@ fn unix_machine_id() -> String {
 fn windows_machine_guid() -> String {
     // reg.exe 而非注册表 API：省掉一个依赖，且只在启动时调用一次，
     // 性能无关。取不到就返回空串（不 panic —— 指纹是增强项，不是必需项）。
-    std::process::Command::new("reg")
+    let mut cmd = std::process::Command::new("reg");
+    crate::no_window(&mut cmd)
         .args([
             "query",
             r"HKLM\SOFTWARE\Microsoft\Cryptography",
             "/v",
             "MachineGuid",
-        ])
-        .output()
+        ]);
+    cmd.output()
         .ok()
         .filter(|o| o.status.success())
         .and_then(|o| String::from_utf8(o.stdout).ok())
@@ -194,8 +195,9 @@ fn parse_ioreg_uuid(line: &str) -> String {
 /// 保证"拿不到副存储"不会变成"多给一次试用"以外更糟的故障。
 #[cfg(target_os = "windows")]
 fn secondary_read(app_key: &str) -> Option<String> {
-    let out = std::process::Command::new("reg")
-        .args(["query", r"HKCU\Software\Rocktier", "/v", app_key])
+    let mut cmd = std::process::Command::new("reg");
+    crate::no_window(&mut cmd).args(["query", r"HKCU\Software\Rocktier", "/v", app_key]);
+    let out = cmd
         .output()
         .ok()
         .filter(|o| o.status.success())
@@ -208,19 +210,19 @@ fn secondary_read(app_key: &str) -> Option<String> {
 
 #[cfg(target_os = "windows")]
 fn secondary_write(app_key: &str, value: &str) -> bool {
-    std::process::Command::new("reg")
-        .args([
-            "add",
-            r"HKCU\Software\Rocktier",
-            "/v",
-            app_key,
-            "/t",
-            "REG_SZ",
-            "/d",
-            value,
-            "/f",
-        ])
-        .output()
+    let mut cmd = std::process::Command::new("reg");
+    crate::no_window(&mut cmd).args([
+        "add",
+        r"HKCU\Software\Rocktier",
+        "/v",
+        app_key,
+        "/t",
+        "REG_SZ",
+        "/d",
+        value,
+        "/f",
+    ]);
+    cmd.output()
         .map(|o| o.status.success())
         .unwrap_or(false)
 }

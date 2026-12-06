@@ -358,6 +358,7 @@ pub fn engine_inspect(
     let cert_out = tmp.join("out.crt");
 
     let mut cmd = Command::new(engine);
+    rocktier_core::no_window(&mut cmd);
     cmd.arg("inspect-cert")
         .arg("-key")
         .arg(key_in)
@@ -395,6 +396,7 @@ pub fn sign_with_stdin_key(
     image: Option<&Path>,
 ) -> Result<(), String> {
     let mut cmd = Command::new(engine);
+    rocktier_core::no_window(&mut cmd);
     cmd.arg("sign")
         .arg("-input")
         .arg(input)
@@ -423,6 +425,7 @@ pub fn sign_with_stdin_key(
 /// 验签。引擎把报告写在 stdout，退出码只是分类（0/4/5 都有可用的 JSON）。
 pub fn verify_document(engine: &Path, input: &str) -> Result<VerifyReport, String> {
     let mut cmd = Command::new(engine);
+    rocktier_core::no_window(&mut cmd);
     cmd.arg("verify").arg(input);
     let out = run_engine_with_stdin(cmd, None, ENGINE_TIMEOUT)?;
     let code = out.status.code().unwrap_or(-1);

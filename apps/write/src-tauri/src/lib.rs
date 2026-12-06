@@ -299,7 +299,9 @@ fn close_ack(state: tauri::State<CloseWatch>) {
 /// Lightweight: runs `git rev-parse --abbrev-ref HEAD` without extra deps.
 #[tauri::command]
 fn git_branch(dir: String) -> Option<String> {
-    let output = Command::new("git")
+    let mut cmd = Command::new("git");
+    rocktier_core::no_window(&mut cmd);
+    let output = cmd
         .args(["rev-parse", "--abbrev-ref", "HEAD"])
         .current_dir(&dir)
         .output()

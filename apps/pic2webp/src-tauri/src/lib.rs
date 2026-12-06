@@ -947,6 +947,7 @@ fn convert_single_file(
             let original_size = std::fs::metadata(src_path).map(|m| m.len() as i64).unwrap_or(0);
 
             let mut cmd = Command::new(ff);
+            rocktier_core::no_window(&mut cmd);
             cmd.arg("-y").arg("-i").arg(src_path)
                 .arg("-c:v").arg("libwebp")
                 .arg("-lossless").arg(if request.lossless { "1" } else { "0" })

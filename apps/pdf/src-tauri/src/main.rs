@@ -406,8 +406,9 @@ fn open_url(url: String) -> Result<(), String> {
     }
     #[cfg(target_os = "windows")]
     {
-        std::process::Command::new("cmd")
-            .args(["/C", "start", "", &format!("\"{url}\"")])
+        let mut cmd = std::process::Command::new("cmd");
+        rocktier_core::no_window(&mut cmd);
+        cmd.args(["/C", "start", "", &format!("\"{url}\"")])
             .spawn()
             .map_err(|e| e.to_string())?;
     }

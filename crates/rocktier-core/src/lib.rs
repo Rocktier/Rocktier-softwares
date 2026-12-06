@@ -16,6 +16,20 @@
 
 pub mod trial;
 
+/// 为子进程屏蔽 Windows 控制台窗口闪现（`CREATE_NO_WINDOW`）。
+///
+/// Windows GUI 应用启动控制台子进程（如 `reg`、`git`、外部 CLI 引擎）时，
+/// 不加此标志会短暂闪出一个黑色 cmd 窗口。非 Windows 平台为无操作。
+pub fn no_window(cmd: &mut std::process::Command) -> &mut std::process::Command {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd
+}
+
 #[cfg(target_os = "macos")]
 pub mod macos_share;
 

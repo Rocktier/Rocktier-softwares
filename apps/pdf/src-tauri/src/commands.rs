@@ -1876,7 +1876,9 @@ pub fn generate_key(app: AppHandle, name: String) -> CmdResult<crate::sign::Cert
     let tmp = make_inspect_tmp()?;
     let key_tmp = tmp.join(format!("{name}.key"));
     let cert_tmp = tmp.join(format!("{name}.crt"));
-    let out = std::process::Command::new(&engine)
+    let mut cmd = std::process::Command::new(&engine);
+    rocktier_core::no_window(&mut cmd);
+    let out = cmd
         .arg("generate-key")
         .arg("-name")
         .arg(&name)

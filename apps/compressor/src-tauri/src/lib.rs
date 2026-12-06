@@ -307,6 +307,7 @@ async fn compress_file(
         }
 
         let mut cmd = Command::new(&engine_path);
+        rocktier_core::no_window(&mut cmd);
         cmd.args([
             "compress",
             "--input", &path,
@@ -356,7 +357,9 @@ fn get_profiles(app_handle: tauri::AppHandle) -> Result<serde_json::Value, Strin
         return Err(format!("compress-engine not found at {engine_path:?}"));
     }
 
-    let output = Command::new(&engine_path)
+    let mut cmd = Command::new(&engine_path);
+    rocktier_core::no_window(&mut cmd);
+    let output = cmd
         .arg("profiles")
         .output()
         .map_err(|e| format!("Failed to query profiles: {e}"))?;
@@ -414,7 +417,9 @@ fn batch_compress(
     }
     args.extend(paths.iter().map(|p| p.to_string()));
 
-    let output = Command::new(&engine_path)
+    let mut cmd = Command::new(&engine_path);
+    rocktier_core::no_window(&mut cmd);
+    let output = cmd
         .args(&args)
         .output()
         .map_err(|e| format!("Failed to execute batch compress: {e}"))?;
