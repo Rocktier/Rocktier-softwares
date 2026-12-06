@@ -1,16 +1,37 @@
 /**
- * Rocktier PDF app icon (2026-10 brand refresh). Served from /favicon.png so the
- * mark in the toolbar is pixel-identical to the icon in the Dock / Finder.
+ * Rocktier PDF brand mark (2026-12-05 logo matrix): folded-corner document,
+ * annotation bar and the single top-right #FF4A3D pip. Inline SVG so the
+ * toolbar geometry matches `designs/rocktier-8-logos-2026-12-05.fig`.
  */
 export function Logo({ size = 24 }: { size?: number }) {
   return (
-    <img
+    <svg
       className="brand-mark"
-      src="/favicon.png"
-      alt=""
       width={size}
       height={size}
-    />
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <rect className="brand-tile" x="0.5" y="0.5" width="23" height="23" rx="6.5" />
+      <path
+        className="brand-letters"
+        d="M6.5 4.5h8L18.5 8.5v11h-12v-15Z"
+        stroke="#fff"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      <path
+        className="brand-letters"
+        d="M14.5 4.5v4h4"
+        stroke="#fff"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      <rect className="brand-badge" x="9" y="11.5" width="6.5" height="1.8" rx=".9" />
+      <rect className="brand-badge" x="9" y="15" width="4" height="1" rx=".5" opacity=".55" />
+      <circle className="brand-pip" cx="19.5" cy="4.5" r="2.4" />
+    </svg>
   );
 }
 

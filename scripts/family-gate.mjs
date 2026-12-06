@@ -216,6 +216,11 @@ const GATES = [
      切回英文读两套文案。判据在临时副本重跑生成器做键级比对，自带正反自检。
      自解析仓根，不吃农场。 */
   { id: "generated-i18n", file: "generated-i18n-gate.mjs", args: [], crossProduct: true },
+  /* icon-sync（2026-12-06，阶段 329 P0-1.2）：阶段 328 只换了 src-tauri/icons/，
+     8 款 public/favicon.*（ocr 在 ui/）仍是旧 PPT 图标 — 桌面新、窗内旧。
+     判据按字节比对窗内 favicon 与桌面图标源（256x256.png / 128x128@2x.png、
+     icon.ico），自带正反自检。自解析仓根，不吃农场。*/
+  { id: "icon-sync", file: "icon-sync.mjs", args: [ROOT], crossProduct: true },
 ];
 
 const selected = onlyGates.length ? GATES.filter((g) => onlyGates.includes(g.id)) : GATES;
