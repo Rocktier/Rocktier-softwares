@@ -266,6 +266,11 @@ const MOCK = `
   const callbacks = new Map();
   const eventIds = new Map();          // 事件名 → listen 回来的 id 集合
   const cfg = window.__UI_SHOT_CFG || {};
+  // @tauri-apps/api@>=2.x 的 isTauri() 读 (globalThis||window).isTauri（不再看
+  // __TAURI_INTERNALS__）。缺了它 Pic2WebP 的 init() 在 if(!isTauri()) return;
+  // 提前返回，drag-drop / open-file 监听永不注册，工作态注入落空（空态截图）。
+  // 只有 Pic2WebP 引用 isTauri()，其余 7 款不走它，置 true 无回归。
+  window.isTauri = true;
   let drawingBlob = null;
   if (cfg.drawingB64) {
     // open_drawing 真机回的是 ArrayBuffer；page.evaluate 不能传它，故走 base64。
