@@ -54,7 +54,7 @@
     }
   },
   "productName": "Rocktier PDF",
-  "version": "1.3.3",
+  "version": "1.3.4",
   "identifier": "Rocktier.RocktierPDF",
   "app": {
     "windows": [
