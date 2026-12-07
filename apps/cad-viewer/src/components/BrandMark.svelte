@@ -1,6 +1,10 @@
 <!--
-  Rocktier CAD Viewer brand mark (2026-12-05): aligned 1:1 with
-  designs/rocktier-8-logos-2026-12-05.fig (icon-cad) and src-tauri/icons/.
+  Rocktier CAD Viewer brand mark (2026-12-05): same design as
+  designs/rocktier-8-logos-2026-12-05.fig (icon-cad) and src-tauri/icons/,
+  but redrawn on a 26px grid with the mark enlarged for optical parity at
+  26px (L arms 10 vs 7.8, arc radius 5.3 vs 3.9, diagonal 8 vs 7.0 on the
+  icon's 26px equivalent). Do not "correct" these numbers from the 200px
+  master — the icon geometry is authoritative for bitmaps only.
   Sizing comes from `.brand-mark` in app.css.
 -->
 <svg class="brand-mark" viewBox="0 0 26 26" fill="none" aria-hidden="true">
