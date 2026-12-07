@@ -132,7 +132,7 @@ export function App() {
       updateChecking.current = false;
     }
   }, []);
-  const { lang, setLang } = useI18n();
+  const { lang } = useI18n();
   const pdf = usePdf();
 
   const [theme, setTheme] = useState<Theme>(() => readTheme());

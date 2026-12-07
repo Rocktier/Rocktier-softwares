@@ -58,7 +58,7 @@ interface TabMeta {
 type CloseChoice = "save" | "discard" | "cancel";
 import { resolvePath, baseDirOf } from "./services/path";
 import { WELCOME_DOCUMENT, type MarkdownDocument, type ViewMode } from "./types/index";
-import { setUiLang, t, useUiLang } from "./i18n";
+import { t, useUiLang } from "./i18n";
 import { dropRecent, parseRecent, pushRecent } from "./recent";
 
 /* 2026-10-04 键改名：家族命名空间统一用「.」，此前 MD 用的是 "rocktier-md-…"（连字符）。

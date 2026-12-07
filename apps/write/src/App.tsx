@@ -27,11 +27,10 @@ import { checkForUpdates, currentVersion, type UpdateResult, type UpdateState } 
 import { useTheme } from "./hooks/useTheme";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import {
-  openFile, saveFile, saveFileAs, normalizeEol, applyEol, readSavedContent, type Eol, sharePath } from "./services/file";
+  openFile, saveFile, saveFileAs, normalizeEol, applyEol, readSavedContent, type Eol } from "./services/file";
 import { exists, readTextFile, stat } from "@tauri-apps/plugin-fs";
 import { WELCOME_DOCUMENT, type MarkdownDocument } from "./types/index";
-import { setUiLang, t, useUiLang } from "./i18n";
-import { HAS_SHARE_SHEET } from "./family-core";
+import { t, useUiLang } from "./i18n";
 import { extractFrontmatter } from "./services/markdown";
 import { convertHan } from "./services/hanVariant";
 
@@ -666,18 +665,6 @@ export default function App() {
       else showToast(failMessage(errorReason(e), "toast.saveFailedDetail", "toast.saveFailed"), "error");
     }
   }, [activeDoc, showToast, rememberPath, openLicense]);
-
-  /**
-   * 共享当前文档。共享的是**磁盘上那一份** —— 未命名或未保存就先落盘，否则
-   * 用户会把旧版本发出去而毫无察觉。保存被取消/失败就不共享：宁可不发，
-   * 不发错的。
-   */
-  const shareCurrent = useCallback(async () => {
-    const path = !activeDoc.path || activeDoc.modified ? await doSave() : activeDoc.path;
-    if (!path) return;
-    const result = await sharePath(path);
-    if (result.status === "failed") showToast(result.error ?? t("share.failed"), "error");
-  }, [activeDoc.path, activeDoc.modified, doSave, showToast, t]);
 
   // ── Export ───────────────────────────────────────────────────────
   // Export PDF: switch to preview (browser print) and invoke native print.

@@ -5,8 +5,6 @@ import Calendar from "./Calendar";
 import Editor from "./Editor";
 import { LicenseDialog } from "./LicenseDialog";
 import { UpdateDialog } from "./UpdateDialog";
-import { useTheme } from "../hooks/useTheme";
-import { useTranslation } from "../hooks/useTranslation";
 import { checkForUpdates, currentVersion, type UpdateResult, type UpdateState } from "../services/updates";
 import Sidebar from "./Sidebar";
 import SearchView from "./SearchView";
@@ -30,8 +28,6 @@ interface Props {
 }
 
 export default function AppShell({ onLock }: Props) {
-  const { t, locale, changeLocale } = useTranslation();
-  const { toggleTheme } = useTheme();
   const [view, setView] = useState<View>("today");
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [sidebarVisible, setSidebarVisible] = useState(true);
