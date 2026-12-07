@@ -11,10 +11,6 @@ import { DIALOG_IMAGE_EXTENSIONS, TEXT_EXPORT_FILTERS } from "./formats.js";
 import { hideProgressUi, resetResultUi } from "./result-ui.js";
 import { initQuickLook } from "./quicklook.js";
 import { initCompare } from "./compare.js";
-/* 命令面板渲染器：core-command-palette.js 是 packages/core-ui/src/command-palette-dom.js
-   的逐字副本（契约闸门判据 5 守一致）。写成副作用导入 —— 它把 API 挂到
-   globalThis 上，OCR 那边同一个文件是用 <script src> 加载的，两种加载方式这才统一。 */
-import "./core-command-palette.js";
 
 // ─── State ──────────────────────────────────────────────────────────
 
@@ -635,7 +631,7 @@ function updateStatusbar() {
 // 状态栏右侧等宽摘要：当前质量档 · 有损/无损 · 本机处理（全部是真实设置）
 function updateStatusMeta() {
   if (!statusMeta) return;
-  const q = qualityMenu?.selectedOptions?.[0]?.textContent?.trim() || "";
+  const q = qualityMenu?.querySelector('.seg-btn[aria-pressed="true"]')?.textContent?.trim() || "";
   // 只在选了 AVIF 时把格式写进摘要：WebP 是这个产品的默认前提，天天念一遍是噪音。
   const parts = outputFormat === "avif" ? ["AVIF", q] : [q];
   // 选了 Lossless 时档位文字本身就是「无损」，不必再说一遍
@@ -1395,6 +1391,36 @@ clearBtn.addEventListener("click", () => {
  * 表达同一件事，还留下一个不可能状态（选了 60 又开无损）。无损在 WebP 里
  * 就是另一条编码路径，质量参数对它没有意义。
  */
+/** 绑定分段按钮组，提供与原 <select>.value 一致的读写接口。 */
+function bindSegmented(el, initial, onChange) {
+  if (!el) return;
+  let current = el.dataset.value || initial;
+  const sync = (val) => {
+    current = val;
+    el.dataset.value = val;
+    el.querySelectorAll(".seg-btn").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(btn.dataset.value === val));
+    });
+  };
+  Object.defineProperty(el, "value", {
+    get: () => current,
+    set: (v) => sync(String(v)),
+    configurable: true,
+  });
+  sync(current);
+  el.addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-btn");
+    if (!btn || btn.disabled) return;
+    const next = btn.dataset.value;
+    if (next && next !== current) {
+      sync(next);
+      onChange?.(next);
+    }
+  });
+}
+
+bindSegmented(resizeMode, "fit");
+
 function applyQualityMenu() {
   const v = qualityMenu.value;
   if (v === "lossless") {
@@ -1406,7 +1432,7 @@ function applyQualityMenu() {
   }
   updateStatusMeta();
 }
-qualityMenu.addEventListener("change", applyQualityMenu);
+bindSegmented(qualityMenu, "80", applyQualityMenu);
 applyQualityMenu();
 
 /**
@@ -1421,9 +1447,9 @@ function applyOutputFormat(fmt) {
   outputFormat = fmt === "avif" ? "avif" : "webp";
   if (formatMenu && formatMenu.value !== outputFormat) formatMenu.value = outputFormat;
   try { localStorage.setItem(OUTPUT_FORMAT_KEY, outputFormat); } catch (_) {}
-  const losslessOpt = qualityMenu?.querySelector('option[value="lossless"]');
-  if (losslessOpt) {
-    losslessOpt.disabled = outputFormat === "avif";
+  const losslessBtn = qualityMenu?.querySelector('.seg-btn[data-value="lossless"]');
+  if (losslessBtn) {
+    losslessBtn.disabled = outputFormat === "avif";
     if (outputFormat === "avif" && qualityMenu.value === "lossless") {
       qualityMenu.value = "95";
       applyQualityMenu();
@@ -1431,7 +1457,7 @@ function applyOutputFormat(fmt) {
   }
   updateStatusMeta();
 }
-formatMenu?.addEventListener("change", () => applyOutputFormat(formatMenu.value));
+bindSegmented(formatMenu, outputFormat, applyOutputFormat);
 applyOutputFormat(outputFormat);
 
 // Output dir —— 记住上次选择（localStorage），不必每次开应用重选
@@ -1685,56 +1711,6 @@ if (isTauri()) {
   // 菜单在 initLang() 之后构建，语言才与系统一致（见 init()）
 }
 
-// ─── 命令面板（⌘K）────────────────────────────────────────────────────
-// 与 menuActions 同一批动作：面板里的「打开图片」调的也是 menuActions.open，
-// 不另起一条实现。渲染器见 ./core-command-palette.js（共享层母本的副本）。
-const commandPalette = globalThis.FamilyCommandPalette
-  ? globalThis.FamilyCommandPalette.mountCommandPalette({
-      commands: () => {
-        const fileGroup = t("cmdk.groupFile");
-        const viewGroup = t("cmdk.groupView");
-        const appGroup = t("cmdk.groupApp");
-        return [
-          { id: "open", title: t("empty-pick"), hint: "⌘O", group: fileGroup, keywords: ["open", "add", "image"], run: () => menuActions.open() },
-          { id: "folder", title: t("select-folder"), group: fileGroup, keywords: ["folder", "directory"], run: () => folderBtn?.click() },
-          {
-            id: "convert",
-            title: t("start-convert"),
-            hint: "⏎",
-            group: fileGroup,
-            keywords: ["convert", "start", "run", "webp"],
-            // 没有可转换的文件时按钮本身是 disabled 的 —— 点它等于点空气，
-            // 面板里出现一条「点了没反应」的命令比不出现更糟。
-            run: () => {
-              if (convertBtn && !convertBtn.disabled) convertBtn.click();
-            },
-          },
-          { id: "clear", title: t("mi-clear-all"), group: fileGroup, keywords: ["clear", "empty", "remove"], run: () => menuActions.clear() },
-          // 系统共享菜单只有 macOS 有（判据与家族其余款一致：/Mac/i 测 UA）。
-          // 位置必须在文件组内：追加到数组末尾会让面板底部再出现一次「文件」标题。
-          ...(/Mac/i.test(navigator.userAgent)
-            ? [{ id: "share", title: t("share-output"), group: fileGroup, keywords: ["share", "airdrop", "send"], run: () => shareOutputs() }]
-            : []),
-          { id: "inspector", title: t("inspector"), group: viewGroup, keywords: ["inspector", "size", "details"], run: () => inspectorBtn?.click() },
-          { id: "theme", title: t("themeBtn"), group: viewGroup, keywords: ["theme", "dark", "light"], run: () => menuActions.theme() },
-          {
-            id: "lang",
-            title: getLang() === "zh" ? "Switch to English" : t("cmdk.langToZh"),
-            group: appGroup,
-            keywords: ["language", "english", "chinese"],
-            run: () => langToggle?.click(),
-          },
-          { id: "check-updates", title: t("update.check"), group: appGroup, keywords: ["update", "version"], run: () => menuActions["check-updates"]() },
-          { id: "website", title: t("cmdk.website"), group: appGroup, keywords: ["website", "home"], run: () => menuActions.website() },
-          { id: "feedback", title: t("cmdk.feedback"), group: appGroup, keywords: ["feedback", "mail", "contact"], run: () => menuActions.feedback() },
-        ];
-      },
-      labels: () => ({ placeholder: t("cmdk.placeholder"), empty: t("cmdk.empty") }),
-    })
-  : null;
-// 切语言后命令标题要跟着变：面板开着才重绘。
-window.addEventListener("lang-changed", () => commandPalette?.refresh());
-
 // ─── 检查器 / ⋯ 菜单 / Dock 进度 ────────────────────────────────────
 
 /**
@@ -1932,11 +1908,3 @@ async function init() {
 }
 
 init();
-
-// ⌘K 胶囊：直接调既有面板的 toggle（见规范 §5.3）
-document.getElementById("cmdk-pill")?.addEventListener("click", () => commandPalette?.toggle());
-if (document.getElementById("cmdk-pill")) {
-  const label = t("cmdk.placeholder");
-  document.getElementById("cmdk-pill").title = label;
-  document.getElementById("cmdk-pill").setAttribute("aria-label", label);
-}

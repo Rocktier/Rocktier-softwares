@@ -160,14 +160,24 @@ export function SignTabSign({
     <div>
       <div className="field">
         <label>{t('dsign.sign.cert')}</label>
-        <select className="input" value={certId} onChange={(e) => setCertId(e.target.value)}>
-          {certs.map((c) => (
-            <option key={c.name} value={c.name}>
-              {c.name}
-              {c.meta?.expired ? ` · ${t('dsign.cert.expired')}` : ''}
-            </option>
-          ))}
-        </select>
+        <div className="cert-radio-list" role="radiogroup" aria-label={t('dsign.sign.cert')}>
+          {certs.map((c) => {
+            const active = c.name === certId;
+            return (
+              <button
+                key={c.name}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                className="cert-radio"
+                onClick={() => setCertId(c.name)}
+              >
+                <span>{c.name}</span>
+                {c.meta?.expired ? <span className="pill-warn">{t('dsign.cert.expired')}</span> : null}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div className="field">

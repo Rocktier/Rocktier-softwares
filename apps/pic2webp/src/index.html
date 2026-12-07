@@ -58,17 +58,17 @@
          isDragRegion 先看 CLICKABLE_TAGS），所以下拉和按钮不受影响。 -->
     <header class="titlebar" data-tauri-drag-region="deep">
       <div class="tb-left">
-        <!-- 质量与输出格式：高频核心参数直接留在顶栏外层，不再藏进 ⋯ 下拉 -->
-        <select class="quality-menu" id="quality-menu" aria-label="Output quality">
-          <option value="60" data-i18n="small-file">Smaller</option>
-          <option value="80" selected data-i18n="q-balanced">Balanced</option>
-          <option value="95" data-i18n="high-quality">Better</option>
-          <option value="lossless" data-i18n="lossless">Lossless</option>
-        </select>
-        <select class="quality-menu" id="format-menu" aria-label="Output format">
-          <option value="webp" selected>WebP</option>
-          <option value="avif">AVIF</option>
-        </select>
+        <!-- 质量与输出格式：高频核心参数直接平铺在顶栏，无下拉框 -->
+        <div class="seg-group" id="quality-menu" role="group" aria-label="Output quality" data-value="80">
+          <button type="button" class="seg-btn" data-value="60" aria-pressed="false" data-i18n="small-file">Smaller</button>
+          <button type="button" class="seg-btn" data-value="80" aria-pressed="true" data-i18n="q-balanced">Balanced</button>
+          <button type="button" class="seg-btn" data-value="95" aria-pressed="false" data-i18n="high-quality">Better</button>
+          <button type="button" class="seg-btn" data-value="lossless" aria-pressed="false" data-i18n="lossless">Lossless</button>
+        </div>
+        <div class="seg-group" id="format-menu" role="group" aria-label="Output format" data-value="webp">
+          <button type="button" class="seg-btn" data-value="webp" aria-pressed="true">WebP</button>
+          <button type="button" class="seg-btn" data-value="avif" aria-pressed="false">AVIF</button>
+        </div>
       </div>
 
       <div class="tb-center">
@@ -81,7 +81,6 @@
 
       <div class="tb-right">
         <button class="badge-license" id="license-pill" hidden></button>
-        <button class="cmdk-pill" id="cmdk-pill" aria-label="Search commands" title="Search commands"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.3" strokeLinecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><kbd>⌘K</kbd></button>
 
         <div class="cap-group">
           <button class="tb-btn" id="theme-toggle" data-mode="dark"
@@ -156,11 +155,11 @@
             <span class="label" style="width:auto" data-i18n="resize-height">H</span>
             <input type="number" id="resize-h" class="field grow" placeholder="auto" min="0" max="20000" aria-label="Resize height in pixels" />
           </div>
-          <select class="popup" id="resize-mode" aria-label="Resize mode" style="width:100%">
-            <option value="fit" data-i18n="resize-fit">Fit</option>
-            <option value="fill" data-i18n="resize-fill">Fill</option>
-            <option value="shrink" data-i18n="resize-shrink">Shrink only</option>
-          </select>
+          <div class="seg-group seg-fill" id="resize-mode" role="group" aria-label="Resize mode" data-value="fit">
+            <button type="button" class="seg-btn" data-value="fit" aria-pressed="true" data-i18n="resize-fit">Fit</button>
+            <button type="button" class="seg-btn" data-value="fill" aria-pressed="false" data-i18n="resize-fill">Fill</button>
+            <button type="button" class="seg-btn" data-value="shrink" aria-pressed="false" data-i18n="resize-shrink">Shrink only</button>
+          </div>
         </div>
 
         <div class="insp-divider"></div>

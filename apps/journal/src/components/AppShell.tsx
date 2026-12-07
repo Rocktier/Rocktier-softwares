@@ -1,12 +1,10 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import Calendar from "./Calendar";
 import Editor from "./Editor";
 import { LicenseDialog } from "./LicenseDialog";
 import { UpdateDialog } from "./UpdateDialog";
-import { CommandPalette } from "./CommandPalette";
-import type { PaletteCommand } from "../family-core";
 import { useTheme } from "../hooks/useTheme";
 import { useTranslation } from "../hooks/useTranslation";
 import { checkForUpdates, currentVersion, type UpdateResult, type UpdateState } from "../services/updates";
@@ -144,39 +142,6 @@ export default function AppShell({ onLock }: Props) {
     };
   }, [runUpdateCheck]);
 
-  /* 命令面板（⌘K）的命令清单。与系统菜单走同一批动作 —— 面板里「锁定保险箱」
-     与菜单 File → Lock Vault 都落到 onLock()，不另起实现。 */
-  const paletteCommands = useMemo<PaletteCommand[]>(() => {
-    const navGroup = t("cmdk.groupNav");
-    const viewGroup = t("cmdk.groupView");
-    const appGroup = t("cmdk.groupApp");
-    const items: PaletteCommand[] = [
-      { id: "go-today", title: t("sidebar.today"), group: navGroup, keywords: ["today", "write"], run: () => navigate("today") },
-      { id: "go-calendar", title: t("sidebar.calendar"), group: navGroup, keywords: ["calendar", "month"], run: () => navigate("calendar") },
-      { id: "go-timeline", title: t("sidebar.timeline"), group: navGroup, keywords: ["timeline", "history"], run: () => navigate("timeline") },
-      { id: "go-search", title: t("sidebar.search"), group: navGroup, keywords: ["search", "find"], run: () => navigate("search") },
-      { id: "go-settings", title: t("sidebar.settings"), group: navGroup, keywords: ["settings", "preferences"], run: () => navigate("settings") },
-      { id: "toggle-sidebar", title: t("cmdk.toggleSidebar"), group: viewGroup, keywords: ["sidebar", "hide", "show"], run: toggleSidebar },
-      { id: "theme", title: t("settings.themeLabel"), group: viewGroup, keywords: ["theme", "dark", "light"], run: toggleTheme },
-    ];
-    /* 语言命令只列「切过去」那一条。 */
-    items.push(
-      locale === "zh-CN"
-        ? { id: "lang-en", title: t("cmdk.langToEn"), group: appGroup, keywords: ["language", "english"], run: () => changeLocale("en-US") }
-        : { id: "lang-zh", title: t("cmdk.langToZh"), group: appGroup, keywords: ["language", "chinese"], run: () => changeLocale("zh-CN") },
-    );
-    items.push(
-      { id: "lock-vault", title: t("sidebar.lock"), group: appGroup, keywords: ["lock", "vault", "secure"], run: onLock },
-      { id: "license", title: t("license.title"), group: appGroup, keywords: ["license", "activate"], run: () => { setLicenseRevoked(false); setLicenseOpen(true); refreshLicense(); } },
-      { id: "check-updates", title: t("update.check"), group: appGroup, keywords: ["update", "version"], run: () => { setUpdateOpen(true); void runUpdateCheck(); } },
-      { id: "website", title: t("cmdk.website"), group: appGroup, keywords: ["website", "home"], run: () => { void invoke("open_url", { url: "https://rocktier.com/journal" }).catch(() => {}); } },
-    );
-    return items;
-  }, [
-    t, locale, changeLocale, navigate, toggleSidebar, toggleTheme, onLock,
-    refreshLicense, runUpdateCheck,
-  ]);
-
   return (
     <div className={`app-shell${sidebarVisible ? "" : " sidebar-hidden"}`}>
       {sidebarVisible && (
@@ -221,10 +186,6 @@ export default function AppShell({ onLock }: Props) {
           onClose={() => { setLicenseOpen(false); setLicenseRevoked(false); }}
         />
       )}
-      <CommandPalette
-        commands={paletteCommands}
-        labels={{ placeholder: t("cmdk.placeholder"), empty: t("cmdk.empty") }}
-      />
     </div>
   );
 }

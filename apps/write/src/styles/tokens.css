@@ -773,31 +773,25 @@
   }
 }
 
+/* 呼吸灯（2026-12-07 简化）：去掉外圈光晕与阴影，只保留纯红圆点做呼吸动画，
+   彻底消除高分屏下的视觉偏心感，界面更干净。 */
 .breath-lamp {
-  width: 18px;
-  height: 18px;
+  width: 10px;
+  height: 10px;
   border-radius: 999px;
-  background: rgba(255, 74, 61, 0.14);
+  background: transparent;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
 }
 
-/* 18px 光晕里的 7px 点在几何上是居中的（左右各 5.5px），但 5.5 在 125%
-   这类非整数缩放下只能落在半个设备像素上，左右抗锯齿覆盖不等 —— 看到的就是
-   「点没在光晕里居中」（2026-12-07 Windows 实测）。改成与光晕同尺寸的盒子、
-   用径向渐变画那 7px：圆心永远是同一个盒子的中心，任何 DPI 都同心。 */
 .breath-lamp-core {
-  width: 18px;
-  height: 18px;
-  background: radial-gradient(circle at center, var(--red) 0 3.5px, transparent 3.5px);
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--red);
   animation: dot-breath-idle 4s var(--ease) infinite;
-}
-
-.breath-lamp[data-state="busy"] {
-  background: rgba(255, 74, 61, 0.24);
-  box-shadow: 0 0 0 3px rgba(255, 74, 61, 0.12);
 }
 
 .breath-lamp[data-state="busy"] .breath-lamp-core {

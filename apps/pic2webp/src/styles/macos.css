@@ -1183,3 +1183,47 @@ button:active:not(:disabled),
   width: min(420px, 60%);
   pointer-events: auto;
 }
+
+/* ── 分段平铺控件（替代原生 <select> 下拉框，直接一屏展现）── */
+.seg-group {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  overflow: hidden;
+  flex: none;
+}
+.seg-group.seg-fill {
+  display: flex;
+  width: 100%;
+}
+.seg-group.seg-fill .seg-btn {
+  flex: 1;
+}
+.seg-btn {
+  height: var(--ctl-h);
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: 12px/1 var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.seg-btn + .seg-btn {
+  border-left: 1px solid var(--border);
+}
+.seg-btn:hover:not(:disabled) {
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
+}
+.seg-btn[aria-pressed="true"] {
+  background: var(--accent-muted);
+  color: var(--text-primary);
+  font-weight: 500;
+}
+.seg-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}

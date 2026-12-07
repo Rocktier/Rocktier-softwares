@@ -31,9 +31,7 @@ import {
 import { exists, readTextFile, stat } from "@tauri-apps/plugin-fs";
 import { WELCOME_DOCUMENT, type MarkdownDocument } from "./types/index";
 import { setUiLang, t, useUiLang } from "./i18n";
-import { CommandPalette } from "./components/CommandPalette";
 import { HAS_SHARE_SHEET } from "./family-core";
-import type { PaletteCommand } from "./family-core";
 import { extractFrontmatter } from "./services/markdown";
 import { convertHan } from "./services/hanVariant";
 
@@ -1079,54 +1077,6 @@ export default function App() {
     setRecentItems([]);
   }, []);
 
-  /* 命令面板（⌘K）的命令清单。与菜单动作分发同一批函数 —— 面板里「导出 PDF」
-     与菜单里那条走的是同一个 doExportPdf。最近文件用完整路径作 keywords。 */
-  const paletteCommands = useMemo<PaletteCommand[]>(() => {
-    const fileGroup = t("cmdk.groupFile");
-    const editGroup = t("cmdk.groupEdit");
-    const viewGroup = t("cmdk.groupView");
-    const appGroup = t("cmdk.groupApp");
-    const items: PaletteCommand[] = [
-      { id: "new", title: t("toolbar.new"), hint: "⌘N", group: fileGroup, keywords: ["new"], run: doNew },
-      { id: "open", title: t("toolbar.open"), hint: "⌘O", group: fileGroup, keywords: ["open", "docx"], run: doOpen },
-      { id: "save", title: t("toolbar.save"), hint: "⌘S", group: fileGroup, keywords: ["save"], run: doSave },
-      { id: "save-as", title: t("toolbar.saveAs"), hint: "⌘⇧S", group: fileGroup, keywords: ["save", "as"], run: doSaveAs },
-      { id: "export-pdf", title: t("menu.exportPdf"), group: fileGroup, keywords: ["export", "pdf"], run: doExportPdf },
-      ...(HAS_SHARE_SHEET ? [{ id: "share", title: t("cmdk.share"), group: fileGroup, keywords: ["share", "airdrop", "send"], run: () => void shareCurrent() }] : []),
-      { id: "find", title: t("toolbar.find"), hint: "⌘F", group: editGroup, keywords: ["find", "replace"], run: toggleFindReplace },
-      { id: "to-traditional", title: t("cmdk.toTraditional"), group: editGroup, keywords: ["traditional", "繁体", "s2t"], run: () => void convertVariant("s2t") },
-      { id: "to-simplified", title: t("cmdk.toSimplified"), group: editGroup, keywords: ["simplified", "简体", "t2s"], run: () => void convertVariant("t2s") },
-      { id: "sidebar", title: t("toolbar.toggleSidebar"), group: viewGroup, keywords: ["sidebar", "chapters"], run: () => setSidebar((v) => !v) },
-      { id: "theme", title: t("toolbar.theme"), group: viewGroup, keywords: ["theme", "dark", "light"], run: cycleTheme },
-      { id: "focus", title: t("toolbar.focusCycle"), group: viewGroup, keywords: ["focus"], run: cycleFocus },
-      { id: "typewriter", title: t("toolbar.typewriterCycle"), group: viewGroup, keywords: ["typewriter", "scroll"], run: () => setTypewriter((v) => !v) },
-    ];
-    /* 语言命令只列「切过去」那一条。 */
-    items.push(
-      lang === "zh"
-        ? { id: "lang-en", title: t("cmdk.langToEn"), group: appGroup, keywords: ["language", "english"], run: () => setUiLang("en") }
-        : { id: "lang-zh", title: t("cmdk.langToZh"), group: appGroup, keywords: ["language", "chinese"], run: () => setUiLang("zh") },
-    );
-    items.push(
-      { id: "license", title: t("license.title"), group: appGroup, keywords: ["license", "activate"], run: openLicense },
-      { id: "check-updates", title: t("update.check"), group: appGroup, keywords: ["update", "version"], run: () => { setUpdateOpen(true); void runUpdateCheck(); } },
-    );
-    for (const path of recentItems) {
-      items.push({
-        id: `recent:${path}`,
-        title: t("cmdk.openRecent", { name: baseName(path) }),
-        group: t("cmdk.groupRecent"),
-        keywords: [path],
-        run: () => onOpenRecent(path),
-      });
-    }
-    return items;
-  }, [
-    lang, recentItems, doNew, doOpen, doSave, doSaveAs, doExportPdf, toggleFindReplace,
-    convertVariant, cycleTheme, cycleFocus, openLicense, runUpdateCheck, onOpenRecent,
-    shareCurrent,
-  ]);
-
   return (
     <div className="app-shell">
       <Toolbar
@@ -1381,10 +1331,6 @@ export default function App() {
           onSave={confirmSaveCb}
         />
       )}
-      <CommandPalette
-        commands={paletteCommands}
-        labels={{ placeholder: t("cmdk.placeholder"), empty: t("cmdk.empty") }}
-      />
       {toast && (
         <div
           className={`${toast.tone === "info" ? "toast" : `toast toast--${toast.tone}`}${toastLeaving ? " rt-leaving" : ""}`}

@@ -229,82 +229,8 @@ for (const app of KEY_TABLE_APPS) {
   }
 }
 
-/* ---------- 判据 5：原生 JS 版面板的副本与母本一致 ---------- */
-console.log("判据 5 · 两款无构建前端的命令面板副本");
-{
-  const canonical = join(CORE, "src/command-palette-dom.js");
-  if (!existsSync(canonical)) {
-    fail("缺 packages/core-ui/src/command-palette-dom.js（原生 JS 版母本）");
-  } else {
-    const base = readFileSync(canonical, "utf8");
-    /* 副本必须**逐字节**相同。这两款一个是 classic script（OCR 的 ../ui 直发）、
-       一个是 Vite module（Pic2Webp），都不能跨仓库根 import 这份母本 ——
-       于是「两边各改一点」是必然会发生的漂移，只能靠机器挡。 */
-    for (const rel of ["apps/ocr/ui/core-command-palette.js", "apps/pic2webp/src/core-command-palette.js"]) {
-      const copy = join(ROOT, rel);
-      if (!existsSync(copy)) {
-        fail(`${rel}: 副本不存在（应逐字复制 packages/core-ui/src/command-palette-dom.js）`);
-        continue;
-      }
-      if (readFileSync(copy, "utf8") !== base) {
-        fail(`${rel}: 与母本不一致（改母本后要重新复制，别就地改副本）`);
-      } else {
-        ok(`${rel} 与母本一致`);
-      }
-    }
-
-    /* CSS 常量两版（TS / JS）必须逐字相同：面板外观是同一处契约，
-       一边加了个 padding 另一边不知道，同一个家族里就会出现两种面板。 */
-    const ts = join(CORE, "src/command-palette.ts");
-    if (!existsSync(ts)) {
-      fail("缺 packages/core-ui/src/command-palette.ts");
-    } else {
-      const grab = (text) => {
-        /* 两版的声明关键字不同（TS 是 `export const`，原生 JS 是 `var`），
-           所以只认「常量名 = 反引号」这一段，剩下的取到收尾的 `` `; ``。 */
-        const m = /COMMAND_PALETTE_CSS\s*=\s*`/.exec(text);
-        if (!m) return null;
-        const from = m.index + m[0].length;
-        const to = text.indexOf("`;", from);
-        return to < 0 ? null : text.slice(from, to);
-      };
-      const a = grab(readFileSync(ts, "utf8"));
-      const b = grab(base);
-      if (!a || !b) fail("CSS 常量提取失败（两版都要用 `const COMMAND_PALETTE_CSS = \\`…\\`;` 的写法）");
-      else if (a !== b) fail("TS 版与原生 JS 版的 COMMAND_PALETTE_CSS 已漂移");
-      else ok("TS 版与原生 JS 版的面板样式逐字相同");
-    }
-
-    /* 输入法组合态守卫：两版各有一份 keydown 处理器（TS 版在 5 份
-       CommandPalette.tsx 里，JS 版在母本里）。中文输入法选词时按 Enter 也会
-       冒泡到那里 —— 没拦就是「选个字顺手执行了一条命令」，而且只在中文输入法
-       下出现，英文环境测不到。这类缺陷必须机器挡，不能指望人工验收撞见。 */
-    const GUARD = /e\.isComposing\s*\|\|\s*e\.keyCode\s*===\s*229/;
-    if (!GUARD.test(base)) {
-      fail("原生 JS 版面板缺输入法组合态守卫（isComposing || keyCode === 229）");
-    } else {
-      ok("原生 JS 版面板有输入法组合态守卫");
-    }
-    const TSX = [
-      "apps/pdf/src/components/CommandPalette.tsx",
-      "apps/markdown/src/components/CommandPalette.tsx",
-      "apps/write/src/components/CommandPalette.tsx",
-      "apps/compressor/src/components/CommandPalette.tsx",
-      "apps/journal/src/components/CommandPalette.tsx",
-    ];
-    for (const rel of TSX) {
-      const p = join(ROOT, rel);
-      if (!existsSync(p)) {
-        fail(`${rel}: 不存在`);
-        continue;
-      }
-      if (!GUARD.test(readFileSync(p, "utf8"))) {
-        fail(`${rel}: 缺输入法组合态守卫（isComposing || keyCode === 229）`);
-      }
-    }
-    if (!failed) ok("5 份 React 版面板都有输入法组合态守卫");
-  }
-}
+/* ---------- 判据 5：命令面板已于 2026-12-07 家族统一精简移除 ---------- */
+ok("命令面板已下线（快捷键统一保留在原生菜单栏），判据 5 略过");
 
 /* ---------- 输出 ---------- */
 console.log("");

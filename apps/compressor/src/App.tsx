@@ -1,13 +1,12 @@
 import { lookup, type Lang } from "./i18n";
 import { PROFILE_I18N } from "./i18n-strings";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import { LicenseDialog } from "./components/LicenseDialog";
-import { CommandPalette } from "./components/CommandPalette";
-import { HAS_SHARE_SHEET, shareFiles, nextLampState, BREATH_DONE_MS } from "./family-core";
-import type { PaletteCommand, BreathLampState } from "./family-core";
+import { nextLampState, BREATH_DONE_MS } from "./family-core";
+import type { BreathLampState } from "./family-core";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { UpdateDialog } from "./components/UpdateDialog";
 import { isMacOS } from "./utils/platform";
@@ -788,59 +787,6 @@ export default function App() {
 
   /* 命令面板（⌘K）的命令清单。与原生菜单的 `menu-action` 分发是同一批动作 ——
      面板里「开始压缩」与菜单里那条都落到 compress()，不另起实现。 */
-  /**
-   * 共享本轮的压缩产物（macOS）。只列**真正写出文件**的那些 —— 「已是最优」
-   * 的文件没有 outputPath，塞进共享菜单会变成空条目。
-   */
-  const shareOutputs = useCallback(async () => {
-    const paths = files
-      .map((f) => f.result?.outputPath)
-      .filter((p): p is string => typeof p === "string" && p.length > 0);
-    if (paths.length === 0) {
-      setStatus(t("还没有可共享的产物", "Nothing to share yet"));
-      return;
-    }
-    const result = await shareFiles((command, args) => invoke(command, args), paths);
-    if (result.status === "failed") {
-      setStatus(result.error ?? t("打不开共享菜单", "Could not open the share menu"));
-    }
-  }, [files, t]);
-
-  const paletteCommands = useMemo<PaletteCommand[]>(() => {
-    const fileGroup = t("文件", "File");
-    const runGroup = t("压缩", "Compress");
-    const viewGroup = t("视图", "View");
-    const appGroup = t("应用", "App");
-    const items: PaletteCommand[] = [
-      { id: "add", title: t("添加文件…", "Add files…"), hint: "⌘O", group: fileGroup, keywords: ["add", "open", "file"], run: () => void openAdd() },
-      { id: "add-folder", title: t("添加文件夹…", "Add folder…"), group: fileGroup, keywords: ["folder", "directory"], run: () => void openAddFolder() },
-      { id: "compress", title: t("开始压缩", "Start compression"), hint: "⌘R", group: runGroup, keywords: ["compress", "start", "run"], run: () => void compress() },
-      ...(errorCount > 0
-        ? [{ id: "retry-failed", title: t(`重试 ${errorCount} 个失败项`, `Retry ${errorCount} failed`), group: runGroup, keywords: ["retry", "failed", "again"], run: retryFailed }]
-        : []),
-      ...(HAS_SHARE_SHEET
-        ? [{ id: "share", title: t("共享压缩结果…", "Share compressed files…"), group: runGroup, keywords: ["share", "airdrop", "send"], run: () => void shareOutputs() }]
-        : []),
-      { id: "theme", title: `${t("主题", "Theme")} · ${themeLabel}`, group: viewGroup, keywords: ["theme", "dark", "light"], run: cycleTheme },
-    ];
-    /* 语言命令只列「切过去」那一条。 */
-    items.push(
-      lang === "zh"
-        ? { id: "lang-en", title: "Switch to English", group: appGroup, keywords: ["language", "english"], run: () => setLang("en") }
-        : { id: "lang-zh", title: t("切换为中文", "Switch to Chinese"), group: appGroup, keywords: ["language", "chinese"], run: () => setLang("zh") },
-    );
-    items.push(
-      { id: "license", title: t("许可与激活", "License & activation"), group: appGroup, keywords: ["license", "activate"], run: openLicense },
-      { id: "check-updates", title: t("检查更新…", "Check for updates…"), group: appGroup, keywords: ["update", "version"], run: () => { setUpdateOpen(true); void runUpdateCheck(); } },
-      { id: "website", title: t("访问官网", "Visit website"), group: appGroup, keywords: ["website", "home"], run: () => { void invoke("open_url", { url: "https://rocktier.com" }).catch(() => {}); } },
-      { id: "feedback", title: t("发送反馈…", "Send feedback…"), group: appGroup, keywords: ["feedback", "mail", "contact"], run: () => { void invoke("open_url", { url: "mailto:hello@rocktier.com?subject=Rocktier%20Compressor%20Feedback" }).catch(() => {}); } },
-    );
-    return items;
-  }, [
-    lang, errorCount, themeLabel, t, openAdd, openAddFolder, compress, retryFailed,
-    cycleTheme, openLicense, runUpdateCheck, shareOutputs,
-  ]);
-
   return (
     <div className="app">
       <header className="titlebar">
@@ -863,13 +809,6 @@ export default function App() {
               <path d="M12 5v14M5 12h14" />
             </svg>
             {t("添加文件", "Add files")}
-          </button>
-          <button className="cmdk-pill" onClick={() => {
-            const mac = /Mac/i.test(navigator.platform || navigator.userAgent);
-            window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", bubbles: true, metaKey: mac, ctrlKey: !mac }));
-          }} aria-label={t("输入命令…", "Type a command…")} title={t("输入命令…", "Type a command…")}>
-            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
-            <kbd>⌘K</kbd>
           </button>
           <div className="cap-group">
             <button
@@ -1284,13 +1223,6 @@ export default function App() {
           onClose={() => { setLicenseOpen(false); setLicenseRevoked(false); }}
         />
       )}
-      <CommandPalette
-        commands={paletteCommands}
-        labels={{
-          placeholder: t("输入命令…", "Type a command…"),
-          empty: t("没有匹配的命令", "No matching command"),
-        }}
-      />
 
       {compareSrc && compareOut ? (
         <div className="cmp-overlay" role="dialog" aria-modal="true" onClick={closeCompare}>
