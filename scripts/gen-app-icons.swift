@@ -7,7 +7,9 @@
 //   Windows：全幅方图 16–1024 PNG、13 档 PNG 压缩 icon.ico、UWP Square*/Store/Wide
 //   官网：favicon-32.png / apple-touch-icon.png（全幅，交给浏览器和 iOS 自行裁切）
 //
-// 用法：swift scripts/gen-app-icons.swift <母版.png> <icons 目录> [favicon 目录|-]
+// 用法：swift scripts/gen-app-icons.swift <母版.png> <icons 目录> [favicon 目录|-] [ring|lift|ring,lift]
+//   ring：白底图标逐尺寸画 1px、12% 黑圆角描边（浅色标题栏 / 白色 Explorer 上边界不再消失）
+//   lift：提亮中性暗灰（Pic2WebP 背卡），16–24px 不再糊成一块
 
 import AppKit
 import Foundation
@@ -25,8 +27,37 @@ let masterPath = args[1]
 let iconsDir = URL(fileURLWithPath: args[2], isDirectory: true)
 let faviconDir: URL? = args.count > 3 && args[3] != "-"
     ? URL(fileURLWithPath: args[3], isDirectory: true) : nil
+let adjust = args.count > 4 ? args[4] : ""
 
-guard let master = NSImage(contentsOfFile: masterPath) else { die("cannot load \(masterPath)") }
+guard let loadedMaster = NSImage(contentsOfFile: masterPath) else { die("cannot load \(masterPath)") }
+
+// 提亮中性灰（Pic2WebP 暗灰背卡）：只动 50–130 的低饱和像素，
+// 深底与白卡不受影响。在母版上做一次，所有尺寸共享同一份颜色。
+func liftGray(_ img: NSImage) -> NSImage {
+    guard let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
+          let data = rep.bitmapData else { return img }
+    let spp = rep.samplesPerPixel
+    let w = rep.pixelsWide, h = rep.pixelsHigh
+    for y in 0..<h {
+        let row = data + y * rep.bytesPerRow
+        for x in 0..<w {
+            let p = row + x * spp
+            if spp >= 4 && p[3] < 16 { continue }
+            let r = Int(p[0]), g = Int(p[1]), b = Int(p[2])
+            let mx = max(r, max(g, b)), mn = min(r, min(g, b))
+            if mx - mn <= 12 && mn >= 50 && mx <= 130 {
+                var v = Int(Double(mn) * 1.65 + 28)
+                if v > 205 { v = 205 }
+                p[0] = UInt8(v); p[1] = UInt8(v); p[2] = UInt8(v)
+            }
+        }
+    }
+    let out = NSImage(size: img.size)
+    out.addRepresentation(rep)
+    return out
+}
+
+let master = adjust.contains("lift") ? liftGray(loadedMaster) : loadedMaster
 
 // MARK: - 缩放（逐级减半，避免大倍率一次性降采样糊掉细线）
 
@@ -82,11 +113,36 @@ func write(_ img: NSImage, to url: URL) {
     try! pngData(img).write(to: url)
 }
 
+// 白底图标逐尺寸描边：1px、12% 黑，圆角半径与母版 23% 一致。
+// 必须在小尺寸上直接画 —— 从大图缩放下来的 1px 到 16px 已经不存在了。
+func ringOn(_ img: NSImage, size: Int) -> NSImage {
+    guard adjust.contains("ring"), size <= 256 else { return img }
+    let rep = bitmap(size, size)
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+    NSGraphicsContext.current?.imageInterpolation = .high
+    NSGraphicsContext.current?.shouldAntialias = true
+    img.draw(in: NSRect(x: 0, y: 0, width: size, height: size),
+             from: NSRect(origin: .zero, size: img.size),
+             operation: .sourceOver, fraction: 1.0)
+    let inset: CGFloat = 0.5
+    let rect = NSRect(x: inset, y: inset, width: CGFloat(size) - 1, height: CGFloat(size) - 1)
+    let radius = max(2, (CGFloat(size) * 0.225).rounded())
+    let path = NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
+    path.lineWidth = 1
+    NSColor(calibratedWhite: 0, alpha: 0.12).setStroke()
+    path.stroke()
+    NSGraphicsContext.restoreGraphicsState()
+    let out = NSImage(size: NSSize(width: size, height: size))
+    out.addRepresentation(rep)
+    return out
+}
+
 // 全幅方图缓存（Windows / favicon 用）
 var squareCache: [Int: NSImage] = [:]
 func square(_ size: Int) -> NSImage {
     if let hit = squareCache[size] { return hit }
-    let img = resized(master, size: size)
+    let img = ringOn(resized(master, size: size), size: size)
     squareCache[size] = img
     return img
 }
