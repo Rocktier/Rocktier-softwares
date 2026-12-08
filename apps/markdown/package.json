@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "test": "vitest run",
+    "test": "vitest run && node --test tests/narrowSidebar.test.mjs",
     "test:watch": "vitest",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build && rm -rf \"$HOME/Downloads/Rocktier Markdown.app\" && cp -R src-tauri/target/release/bundle/macos/*.app \"$HOME/Downloads/\" && cp -f src-tauri/target/release/bundle/dmg/*.dmg \"$HOME/Downloads/\"",

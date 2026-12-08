@@ -71,6 +71,56 @@ pub fn get_word_info(text: &[char], selection: &[usize]) -> (Vec<Vec<char>>, Vec
     (word_list, word_col_list, state_list)
 }
 
+/// 从识别原文与解码列还原行文本：词组切分不变，只在拉丁词之间补空格。
+pub fn line_text(text: &str, selection: &[usize]) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let (word_list, _, _) = get_word_info(&chars, selection);
+    if word_list.is_empty() {
+        return text.to_string();
+    }
+    let words: Vec<String> = word_list.iter().map(|w| w.iter().collect()).collect();
+    restore_latin_spaces(&words)
+}
+
+/// 英文词间空格恢复。
+///
+/// 识别器对拉丁文的词边界有两路信号：显式空格字符，以及解码列间距
+/// （`get_word_info` 里 `col_width > 4` 的切分）。后者只影响词框，不会让
+/// 文本多出空格 —— 一旦模型没吐空格字符，`Rocktier Write` 就被拼成
+/// `RocktierWrite`。这里在**词组之间**补回一个空格：
+///   - 两侧都是拉丁/数字（任一侧含 CJK 就不补，中文排版本不加空格）；
+///   - 边界两侧已有空白或标点时不补，避免 `444` + `,` 变成 `444 ,`。
+pub fn restore_latin_spaces(words: &[String]) -> String {
+    let mut out = String::new();
+    for w in words {
+        if w.is_empty() {
+            continue;
+        }
+        let need_space = out
+            .chars()
+            .last()
+            .map(|prev| {
+                let next = w.chars().next().unwrap_or(' ');
+                !prev.is_whitespace()
+                    && !next.is_whitespace()
+                    && !is_cjk(prev)
+                    && !is_cjk(next)
+                    && !is_punct(prev)
+                    && !is_punct(next)
+            })
+            .unwrap_or(false);
+        if need_space {
+            out.push(' ');
+        }
+        out.push_str(w);
+    }
+    out
+}
+
+fn is_punct(c: char) -> bool {
+    matches!(c, ',' | '.' | ';' | ':' | '!' | '?' | ')' | ']' | '}' | '|' | '"' | '\'' | '、' | '，' | '。' | '；' | '：' | '！' | '？')
+}
+
 /// A word's box in the crop's coordinate frame, before the trip back.
 struct CropWord {
     text: String,
@@ -285,4 +335,40 @@ pub fn word_boxes(
         out.push((cw.text.clone(), conv));
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 英文行：模型只给列间距、没吐空格字符时，词与词之间必须补回空格。
+    /// 修复前 `line_text` 直接返回原文，这条会红（`RocktierWrite`）。
+    #[test]
+    fn latin_words_regain_gaps() {
+        let text = "RocktierWrite";
+        // 8 个字符铺满 40 列，词边界在 t|W 之间留了 6 列空隙。
+        let selection = vec![1, 2, 3, 4, 5, 6, 7, 8, 15, 16, 17, 18, 19];
+        assert_eq!(line_text(text, &selection), "Rocktier Write");
+    }
+
+    #[test]
+    fn existing_spaces_are_not_doubled() {
+        let text = "The keeper";
+        let selection = vec![1, 2, 3, 6, 7, 8, 9, 10, 11, 12];
+        assert_eq!(line_text(text, &selection), "The keeper");
+    }
+
+    #[test]
+    fn cjk_boundaries_get_no_spaces() {
+        let text = "库存汇总";
+        let selection = vec![1, 5, 9, 13];
+        assert_eq!(line_text(text, &selection), "库存汇总");
+    }
+
+    #[test]
+    fn punctuation_is_not_pushed_away() {
+        // 逗号前不补空格；CJK 与拉丁交界也不补。
+        assert_eq!(restore_latin_spaces(&["444".into(), ",".into(), "元".into()]), "444,元");
+        assert_eq!(restore_latin_spaces(&["Total".into(), ":".into(), "475".into()]), "Total:475");
+    }
 }

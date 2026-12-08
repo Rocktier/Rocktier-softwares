@@ -14,10 +14,10 @@
     "windows": [
       {
         "title": "Rocktier Pic2WebP",
-        "width": 860,
+        "width": 980,
         "height": 620,
-        "minWidth": 640,
-        "minHeight": 440,
+        "minWidth": 960,
+        "minHeight": 540,
         "resizable": true,
         "center": true,
         "titleBarStyle": "Overlay",

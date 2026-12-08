@@ -79,6 +79,7 @@ struct MenuStrings {
     view: &'static str,
     lock: &'static str,
     toggle_sidebar: &'static str,
+    switch_language: &'static str,
     toggle_theme: &'static str,
     window: &'static str,
     help: &'static str,
@@ -95,49 +96,55 @@ impl MenuStrings {
         match code {
             "zh" => Self {
                 file: "文件", edit: "编辑", view: "显示", lock: "锁定保险箱",
-                toggle_sidebar: "切换侧栏", toggle_theme: "切换日夜模式", window: "窗口",
+                toggle_sidebar: "切换侧栏", switch_language: "切换语言", toggle_theme: "切换日夜模式", window: "窗口",
                 help: "帮助", website: "官方网站", feedback: "反馈",
                 about: "关于 Rocktier 日记",
                 check_updates: "检查更新…",
             },
             "ja" => Self {
                 file: "ファイル", edit: "編集", view: "表示", lock: "金庫をロック",
-                toggle_sidebar: "サイドバーの切り替え", toggle_theme: "テーマを切り替え",
+                toggle_sidebar: "サイドバーの切り替え", switch_language: "言語を切り替え",
+                toggle_theme: "テーマを切り替え",
                 window: "ウインドウ", help: "ヘルプ", website: "公式サイト",
                 feedback: "フィードバック", about: "Rocktier Journal について",
                 check_updates: "アップデートを確認…",
             },
             "ko" => Self {
                 file: "파일", edit: "편집", view: "보기", lock: "금고 잠금",
-                toggle_sidebar: "사이드바 전환", toggle_theme: "테마 전환",
+                toggle_sidebar: "사이드바 전환", switch_language: "언어 전환",
+                toggle_theme: "테마 전환",
                 window: "창", help: "도움말", website: "공식 웹사이트",
                 feedback: "피드백", about: "Rocktier Journal 정보",
                 check_updates: "업데이트 확인…",
             },
             "de" => Self {
                 file: "Datei", edit: "Bearbeiten", view: "Ansicht", lock: "Tresor sperren",
-                toggle_sidebar: "Seitenleiste umschalten", toggle_theme: "Design wechseln",
+                toggle_sidebar: "Seitenleiste umschalten", switch_language: "Sprache wechseln",
+                toggle_theme: "Design wechseln",
                 window: "Fenster", help: "Hilfe", website: "Website",
                 feedback: "Feedback", about: "Über Rocktier Journal",
                 check_updates: "Nach Updates suchen…",
             },
             "es" => Self {
                 file: "Archivo", edit: "Editar", view: "Ver", lock: "Bloquear la cámara",
-                toggle_sidebar: "Alternar barra lateral", toggle_theme: "Cambiar tema",
+                toggle_sidebar: "Alternar barra lateral", switch_language: "Cambiar idioma",
+                toggle_theme: "Cambiar tema",
                 window: "Ventana", help: "Ayuda", website: "Sitio web",
                 feedback: "Comentarios", about: "Acerca de Rocktier Journal",
                 check_updates: "Buscar actualizaciones…",
             },
             "pt" => Self {
                 file: "Arquivo", edit: "Editar", view: "Exibir", lock: "Bloquear o cofre",
-                toggle_sidebar: "Alternar barra lateral", toggle_theme: "Alternar tema",
+                toggle_sidebar: "Alternar barra lateral", switch_language: "Mudar idioma",
+                toggle_theme: "Alternar tema",
                 window: "Janela", help: "Ajuda", website: "Site",
                 feedback: "Comentários", about: "Sobre o Rocktier Journal",
                 check_updates: "Verificar atualizações…",
             },
             "ar" => Self {
                 file: "ملف", edit: "تحرير", view: "عرض", lock: "قفل الخزنة",
-                toggle_sidebar: "تبديل الشريط الجانبي", toggle_theme: "تبديل المظهر",
+                toggle_sidebar: "تبديل الشريط الجانبي", switch_language: "تغيير اللغة",
+                toggle_theme: "تبديل المظهر",
                 window: "نافذة", help: "مساعدة", website: "الموقع",
                 feedback: "ملاحظات", about: "حول Rocktier Journal",
                 check_updates: "التحقق من التحديثات…",
@@ -145,7 +152,8 @@ impl MenuStrings {
             // English is both the family default and the fallback.
             _ => Self {
                 file: "File", edit: "Edit", view: "View", lock: "Lock Vault",
-                toggle_sidebar: "Toggle Sidebar", toggle_theme: "Toggle Theme",
+                toggle_sidebar: "Toggle Sidebar", switch_language: "Switch Language",
+                toggle_theme: "Toggle Theme",
                 window: "Window", help: "Help", website: "Website",
                 feedback: "Feedback", about: "About Rocktier Journal",
                 check_updates: "Check for Updates…",
@@ -176,6 +184,7 @@ fn fullscreen_label(lang: &str) -> &'static str {
 
 pub fn build_app_menu(app: &AppHandle, lang: &str) -> Result<(), String> {
     let m = MenuStrings::for_lang(lang);
+    let ml = rocktier_core::menu_labels::MenuLabels::for_lang(lang);
 
     // ---- App menu ----
     let about = PredefinedMenuItem::about(
@@ -192,10 +201,10 @@ pub fn build_app_menu(app: &AppHandle, lang: &str) -> Result<(), String> {
     // macOS-only：Windows 上 muda 的 hide_others 落进 `_ => {}` 点了无反应，
     // 且 hide 是 SW_HIDE（窗口消失、无 Dock/托盘召不回）——见 findings D-42。
     #[cfg(target_os = "macos")]
-    let hide = PredefinedMenuItem::hide(app, None).map_err(|e| e.to_string())?;
+    let hide = PredefinedMenuItem::hide(app, Some(ml.hide)).map_err(|e| e.to_string())?;
     #[cfg(target_os = "macos")]
-    let hide_others = PredefinedMenuItem::hide_others(app, None).map_err(|e| e.to_string())?;
-    let quit = PredefinedMenuItem::quit(app, None).map_err(|e| e.to_string())?;
+    let hide_others = PredefinedMenuItem::hide_others(app, Some(ml.hide_others)).map_err(|e| e.to_string())?;
+    let quit = PredefinedMenuItem::quit(app, Some(ml.quit)).map_err(|e| e.to_string())?;
 
     let app_menu = Submenu::with_items(
         app,
@@ -225,7 +234,7 @@ pub fn build_app_menu(app: &AppHandle, lang: &str) -> Result<(), String> {
     )
     .map_err(|e| e.to_string())?;
 
-    let close = PredefinedMenuItem::close_window(app, None)
+    let close = PredefinedMenuItem::close_window(app, Some(ml.close_window))
         .map_err(|e| e.to_string())?;
 
     let file_menu = Submenu::with_items(
@@ -241,12 +250,12 @@ pub fn build_app_menu(app: &AppHandle, lang: &str) -> Result<(), String> {
     .map_err(|e| e.to_string())?;
 
     // ---- Edit menu ----
-    let undo = PredefinedMenuItem::undo(app, None).map_err(|e| e.to_string())?;
-    let redo = PredefinedMenuItem::redo(app, None).map_err(|e| e.to_string())?;
-    let cut = PredefinedMenuItem::cut(app, None).map_err(|e| e.to_string())?;
-    let copy = PredefinedMenuItem::copy(app, None).map_err(|e| e.to_string())?;
-    let paste = PredefinedMenuItem::paste(app, None).map_err(|e| e.to_string())?;
-    let select_all = PredefinedMenuItem::select_all(app, None).map_err(|e| e.to_string())?;
+    let undo = PredefinedMenuItem::undo(app, Some(ml.undo)).map_err(|e| e.to_string())?;
+    let redo = PredefinedMenuItem::redo(app, Some(ml.redo)).map_err(|e| e.to_string())?;
+    let cut = PredefinedMenuItem::cut(app, Some(ml.cut)).map_err(|e| e.to_string())?;
+    let copy = PredefinedMenuItem::copy(app, Some(ml.copy)).map_err(|e| e.to_string())?;
+    let paste = PredefinedMenuItem::paste(app, Some(ml.paste)).map_err(|e| e.to_string())?;
+    let select_all = PredefinedMenuItem::select_all(app, Some(ml.select_all)).map_err(|e| e.to_string())?;
 
     let edit_menu = Submenu::with_items(
         app,
@@ -284,20 +293,29 @@ pub fn build_app_menu(app: &AppHandle, lang: &str) -> Result<(), String> {
     )
     .map_err(|e| e.to_string())?;
 
+    let switch_language = MenuItem::with_id(
+        app,
+        "toggle-lang",
+        m.switch_language,
+        true,
+        None::<&str>,
+    )
+    .map_err(|e| e.to_string())?;
+
     let view_menu = Submenu::with_items(
         app,
         m.view,
         true,
-        &[&toggle_sidebar, &toggle_theme],
+        &[&switch_language, &toggle_sidebar, &toggle_theme],
     )
     .map_err(|e| e.to_string())?;
 
     // ---- Window menu ----
-    let minimize = PredefinedMenuItem::minimize(app, None).map_err(|e| e.to_string())?;
+    let minimize = PredefinedMenuItem::minimize(app, Some(ml.minimize)).map_err(|e| e.to_string())?;
     // macOS：原生全屏（有效）。Windows：muda 的 fullscreen 落进 `_ => {}` 点了
     // 无反应，改用自定义项，由 handle_menu_event 调 set_fullscreen 真全屏。
     #[cfg(target_os = "macos")]
-    let fullscreen = PredefinedMenuItem::fullscreen(app, None).map_err(|e| e.to_string())?;
+    let fullscreen = PredefinedMenuItem::fullscreen(app, Some(ml.fullscreen)).map_err(|e| e.to_string())?;
     #[cfg(target_os = "windows")]
     let win_fullscreen =
         MenuItem::with_id(app, "win-fullscreen", fullscreen_label(lang), true, None::<&str>)
@@ -410,6 +428,9 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) {
         }
         "display_toggle_theme" => {
             let _ = app.emit("menu:toggle-theme", ());
+        }
+        "toggle-lang" => {
+            let _ = app.emit("menu:toggle-lang", ());
         }
         "check_updates" => {
             let _ = app.emit("menu:check-updates", ());

@@ -696,6 +696,18 @@ body {
   color: var(--danger);
 }
 
+/* 试用到期提示条：放在正文上方，先于输入出现 —— 不做事后拦截。 */
+.editor-license-notice {
+  margin: 0 4px 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
+  border-radius: var(--radius-sm);
+}
+
 /* 自定义心情（❓）被选中时才出现：给这个心情起个名字。 */
 .editor-custom-mood {
   display: flex;

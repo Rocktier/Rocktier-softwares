@@ -14,6 +14,7 @@
 //! ```
 //! 这样 `crate::trial::xxx` 的既有调用点一行都不用改。
 
+pub mod menu_labels;
 pub mod trial;
 
 /// 为子进程屏蔽 Windows 控制台窗口闪现（`CREATE_NO_WINDOW`）。

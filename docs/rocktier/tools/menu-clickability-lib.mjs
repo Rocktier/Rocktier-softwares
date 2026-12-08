@@ -201,4 +201,32 @@ export function findBareAmpersand(familyRoot) {
   return hits;
 }
 
-export { findProducts, filesUnder, menuItemIds, rustDispatch, frontendCases };
+/* 第三道判据：预定义菜单项的文案不能交给操作系统。
+   `PredefinedMenuItem::cut(app, None)` 的标题跟随**系统语言**，英文系统 + 中文界面时
+   顶层菜单是中文、里面仍是 Cut/Copy/Paste/Close Window（阶段 343 macOS 深测实测）。
+   这八类高频项必须显式传 Some(本地化文案)。fullscreen 在 macOS 由 AppKit 本地化，
+   同样不会跟随应用语言，一并要求显式文案。 */
+const PREDEFINED_NEED_TEXT = [
+  "close_window", "undo", "redo", "cut", "copy", "paste",
+  "select_all", "minimize", "fullscreen", "hide", "hide_others", "show_all", "quit",
+];
+
+export function findUnlocalizedPredefined(familyRoot) {
+  const hits = [];
+  for (const { label, root } of findProducts(familyRoot)) {
+    for (const { f, s } of readAll(filesUnder(join(root, "src-tauri"), ".rs"))) {
+      s.split("\n").forEach((line, i) => {
+        if (/^\s*\/\//.test(line)) return;
+        for (const name of PREDEFINED_NEED_TEXT) {
+          const re = new RegExp(`PredefinedMenuItem::${name}\\(\\s*&?app\\s*,\\s*None\\s*\\)`);
+          if (re.test(line)) {
+            hits.push({ product: label, file: f, line: i + 1, item: name, text: line.trim().slice(0, 120) });
+          }
+        }
+      });
+    }
+  }
+  return hits;
+}
+
+export { findProducts, filesUnder, menuItemIds, rustDispatch, frontendCases, PREDEFINED_NEED_TEXT };

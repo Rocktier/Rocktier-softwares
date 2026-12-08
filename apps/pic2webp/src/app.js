@@ -93,6 +93,7 @@ const moreBtn = $("#more-btn");
 const statusDot = $("#status-dot");
 const statusText = $("#status-text");
 const statusMeta = $("#status-meta");
+const formatNotice = $("#format-notice");
 const fileSummary = $("#file-summary");
 /* 右栏「本轮结果」两件：耗时行与打开输出目录。都是跑完才出现。 */
 const kvElapsed = $("#kv-elapsed");
@@ -1448,14 +1449,27 @@ function applyOutputFormat(fmt) {
   if (formatMenu && formatMenu.value !== outputFormat) formatMenu.value = outputFormat;
   try { localStorage.setItem(OUTPUT_FORMAT_KEY, outputFormat); } catch (_) {}
   const losslessBtn = qualityMenu?.querySelector('.seg-btn[data-value="lossless"]');
+  let fellBackFromLossless = false;
   if (losslessBtn) {
     losslessBtn.disabled = outputFormat === "avif";
     if (outputFormat === "avif" && qualityMenu.value === "lossless") {
       qualityMenu.value = "95";
       applyQualityMenu();
+      fellBackFromLossless = true;
     }
   }
+  // 回落必须说出来：静默从「无损」跳到 95 会让用户以为无损仍然生效。
+  if (fellBackFromLossless) showFormatNotice(t("avifLosslessNotice"));
   updateStatusMeta();
+}
+
+let formatNoticeTimer = 0;
+function showFormatNotice(text) {
+  if (!formatNotice) return;
+  formatNotice.textContent = text;
+  formatNotice.hidden = false;
+  clearTimeout(formatNoticeTimer);
+  formatNoticeTimer = setTimeout(() => { formatNotice.hidden = true; }, 6000);
 }
 bindSegmented(formatMenu, outputFormat, applyOutputFormat);
 applyOutputFormat(outputFormat);

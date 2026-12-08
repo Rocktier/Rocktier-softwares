@@ -108,6 +108,10 @@
       </div>
     </header>
 
+    <!-- 瞬时提示：AVIF 不支持无损时的回落原因。选择那一刻就说清楚，
+         不静默降档（role=status 让读屏用户也听到）。 -->
+    <div id="format-notice" class="format-notice" role="status" aria-live="polite" hidden></div>
+
     <!-- ===== 主区：左网格 + 右检查器（main 地标：读屏用户的主内容落点） ===== -->
     <main class="workspace">
       <section class="grid-area" id="grid-area">

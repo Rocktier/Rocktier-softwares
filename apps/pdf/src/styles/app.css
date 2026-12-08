@@ -813,6 +813,10 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  /* flex 列里的滚动区必须能收缩：默认 min-height:auto 会让内容撑破
+     max-height，页脚按钮被裁掉（阶段 344 P2-7，900×600 压缩/导出面板实机反馈）。 */
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .modal-footer {

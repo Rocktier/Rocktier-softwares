@@ -586,6 +586,37 @@ pub async fn ocr_preprocess_preview(
     .map_err(|e| e.to_string())?
 }
 
+/// 图文校对左侧原图：直接把文件读成 `data:` URL。
+///
+/// 不走 asset 协议：OCR 没启用 `assetProtocol`（CSP 里 `img-src` 也没有
+/// `asset.localhost` 之外的白名单），`convertFileSrc` 出来的地址在正式包里
+/// 加载不出来，校对左侧就只剩一个 `?` 破图。data URL 与准备预览同一口径，
+/// 不需要为任意用户目录开静态资源作用域。
+#[tauri::command(async)]
+pub async fn ocr_source_image(input: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || -> Result<String, String> {
+        check_image_size(&input)?;
+        let bytes = std::fs::read(&input).map_err(|e| format!("无法读取图片：{e}"))?;
+        let mime = match Path::new(&input)
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_ascii_lowercase())
+            .as_deref()
+        {
+            Some("png") => "image/png",
+            Some("webp") => "image/webp",
+            Some("bmp") => "image/bmp",
+            Some("tif") | Some("tiff") => "image/tiff",
+            _ => "image/jpeg",
+        };
+        use base64::Engine as _;
+        let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+        Ok(format!("data:{mime};base64,{b64}"))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// 把最近一次识别的逐行坐标与置信度交回前端做校对。
 ///
 /// blocks 本来就在内存里（AppState.last），导出 DOCX 时已经在用；此前没有

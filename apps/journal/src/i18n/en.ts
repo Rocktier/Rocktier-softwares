@@ -100,6 +100,8 @@ export const en = {
       placeholder: "What's on your mind today?",
       titlePlaceholder: "Optional title…",
       wordsChars: "Words {w} · Chars {c}",
+      licenseExpired: "Your trial has ended — this entry was not saved. Activate the app, then save again.",
+      licenseExpiredNotice: "Your trial has ended. Entries dated after the trial end can't be saved — activate to keep writing. Older entries can still be edited.",
     },
     otd: {
       label: "On this day",

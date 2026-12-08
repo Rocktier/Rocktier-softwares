@@ -100,6 +100,8 @@ export const zh: Strings = {
       placeholder: "今天想写点什么？",
       titlePlaceholder: "标题（可选）…",
       wordsChars: "词 {w} · 字符 {c}",
+      licenseExpired: "试用已到期 —— 这篇没有保存。激活应用后再保存一次。",
+      licenseExpiredNotice: "试用已到期：到期日之后的日记无法保存，激活后可继续书写。到期日及更早的日记仍可修改。",
     },
     otd: {
       label: "那年今日",

@@ -511,7 +511,16 @@ export default function App() {
         });
         setFiles((prev) =>
           prev.map((x) =>
-            x.path === f.path ? { ...x, status: r.error ? "error" : "done", result: r, error: r.error } : x,
+            x.path === f.path
+              ? {
+                  ...x,
+                  status: r.error ? "error" : "done",
+                  result: r,
+                  // 行内错误同样过映射：Rust 的 LICENSE_EXPIRED 是机器码，
+                  // 直接塞进文件行 = 中文界面里大写英文（阶段 344 P2-5）。
+                  error: r.error ? localizeError(r.error, langRef.current === "zh") : undefined,
+                }
+              : x,
           ),
         );
         if (r.error) fail++;

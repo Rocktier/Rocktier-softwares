@@ -10,7 +10,8 @@ const PROFILE_IDS: CompressProfile[] = ['web', 'balanced', 'archive'];
 interface CompressDialogProps {
   defaultName: string;
   onClose: () => void;
-  onRun: (profile: CompressProfile, output: string) => Promise<boolean>;
+  /** 成功返回 null；失败返回底层错误原文（不能用笼统文案把它吞掉）。 */
+  onRun: (profile: CompressProfile, output: string) => Promise<string | null>;
 }
 
 /**
@@ -58,11 +59,11 @@ export function CompressDialog({ defaultName, onClose, onRun }: CompressDialogPr
     setBusy(true);
     setError(null);
     setProgress(null);
-    const ok = await onRun(profile, output);
+    const failure = await onRun(profile, output);
     setBusy(false);
     setProgress(null);
-    if (ok) onClose();
-    else setError(t('compress.failed'));
+    if (failure === null) onClose();
+    else setError(failure || t('compress.failed'));
   };
 
   const total = progress?.total ?? 0;

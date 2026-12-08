@@ -1067,15 +1067,18 @@ export function App() {
    * 与加密/解密一致。
    */
   const runCompress = useCallback(
-    async (profile: 'web' | 'balanced' | 'archive', output: string): Promise<boolean> => {
-      if (!doc) return false;
+    async (profile: 'web' | 'balanced' | 'archive', output: string): Promise<string | null> => {
+      if (!doc) return t('compress.failed');
       try {
         const res = await compressDocument(doc.path, output, profile);
         notify(t('toast.compressed', { name: fileStem(res.path) + '.pdf' }));
-        return true;
+        return null;
       } catch (e) {
-        notify(String(e));
-        return false;
+        // 对话框要显示底层真实原因（qpdf 缺失、退出码、写入失败……），
+        // 只给一句「压缩失败」会让用户和排查都无路可走。
+        const raw = localizeError(String(e), t);
+        notify(raw);
+        return raw;
       }
     },
     [doc, notify, t],

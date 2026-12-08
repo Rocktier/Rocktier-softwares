@@ -535,6 +535,7 @@ fn fullscreen_label(lang: &str) -> &'static str {
 }
 
 fn build_app_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
+    let ml = rocktier_core::menu_labels::MenuLabels::for_lang(lang);
     let new_i = MenuItem::with_id(app, "new", tr(lang, "New", "新建", "新規", "새 문서", "Nouveau", "Neu", "Nuevo", "Novo"), true, Some("CmdOrCtrl+N"))?;
     let open_i = MenuItem::with_id(app, "open", tr(lang, "Open…", "打开…", "開く…", "열기…", "Ouvrir…", "Öffnen…", "Abrir…", "Abrir…"), true, Some("CmdOrCtrl+O"))?;
     let save_i = MenuItem::with_id(app, "save", tr(lang, "Save", "保存", "保存", "저장", "Enregistrer", "Speichern", "Guardar", "Guardar"), true, Some("CmdOrCtrl+S"))?;
@@ -575,9 +576,9 @@ fn build_app_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
             // Windows 上 muda 的 hide_others 落进 `_ => {}` 点了无反应、hide 是
             // SW_HIDE 窗口消失召不回（findings D-42）——仅 macOS 显示这两项。
             #[cfg(target_os = "macos")]
-            &PredefinedMenuItem::hide(app, None)?,
+            &PredefinedMenuItem::hide(app, Some(ml.hide))?,
             #[cfg(target_os = "macos")]
-            &PredefinedMenuItem::hide_others(app, None)?,
+            &PredefinedMenuItem::hide_others(app, Some(ml.hide_others))?,
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, "quit", tr(lang, "Quit", "退出", "終了", "종료", "Quitter", "Beenden", "Salir", "Sair"), true, Some("CmdOrCtrl+Q"))?,
         ],
@@ -596,7 +597,7 @@ fn build_app_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
             &PredefinedMenuItem::separator(app)?,
             &export_i,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::close_window(app, None)?,
+            &PredefinedMenuItem::close_window(app, Some(ml.close_window))?,
         ],
     )?;
 
@@ -605,13 +606,13 @@ fn build_app_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
         tr(lang, "Edit", "编辑", "編集", "편집", "Édition", "Bearbeiten", "Editar", "Editar"),
         true,
         &[
-            &PredefinedMenuItem::undo(app, None)?,
-            &PredefinedMenuItem::redo(app, None)?,
+            &PredefinedMenuItem::undo(app, Some(ml.undo))?,
+            &PredefinedMenuItem::redo(app, Some(ml.redo))?,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::cut(app, None)?,
-            &PredefinedMenuItem::copy(app, None)?,
-            &PredefinedMenuItem::paste(app, None)?,
-            &PredefinedMenuItem::select_all(app, None)?,
+            &PredefinedMenuItem::cut(app, Some(ml.cut))?,
+            &PredefinedMenuItem::copy(app, Some(ml.copy))?,
+            &PredefinedMenuItem::paste(app, Some(ml.paste))?,
+            &PredefinedMenuItem::select_all(app, Some(ml.select_all))?,
             &PredefinedMenuItem::separator(app)?,
             // 简繁转换：OpenCC 词表在前端按需加载（1 MB，不进启动包），
             // 这里只负责把动作发下去。代码块/链接/元数据由 hanVariant 保护。
@@ -644,11 +645,20 @@ fn build_app_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
     // 会被直接删掉（"Find & Replace" 显示成 "Find  Replace"）；Windows 侧 Win32 把
     // `&` 之后那个字母当加速键吞掉，还会给菜单塞一个 Alt+字母。`&&` 两边都还原成真 `&`。
     let find_i = MenuItem::with_id(app, "find", tr(lang, "Find && Replace", "查找替换", "検索と置換", "찾기 및 바꾸기", "Rechercher et remplacer", "Suchen && Ersetzen", "Buscar y reemplazar", "Procurar e substituir"), true, Some("CmdOrCtrl+F"))?;
+    // 窄窗（≤1025px）顶栏会收起「次级」文字按钮，打字机开关在 900×600 下
+    // 点不到；菜单是始终存在的入口，因此这里必须有同名项。
+    let typewriter_i = MenuItem::with_id(
+        app,
+        "toggle-typewriter",
+        tr(lang, "Toggle Typewriter", "切换打字机", "タイプライター切り替え", "타자기 전환", "Basculer la machine à écrire", "Schreibmaschinenmodus umschalten", "Alternar máquina de escribir", "Alternar máquina de escrever"),
+        true,
+        None::<&str>,
+    )?;
     let view_menu = Submenu::with_items(
         app,
         tr(lang, "View", "显示", "表示", "보기", "Affichage", "Ansicht", "Ver", "Ver"),
         true,
-        &[&sidebar_i, &theme_i, &find_i],
+        &[&sidebar_i, &typewriter_i, &theme_i, &find_i],
     )?;
 
     let window_menu = Submenu::with_items(
@@ -656,12 +666,12 @@ fn build_app_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
         tr(lang, "Window", "窗口", "ウィンドウ", "창", "Fenêtre", "Fenster", "Ventana", "Janela"),
         true,
         &[
-            &PredefinedMenuItem::minimize(app, None)?,
+            &PredefinedMenuItem::minimize(app, Some(ml.minimize))?,
             &PredefinedMenuItem::separator(app)?,
             // macOS 原生全屏有效；Windows 上 muda 的 fullscreen 落进 `_ => {}` 点了
             // 无反应，改用自定义 win-fullscreen 项，由 on_menu_event 调 set_fullscreen。
             #[cfg(target_os = "macos")]
-            &PredefinedMenuItem::fullscreen(app, None)?,
+            &PredefinedMenuItem::fullscreen(app, Some(ml.fullscreen))?,
             #[cfg(target_os = "windows")]
             &MenuItem::with_id(app, "win-fullscreen", fullscreen_label(lang), true, None::<&str>)?,
         ],

@@ -86,9 +86,17 @@ fn find_in_path(name: &str) -> Option<PathBuf> {
 }
 
 /// 定位 qpdf。打包后它在 `resources/qpdf/`，开发时可回退到 PATH。
-pub fn find_qpdf() -> Result<PathBuf, String> {
+///
+/// `bundle_dirs` 由调用方从 Tauri 的 `resource_dir()` 推出来（macOS 的
+/// `<App>.app/Contents/Resources/` 与可执行文件所在的 `Contents/MacOS/`
+/// 不是同一层，只看 `current_exe()` 会漏掉整包）。没有它时只能靠开发目录
+/// 与 PATH，发布包会以 "qpdf engine not found" 全线失败。
+pub fn find_qpdf(bundle_dirs: &[PathBuf]) -> Result<PathBuf, String> {
     let name = if cfg!(windows) { "qpdf.exe" } else { "qpdf" };
     let mut candidates: Vec<PathBuf> = Vec::new();
+    for dir in bundle_dirs {
+        candidates.push(dir.join(name));
+    }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             candidates.push(dir.join("qpdf").join(name));
@@ -141,9 +149,10 @@ pub fn compress(
     input: &Path,
     output: &Path,
     profile: &str,
+    bundle_qpdf_dirs: &[PathBuf],
     on_progress: &dyn Fn(CompressProgress),
 ) -> Result<u64, String> {
-    let qpdf = find_qpdf()?;
+    let qpdf = find_qpdf(bundle_qpdf_dirs)?;
 
     let staged = output.with_extension("qpdf.pdf");
     let _ = std::fs::remove_file(&staged);
@@ -249,7 +258,7 @@ mod tests {
             let _ = std::fs::remove_file(&out);
 
             let before = std::fs::metadata(&src).unwrap().len();
-            match compress(&src, &out, "balanced", &|_| {}) {
+            match compress(&src, &out, "balanced", &[], &|_| {}) {
                 Ok(after) => {
                     let src_doc = lopdf::Document::load(&src).ok();
                     let out_doc = lopdf::Document::load(&out).expect("产物必须可解析");

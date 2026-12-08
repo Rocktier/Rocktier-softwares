@@ -135,7 +135,9 @@ impl Pipeline {
                 .into_iter()
                 .map(|(t, q)| (t, q.map(|(x, y)| (x as i32, y as i32))))
                 .collect();
-            lines.push(OcrLine { box4, text: r.text.clone(), score: r.score, words });
+            // 列间距只给了词框，没给空格字符：英文行在这里补回词间空格。
+            let text = words::line_text(&r.text, &r.selection);
+            lines.push(OcrLine { box4, text, score: r.score, words });
         }
         Ok(lines)
     }

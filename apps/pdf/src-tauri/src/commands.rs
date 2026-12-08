@@ -1541,7 +1541,15 @@ pub async fn compress_document(
     let input_path = PathBuf::from(&input);
     let output = ensure_pdf_extension(output);
     let output_path = PathBuf::from(&output);
-    let size = crate::compress::compress(&input_path, &output_path, &profile, &|p| {
+    // macOS 包内资源在 `<App>.app/Contents/Resources/`，而可执行文件在
+    // `Contents/MacOS/` —— 只从 current_exe 往上找永远看不到 qpdf。这里把
+    // Tauri 解析出的资源目录（含 `resources/` 子层两种布局）交给定位器。
+    let mut bundle_dirs: Vec<PathBuf> = Vec::new();
+    if let Ok(dir) = app.path().resource_dir() {
+        bundle_dirs.push(dir.join("resources").join("qpdf"));
+        bundle_dirs.push(dir.join("qpdf"));
+    }
+    let size = crate::compress::compress(&input_path, &output_path, &profile, &bundle_dirs, &|p| {
         let _ = tauri::Emitter::emit(&app, "compress-progress", &p);
     })?;
     Ok(PathResult { path: output, size })

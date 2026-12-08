@@ -644,6 +644,7 @@ impl MenuStrings {
 #[tauri::command]
 fn build_menu(app: tauri::AppHandle, lang: String) -> Result<(), String> {
     let m = MenuStrings::for_lang(&lang);
+    let ml = rocktier_core::menu_labels::MenuLabels::for_lang(&lang);
 
     let add_i = MenuItem::with_id(&app, "add", m.add_files, true, Some("CmdOrCtrl+O"))
         .map_err(|e| e.to_string())?;
@@ -671,11 +672,11 @@ fn build_menu(app: tauri::AppHandle, lang: String) -> Result<(), String> {
             // Windows 上 muda 的 hide_others/show_all 落进 `_ => {}` 点了无反应、
             // hide 是 SW_HIDE 窗口消失召不回（findings D-42）——仅 macOS 显示这三项。
             #[cfg(target_os = "macos")]
-            &PredefinedMenuItem::hide(&app, None).map_err(|e| e.to_string())?,
+            &PredefinedMenuItem::hide(&app, Some(ml.hide)).map_err(|e| e.to_string())?,
             #[cfg(target_os = "macos")]
-            &PredefinedMenuItem::hide_others(&app, None).map_err(|e| e.to_string())?,
+            &PredefinedMenuItem::hide_others(&app, Some(ml.hide_others)).map_err(|e| e.to_string())?,
             #[cfg(target_os = "macos")]
-            &PredefinedMenuItem::show_all(&app, None).map_err(|e| e.to_string())?,
+            &PredefinedMenuItem::show_all(&app, Some(ml.show_all)).map_err(|e| e.to_string())?,
             &PredefinedMenuItem::separator(&app).map_err(|e| e.to_string())?,
             // 不用 PredefinedMenuItem::quit：它绕过 CloseRequested 守卫（macOS 走
             // terminate:、Windows 走 PostQuitMessage），压缩进行中点「退出」会直接退，
@@ -696,7 +697,7 @@ fn build_menu(app: tauri::AppHandle, lang: String) -> Result<(), String> {
             &PredefinedMenuItem::separator(&app).map_err(|e| e.to_string())?,
             &compress_i,
             &PredefinedMenuItem::separator(&app).map_err(|e| e.to_string())?,
-            &PredefinedMenuItem::close_window(&app, None).map_err(|e| e.to_string())?,
+            &PredefinedMenuItem::close_window(&app, Some(ml.close_window)).map_err(|e| e.to_string())?,
         ],
     ).map_err(|e| e.to_string())?;
 
@@ -705,13 +706,13 @@ fn build_menu(app: tauri::AppHandle, lang: String) -> Result<(), String> {
         m.edit,
         true,
         &[
-            &PredefinedMenuItem::undo(&app, None).map_err(|e| e.to_string())?,
-            &PredefinedMenuItem::redo(&app, None).map_err(|e| e.to_string())?,
+            &PredefinedMenuItem::undo(&app, Some(ml.undo)).map_err(|e| e.to_string())?,
+            &PredefinedMenuItem::redo(&app, Some(ml.redo)).map_err(|e| e.to_string())?,
             &PredefinedMenuItem::separator(&app).map_err(|e| e.to_string())?,
-            &PredefinedMenuItem::cut(&app, None).map_err(|e| e.to_string())?,
-            &PredefinedMenuItem::copy(&app, None).map_err(|e| e.to_string())?,
-            &PredefinedMenuItem::paste(&app, None).map_err(|e| e.to_string())?,
-            &PredefinedMenuItem::select_all(&app, None).map_err(|e| e.to_string())?,
+            &PredefinedMenuItem::cut(&app, Some(ml.cut)).map_err(|e| e.to_string())?,
+            &PredefinedMenuItem::copy(&app, Some(ml.copy)).map_err(|e| e.to_string())?,
+            &PredefinedMenuItem::paste(&app, Some(ml.paste)).map_err(|e| e.to_string())?,
+            &PredefinedMenuItem::select_all(&app, Some(ml.select_all)).map_err(|e| e.to_string())?,
         ],
     ).map_err(|e| e.to_string())?;
 
@@ -725,12 +726,12 @@ fn build_menu(app: tauri::AppHandle, lang: String) -> Result<(), String> {
         m.window,
         true,
         &[
-            &PredefinedMenuItem::minimize(&app, None).map_err(|e| e.to_string())?,
+            &PredefinedMenuItem::minimize(&app, Some(ml.minimize)).map_err(|e| e.to_string())?,
             &PredefinedMenuItem::separator(&app).map_err(|e| e.to_string())?,
             // macOS 原生全屏有效；Windows 上 muda 的 fullscreen 落进 `_ => {}` 点了
             // 没反应，改用自定义 win-fullscreen，由 on_menu_event 调 set_fullscreen。
             #[cfg(target_os = "macos")]
-            &PredefinedMenuItem::fullscreen(&app, None).map_err(|e| e.to_string())?,
+            &PredefinedMenuItem::fullscreen(&app, Some(ml.fullscreen)).map_err(|e| e.to_string())?,
             #[cfg(target_os = "windows")]
             &MenuItem::with_id(&app, "win-fullscreen", fullscreen_label(&lang), true, None::<&str>).map_err(|e| e.to_string())?,
         ],

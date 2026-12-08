@@ -22,6 +22,12 @@ const EXACT: Record<string, [zh: string, en: string]> = {
     "这个网址不在允许的范围内，出于安全考虑没有下载。",
     "That address is not on the allow list, so nothing was downloaded.",
   ],
+  /* 旧构建 / 其他层直接回传的英文整句。行内错误此前原样显示，中文界面里
+     只看到半句 "Your license has expir…"（阶段 344 P2-5 实机反馈）。 */
+  "Your license has expired. Activate to continue.": [
+    "许可已到期，激活后重试。",
+    "Your license has expired. Activate to continue.",
+  ],
 };
 
 /** 归一化匹配：忽略大小写、标点与多余空白。同一句意思在 Rust 里常被写两遍。 */

@@ -46,6 +46,9 @@ fn fullscreen_label(lang: &str) -> &'static str {
 
 pub fn build(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
     let l = |items: &[(&'static str, &'static str)]| pick(lang, items);
+    // 预定义项显式传文案：None 会跟随操作系统语言，英文系统 + 中文界面时
+    // 顶层菜单是中文、里面仍是 Cut/Copy/Paste。文案表在 rocktier-core。
+    let ml = rocktier_core::menu_labels::MenuLabels::for_lang(lang);
 
     let open_i = MenuItem::with_id(
         app,
@@ -88,9 +91,9 @@ pub fn build(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
             // Windows 上 muda 的 hide_others 落进 `_ => {}` 点了无反应、hide 是
             // SW_HIDE 窗口消失召不回（findings D-42）——仅 macOS 显示这两项。
             #[cfg(target_os = "macos")]
-            &PredefinedMenuItem::hide(app, None)?,
+            &PredefinedMenuItem::hide(app, Some(ml.hide))?,
             #[cfg(target_os = "macos")]
-            &PredefinedMenuItem::hide_others(app, None)?,
+            &PredefinedMenuItem::hide_others(app, Some(ml.hide_others))?,
             &PredefinedMenuItem::separator(app)?,
             // 不用 PredefinedMenuItem::quit：它绕过 CloseRequested 守卫（macOS 走 terminate:、
             // Windows 走 PostQuitMessage），转换进行中点「退出」会直接退，产物留下半成品。
@@ -113,7 +116,7 @@ pub fn build(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
             &open_i,
             &clear_i,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::close_window(app, None)?,
+            &PredefinedMenuItem::close_window(app, Some(ml.close_window))?,
         ],
     )?;
 
@@ -122,13 +125,13 @@ pub fn build(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
         l(tr8!("Edit", "编辑", "編集", "편집", "Bearbeiten", "Editar", "Editar", "تحرير")),
         true,
         &[
-            &PredefinedMenuItem::undo(app, None)?,
-            &PredefinedMenuItem::redo(app, None)?,
+            &PredefinedMenuItem::undo(app, Some(ml.undo))?,
+            &PredefinedMenuItem::redo(app, Some(ml.redo))?,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::cut(app, None)?,
-            &PredefinedMenuItem::copy(app, None)?,
-            &PredefinedMenuItem::paste(app, None)?,
-            &PredefinedMenuItem::select_all(app, None)?,
+            &PredefinedMenuItem::cut(app, Some(ml.cut))?,
+            &PredefinedMenuItem::copy(app, Some(ml.copy))?,
+            &PredefinedMenuItem::paste(app, Some(ml.paste))?,
+            &PredefinedMenuItem::select_all(app, Some(ml.select_all))?,
         ],
     )?;
 
@@ -139,12 +142,12 @@ pub fn build(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
         l(tr8!("Window", "窗口", "ウィンドウ", "창", "Fenster", "Ventana", "Janela", "نافذة")),
         true,
         &[
-            &PredefinedMenuItem::minimize(app, None)?,
+            &PredefinedMenuItem::minimize(app, Some(ml.minimize))?,
             &PredefinedMenuItem::separator(app)?,
             // macOS 原生全屏有效；Windows 上 muda 的 fullscreen 落进 `_ => {}` 点了
             // 无反应，改用自定义 win-fullscreen 项，由 on_menu_event 调 set_fullscreen。
             #[cfg(target_os = "macos")]
-            &PredefinedMenuItem::fullscreen(app, None)?,
+            &PredefinedMenuItem::fullscreen(app, Some(ml.fullscreen))?,
             #[cfg(target_os = "windows")]
             &MenuItem::with_id(app, "win-fullscreen", fullscreen_label(lang), true, None::<&str>)?,
         ],

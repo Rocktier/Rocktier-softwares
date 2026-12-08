@@ -204,6 +204,7 @@ button:focus-visible, select:focus-visible, input:focus-visible,
 
 .tb-left, .tb-right {
   display: flex; align-items: center; gap: 6px;
+  flex: none;
 }
 .tb-right { margin-left: auto; }
 
@@ -212,6 +213,8 @@ button:focus-visible, select:focus-visible, input:focus-visible,
 .tb-center {
   flex: 1;
   min-width: 0;
+  /* 与左右两组之间至少留出 8pt：窗口缩到最小宽度时标题只截断，不压到胶囊。 */
+  padding: 0 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -232,6 +235,27 @@ button:focus-visible, select:focus-visible, input:focus-visible,
 .tb-center .breath-lamp {
   flex: none;
 }
+
+/* ───────── 瞬时提示（AVIF 无损回落等）───────── */
+.format-notice {
+  position: fixed;
+  top: calc(var(--titlebar-h) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  max-width: min(560px, calc(100vw - 48px));
+  padding: 7px 12px;
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 12px;
+  line-height: 1.4;
+  box-shadow: var(--glass-shadow);
+  pointer-events: none;
+}
+/* 作者样式 display 会压过 UA 的 [hidden]，显式补一条 */
+.format-notice[hidden] { display: none; }
 
 /* ───────── 工具栏控件 ───────── */
 .popup, .quality-menu {
@@ -699,6 +723,8 @@ button:focus-visible, select:focus-visible, input:focus-visible,
   min-width: 0;
 }
 #status-text {
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 12px;
   color: var(--text-secondary);
   white-space: nowrap;
@@ -706,7 +732,10 @@ button:focus-visible, select:focus-visible, input:focus-visible,
   text-overflow: ellipsis;
 }
 #status-meta {
+  flex: none;
   margin-left: auto;
+  /* 状态文本被截断后，耗时仍与省略号保持 10pt 间距，不贴连。 */
+  padding-left: 10px;
   font-size: 12px;
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;

@@ -10,7 +10,7 @@
 
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { runMenuCheck, findBareAmpersand } from "./menu-clickability-lib.mjs";
+import { runMenuCheck, findBareAmpersand, findUnlocalizedPredefined } from "./menu-clickability-lib.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const VERBOSE = process.argv.includes("--verbose");
@@ -54,4 +54,16 @@ if (amp.length) {
   console.log("");
 }
 
-process.exit(m.deadAll === 0 && amp.length === 0 ? 0 : 1);
+/* 第三道判据：预定义项不能把标题交给操作系统。理由见 lib 里
+   findUnlocalizedPredefined 的注释（英文系统 + 中文界面 = 中英混杂）。 */
+const unpre = findUnlocalizedPredefined(ROOT);
+if (unpre.length) {
+  console.log(`  ❌ ${unpre.length} 个预定义菜单项未显式本地化（None 会跟随系统语言）：`);
+  for (const h of unpre) console.log(`     ${h.product}  ${h.file.split("/apps/").pop()}:${h.line}  ${h.item}`);
+  console.log("");
+} else {
+  console.log("  ✅ 预定义菜单项全部显式本地化");
+  console.log("");
+}
+
+process.exit(m.deadAll === 0 && amp.length === 0 && unpre.length === 0 ? 0 : 1);

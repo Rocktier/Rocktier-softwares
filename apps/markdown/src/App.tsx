@@ -78,6 +78,10 @@ const MARKDOWN_EXTS = ["md", "markdown", "mdown", "mkd", "txt", "text"];
    等于没有离场（2026-11-29，R1 浮层生命周期）。 */
 const TOAST_EXIT_MS = 200;
 
+/* 侧栏 260px + 分屏两栏：低于 800px 时每栏不足 250px，编辑区不可用。
+   窄窗自动收起侧栏（阶段 344 P2-7，640×480 最小窗实机反馈）。 */
+const NARROW_WINDOW = 800;
+
 function baseName(path: string): string {
   return path.split(/[/\\]/).pop() || "Untitled";
 }
@@ -145,9 +149,25 @@ export default function App() {
   }, [tabs]);
 
   const [view, setView] = useState<ViewMode>("split");
+  /* 窄窗自动收起只做一次：从宽拖到窄时收起；之后用户再按 ⌘\ 手动展开
+     是明确意图，拖回宽也不会替他再展开。 */
+  const narrowRef = useRef(typeof window !== "undefined" && window.innerWidth < NARROW_WINDOW);
+  useEffect(() => {
+    const onResize = () => {
+      const narrow = window.innerWidth < NARROW_WINDOW;
+      if (narrow && !narrowRef.current) setSidebar(false);
+      narrowRef.current = narrow;
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
   /* 侧栏改成常驻面板之后默认展开：它不再压住正文，而是正文左边的
-     一列（设计稿 lenso 的 .side）。收起仍然只按一次按钮 / ⌘\。 */
-  const [sidebar, setSidebar] = useState(true);
+     一列（设计稿 lenso 的 .side）。收起仍然只按一次按钮 / ⌘\。
+     窄窗例外（阶段 344 P2-7）：640×480 最小窗 + 分屏时，260px 侧栏
+     只给每栏留 ~190px —— 初始窄窗不展开，拖到窄也不保留展开。 */
+  const [sidebar, setSidebar] = useState(
+    () => typeof window === "undefined" || window.innerWidth >= NARROW_WINDOW,
+  );
   const [toast, setToast] = useState<{ msg: string; tone: ToastTone } | null>(null);
   /** 离场标记：先播 --dur-exit（200ms）再卸载，见 dismissToast。 */
   const [toastLeaving, setToastLeaving] = useState(false);

@@ -6,6 +6,7 @@ import JournalEditor from "./JournalEditor";
 import MoodPicker from "./MoodPicker";
 import OnThisDay from "./OnThisDay";
 import { todayISO } from "../utils/date";
+import { isLicenseExpiredError } from "../services/license";
 
 interface DiaryEntry {
   date: string;
@@ -20,6 +21,8 @@ interface DiaryEntry {
 
 interface Props {
   date: string;
+  /** 试用已到期且未激活：正文里先给出明确提示，别让用户写完点 Done 才发现存不下。 */
+  licenseExpired?: boolean;
   /**
    * 「完成」按钮：立即落盘（若有未存改动）后退出编辑器。
    * 保存失败时不调用 onDone —— 调用方无需处理失败，编辑器会留在原地，
@@ -32,7 +35,7 @@ interface Props {
 
 type SaveStatus = "idle" | "saving" | "saved" | "unsaved";
 
-export default function Editor({ date, onDone, onOpenDate }: Props) {
+export default function Editor({ date, licenseExpired = false, onDone, onOpenDate }: Props) {
   const { locale } = useTranslation();
   const [content, setContent] = useState("");
   const [title, setTitle] = useState<string | undefined>(undefined);
@@ -87,8 +90,7 @@ export default function Editor({ date, onDone, onOpenDate }: Props) {
       })
       .catch((e: unknown) => {
         if (cancelled) return;
-        const msg = e instanceof Error ? e.message : String(e);
-        setError(msg);
+        setError(errorText(e));
         setContent("");
         setLoading(false);
       });
@@ -140,8 +142,7 @@ export default function Editor({ date, onDone, onOpenDate }: Props) {
       setExists(true);
       return stillLatest;
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : String(e);
-      setError(msg);
+      setError(errorText(e));
       setSaveStatus("unsaved");
       return false;
     }
@@ -182,7 +183,7 @@ export default function Editor({ date, onDone, onOpenDate }: Props) {
       setSaveStatus("saved");
       onDone?.();
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e));
       setConfirmDelete(false);
     }
   }, [confirmDelete, date, onDone]);
@@ -273,6 +274,12 @@ export default function Editor({ date, onDone, onOpenDate }: Props) {
         </button>
       </div>
 
+      {licenseExpired && (
+        <div className="editor-license-notice" role="status">
+          {t("editor.licenseExpiredNotice")}
+        </div>
+      )}
+
       {/* 「那年今日」：只在看今天时出现，且只在真有往年同日记录时出现。
           位置在后头之下、正文之上 —— 它是「顺便看一眼」的东西，
           占住第一行会让每天打开的人都得先跨过它。 */}
@@ -346,8 +353,14 @@ export default function Editor({ date, onDone, onOpenDate }: Props) {
   );
 }
 
-function formatDate(iso: string, locale: string): string {
-  const d = new Date(iso + "T00:00:00");
+/** Rust 闸门的 LICENSE_EXPIRED 是机器码，不是给用户看的句子。
+ *  到期拦截翻成可行动的提示；其余错误保留原文，不掩盖真实原因。 */
+function errorText(e: unknown): string {
+  if (isLicenseExpiredError(e)) return t("editor.licenseExpired");
+  return e instanceof Error ? e.message : String(e);
+}
+
+function formatDate(iso: string, locale: string): string {  const d = new Date(iso + "T00:00:00");
   return d.toLocaleDateString(locale, {
     weekday: "long",
     year: "numeric",

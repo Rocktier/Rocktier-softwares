@@ -796,6 +796,7 @@ export default function App() {
           case "export-pdf": doExportPdf(); break;
           case "find": toggleFindReplace(); break;
           case "toggle-sidebar": setSidebar((v) => !v); break;
+          case "toggle-typewriter": setTypewriter((v) => !v); break;
           case "toggle-theme": cycleTheme(); break;
           case "to-traditional": void convertVariant("s2t"); break;
           case "to-simplified": void convertVariant("t2s"); break;

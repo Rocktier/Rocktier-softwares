@@ -233,15 +233,19 @@ async function loadProofread() {
     if (!proofLines.length) return;
     section.hidden = false;
     el("proofread-hint").textContent = t("proofreadHint");
-    const note = `${proofLines.length} ${t("statLines").toLowerCase()}`;
+    const note = `${proofLines.length} ${t("proofreadLines")}`;
     const stage = el("proofread-stage");
     if (job.kind === "image" && inputPath) {
-      const core = window.__TAURI__.core;
-      el("proofread-img").src = core.convertFileSrc
-        ? core.convertFileSrc(inputPath)
-        : `asset://localhost/${encodeURI(inputPath)}`;
+      // 原图走后端读成 data URL。asset 协议的地址在正式包里加载不出来
+      // （未启用 assetProtocol），换来的是左侧只有 `?` 破图、点击行定位全废。
+      try {
+        el("proofread-img").src = await invoke("ocr_source_image", { input: inputPath });
+        el("proofread-note").textContent = note;
+      } catch (err) {
+        el("proofread-img").removeAttribute("src");
+        el("proofread-note").textContent = note + " · " + errMsg(err);
+      }
       stage.hidden = false;
-      el("proofread-note").textContent = note;
     } else {
       stage.hidden = true;
       el("proofread-note").textContent = note + " · " + t("proofreadImageOnly");
