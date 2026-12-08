@@ -259,7 +259,16 @@ html.is-mac .toolbar {
   gap: 2px;
 }
 
+/* 图标只在窄窗兜底：宽窗仍用文字（三段词一眼可辨），
+   窄窗文字藏起来、图标接管，切换器不再整组消失。 */
+.view-switch .seg-icon {
+  display: none;
+}
+
 .view-switch .seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   height: 23px;
   padding: 0 12px;
   border: none;
@@ -770,7 +779,21 @@ html.is-mac .toolbar {
   }
   /* 竖排时两块面板之间靠 gap 分隔，不再需要一条边线 */
   .toolbar-center {
+    display: flex;
+    flex: none;
+  }
+  /* 视图切换是主操作，不能整组消失：文字换成图标，缩到 3×26px。 */
+  .view-switch {
+    padding: 2px;
+  }
+  .view-switch .seg-btn {
+    padding: 0 7px;
+  }
+  .view-switch .seg-text {
     display: none;
+  }
+  .view-switch .seg-icon {
+    display: inline-flex;
   }
 }
 

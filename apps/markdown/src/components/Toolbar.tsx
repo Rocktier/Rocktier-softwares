@@ -73,13 +73,18 @@ export const Toolbar = memo(function Toolbar({
         {/* 分段控件用和面板里一样的词：仅编辑 / 分屏 / 仅预览。
             aria-pressed 表达选中，视觉上是实底反白，不靠颜色单独编码。 */}
         <div className="view-switch" role="group" aria-label={t("toolbar.viewGroup")}>
+          {/* 窄窗（≤720px）只留图标：文字版三枚会被顶掉、切换器整体消失，
+              而视图切换是主操作，任何宽度都得在。图标仅窄窗显示，宽窗仍是文字。 */}
           <button
             className="seg-btn"
             aria-pressed={viewMode === "editor"}
             onClick={() => onSelectView("editor")}
             title={t("toolbar.editorOnly")}
           >
-            {t("toolbar.editorOnly")}
+            <svg className="seg-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M2.5 13.5 3.5 10 11 2.5l2.5 2.5L6 12.5l-3.5 1z" />
+            </svg>
+            <span className="seg-text">{t("toolbar.editorOnly")}</span>
           </button>
           <button
             className="seg-btn"
@@ -87,7 +92,11 @@ export const Toolbar = memo(function Toolbar({
             onClick={() => onSelectView("split")}
             title={t("toolbar.split")}
           >
-            {t("toolbar.split")}
+            <svg className="seg-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="1.5" y="2.5" width="5.5" height="11" rx="1" />
+              <rect x="9" y="2.5" width="5.5" height="11" rx="1" />
+            </svg>
+            <span className="seg-text">{t("toolbar.split")}</span>
           </button>
           <button
             className="seg-btn"
@@ -95,7 +104,11 @@ export const Toolbar = memo(function Toolbar({
             onClick={() => onSelectView("preview")}
             title={t("toolbar.previewOnly")}
           >
-            {t("toolbar.previewOnly")}
+            <svg className="seg-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" />
+              <circle cx="8" cy="8" r="1.8" />
+            </svg>
+            <span className="seg-text">{t("toolbar.previewOnly")}</span>
           </button>
         </div>
       </div>

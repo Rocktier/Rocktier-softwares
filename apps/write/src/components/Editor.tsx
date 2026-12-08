@@ -142,6 +142,10 @@ export const Editor = memo(function Editor({
       doc: content,
       extensions: [
         rocktierTheme,
+        // 软换行：CodeMirror 只靠 CSS 的 white-space 不会折行，必须这个扩展。
+        // 缺它时长段落只能横向滚动 —— Rich / Preview 都换行，Edit 不换，
+        // 写作时体验断裂。
+        EditorView.lineWrapping,
         highlightSelectionMatches(),
         search(),
         searchHighlight(),
