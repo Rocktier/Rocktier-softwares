@@ -582,6 +582,12 @@ button:focus-visible, select:focus-visible, input:focus-visible,
   width: 84px;
   flex: none;
 }
+/* W / H 这种单字符标签不该吃 84px 固定宽度 —— 省下来的都给输入框，
+   否则 4 位像素值（1920）在输入框里被截成 "19…"。 */
+.insp-row > .label-tight {
+  width: auto;
+  flex: none;
+}
 .insp-row > .grow { flex: 1; min-width: 0; }
 
 .insp-divider { height: 1px; background: var(--border); }

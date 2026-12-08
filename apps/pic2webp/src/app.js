@@ -1859,6 +1859,14 @@ async function init() {
     updateConvertBtn();
     // 耗时是算出来的字符串（「1.8 秒」/「1.8 s」），data-i18n 管不到它。
     updateRunResult();
+    // 底栏输出路径与状态摘要都是 JS 写入的，data-i18n 刷不到：切语言时
+    // 手动重刷，否则中文界面会残留 "Same as source"。
+    if (pathText) {
+      const label = selectedDir || t("same-dir");
+      pathText.textContent = label;
+      pathText.title = label;
+    }
+    updateStatusMeta();
   });
 
   updateConvertBtn();
