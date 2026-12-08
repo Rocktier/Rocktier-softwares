@@ -194,6 +194,8 @@ export const zh: Strings = {
       unsaved: '未保存',
       unsavedTitle: '有未保存的修改',
       draftTitle: '草稿已自动保存',
+      savedAt: '已保存 {time}',
+      draftSavedAt: '草稿已保存 {time}',
     },
     statusBar: {
       lang: '切换语言',

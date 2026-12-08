@@ -193,6 +193,8 @@ export const en = {
       unsaved: 'Unsaved',
       unsavedTitle: 'You have unsaved changes',
       draftTitle: 'Draft saved automatically',
+      savedAt: 'Saved {time}',
+      draftSavedAt: 'Draft saved {time}',
     },
     statusBar: {
       lang: 'Cycle language',
