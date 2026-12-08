@@ -207,17 +207,19 @@ button:focus-visible, select:focus-visible, input:focus-visible,
 }
 .tb-right { margin-left: auto; }
 
+/* 标题占左右两组之间的剩余空间并居中；窄窗时先截断标题再挤压，
+   不再绝对定位居中（那条路在 640–1000px 会压住分段控件） */
 .tb-center {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   pointer-events: none;
-  max-width: 46%;
 }
 .tb-center h1 {
+  min-width: 0;
   font-size: 13px;
   font-weight: 500;
   letter-spacing: -0.01em;
