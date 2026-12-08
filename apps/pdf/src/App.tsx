@@ -941,13 +941,6 @@ export function App() {
     setDialog('digital-sign');
   }, []);
 
-  /** 检查器里的「验证签名」入口：同一个对话框，直接落在验证页。 */
-  const openVerifyDialog = useCallback(() => {
-    setSignTab('verify');
-    setMarkupTool((tool) => (tool === 'dsign' ? null : tool));
-    setDialog('digital-sign');
-  }, []);
-
   /**
    * 关闭对话框：× 按钮与 Esc 走同一条路（Esc 监听在 useDialogA11y 的 window 上）。
    * 依赖表必须保持为空 —— 这个回调的标识就是那条监听的 key，一变每帧重挂。
@@ -977,18 +970,6 @@ export function App() {
     },
     [notify, pdf, t]
   );
-
-  /**
-   * 另存一份**剥离签名**的可编辑副本 —— 就是 Save As 到新路径，后端写副本时会去掉
-   * 增量签名并解除只读，所以这里不需要（也不该有）独立的第二套只读规则。
-   */
-  const saveEditableCopy = useCallback(async () => {
-    if (!pdf.doc) return;
-    const target = await pickSavePath(`${fileStem(pdf.doc.name)}-editable.pdf`);
-    if (!target) return;
-    const saved = await pdf.saveAs(target);
-    if (saved) notify(t('dsignReady.copyDone', { name: fileStem(saved) + '.pdf' }));
-  }, [notify, pdf, t]);
 
   /**
    * 签名前的落盘。后端 `SIGN_DIRTY_DOC` 是权威（磁盘字节必须与所签内容逐字节对应），
@@ -1197,10 +1178,6 @@ export function App() {
             current={current}
             selectedCount={pdf.selected.length}
             busy={pdf.busy}
-            signEngineAvailable={signEngine}
-            onSign={openSignDialog}
-            onVerify={openVerifyDialog}
-            onSaveEditableCopy={saveEditableCopy}
             onDelete={removeSelected}
             onExtract={extractSelected}
             onCopyText={copySelectedText}

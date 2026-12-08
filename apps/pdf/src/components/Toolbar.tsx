@@ -126,6 +126,20 @@ export function Toolbar({
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
 
+  /* 窄窗（≤1180px，与 .tool-label 收起的断点一致）：合并/拆分/旋转/查找
+     从 dock 收进「更多」菜单。此前这一排会在 900–1150px 折成两行，
+     第二行只剩「更多」和缩放、中间大片留白，并遮挡文档。 */
+  const [narrow, setNarrow] = useState(
+    () => window.matchMedia('(max-width: 1180px)').matches
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1180px)');
+    const sync = () => setNarrow(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
   /* 抬头呼吸灯三档：忙碌时快呼吸，忙转闲那一拍常亮 3s 再回空闲（规范 v2 §5.1）。
      语义在共享层 nextLampState，这里只负责定时器。 */
   const [lamp, setLamp] = useState<BreathLampState>('idle');
@@ -363,59 +377,64 @@ export function Toolbar({
         </button>
         </div>
 
-        <span className="tool-sep" />
+        {!narrow ? (
+          <>
+            <span className="tool-sep" />
 
-        <button
-          className="tool"
-          onClick={onFind}
-          disabled={!doc || busy}
-          title={t('toolbar.find')}
-          aria-label={t('toolbar.find')}
-        >
-          <IconSearch />
-        </button>
+            <button
+              className="tool"
+              onClick={onFind}
+              disabled={!doc || busy}
+              title={t('toolbar.find')}
+              aria-label={t('toolbar.find')}
+            >
+              <IconSearch />
+            </button>
 
-        <span className="tool-sep" />
+            <span className="tool-sep" />
 
-        {/* 合并 / 拆分（R5）：图标本身可读（箭头汇入 / 剪切分离），降为纯图标。
-            降权不是藏起来 —— 它们仍在常显位，只是不再和标注工具抢同一档视觉权重；
-            带文字的常显位留给五个易混的标注工具。 */}
-        <button
-          className="tool"
-          onClick={onMerge}
-          disabled={busy}
-          title={t('toolbar.merge')}
-          aria-label={t('toolbar.merge')}
-        >
-          <IconMerge />
-        </button>
-        <button
-          className="tool"
-          onClick={onSplit}
-          disabled={!doc || busy}
-          title={t('toolbar.split')}
-          aria-label={t('toolbar.split')}
-        >
-          <IconSplit />
-        </button>
-        <button
-          className="tool"
-          onClick={() => onRotate(-90)}
-          disabled={!doc || busy}
-          title={t('toolbar.rotateLeft')}
-          aria-label={t('toolbar.rotateLeft')}
-        >
-          <IconRotateLeft />
-        </button>
-        <button
-          className="tool"
-          onClick={() => onRotate(90)}
-          disabled={!doc || busy}
-          title={t('toolbar.rotateRight')}
-          aria-label={t('toolbar.rotateRight')}
-        >
-          <IconRotateRight />
-        </button>
+            {/* 合并 / 拆分（R5）：图标本身可读（箭头汇入 / 剪切分离），降为纯图标。
+                降权不是藏起来 —— 它们仍在常显位，只是不再和标注工具抢同一档视觉权重；
+                带文字的常显位留给五个易混的标注工具。窄窗时这四枚连同查找一起
+                收进「更多」菜单，dock 保持单行。 */}
+            <button
+              className="tool"
+              onClick={onMerge}
+              disabled={busy}
+              title={t('toolbar.merge')}
+              aria-label={t('toolbar.merge')}
+            >
+              <IconMerge />
+            </button>
+            <button
+              className="tool"
+              onClick={onSplit}
+              disabled={!doc || busy}
+              title={t('toolbar.split')}
+              aria-label={t('toolbar.split')}
+            >
+              <IconSplit />
+            </button>
+            <button
+              className="tool"
+              onClick={() => onRotate(-90)}
+              disabled={!doc || busy}
+              title={t('toolbar.rotateLeft')}
+              aria-label={t('toolbar.rotateLeft')}
+            >
+              <IconRotateLeft />
+            </button>
+            <button
+              className="tool"
+              onClick={() => onRotate(90)}
+              disabled={!doc || busy}
+              title={t('toolbar.rotateRight')}
+              aria-label={t('toolbar.rotateRight')}
+            >
+              <IconRotateRight />
+            </button>
+          </>
+        ) : null}
 
         <span className="tool-sep" />
 
@@ -438,6 +457,57 @@ export function Toolbar({
             <div className="menu" role="menu">
               <div className="menu-section" role="group" aria-label={t('toolbar.groupPages')}>
                 <div className="menu-section-title">{t('toolbar.groupPages')}</div>
+                {/* 窄窗时 dock 里收起的五枚（查找/合并/拆分/旋转）在这里复现，
+                    保证任何宽度下都有入口。 */}
+                {narrow ? (
+                  <>
+                    <button
+                      className="menu-item"
+                      role="menuitem"
+                      onClick={pick(onFind)}
+                      disabled={!doc || busy}
+                    >
+                      <IconSearch />
+                      {t('toolbar.find')}
+                    </button>
+                    <button
+                      className="menu-item"
+                      role="menuitem"
+                      onClick={pick(onMerge)}
+                      disabled={busy}
+                    >
+                      <IconMerge />
+                      {t('toolbar.merge')}
+                    </button>
+                    <button
+                      className="menu-item"
+                      role="menuitem"
+                      onClick={pick(onSplit)}
+                      disabled={!doc || busy}
+                    >
+                      <IconSplit />
+                      {t('toolbar.split')}
+                    </button>
+                    <button
+                      className="menu-item"
+                      role="menuitem"
+                      onClick={pick(() => onRotate(-90))}
+                      disabled={!doc || busy}
+                    >
+                      <IconRotateLeft />
+                      {t('toolbar.rotateLeft')}
+                    </button>
+                    <button
+                      className="menu-item"
+                      role="menuitem"
+                      onClick={pick(() => onRotate(90))}
+                      disabled={!doc || busy}
+                    >
+                      <IconRotateRight />
+                      {t('toolbar.rotateRight')}
+                    </button>
+                  </>
+                ) : null}
                 <button
                   className="menu-item"
                   role="menuitem"

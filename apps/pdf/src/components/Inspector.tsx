@@ -21,10 +21,6 @@ interface InspectorProps {
   current: number;
   selectedCount: number;
   busy: boolean;
-  signEngineAvailable: boolean;
-  onSign: () => void;
-  onVerify: () => void;
-  onSaveEditableCopy: () => void;
   onDelete: () => void;
   onExtract: () => void;
   onCopyText: () => void;
@@ -47,10 +43,6 @@ export function Inspector({
   current,
   selectedCount,
   busy,
-  signEngineAvailable,
-  onSign,
-  onVerify,
-  onSaveEditableCopy,
   onDelete,
   onExtract,
   onCopyText,
@@ -64,7 +56,6 @@ export function Inspector({
 }: InspectorProps) {
   const t = useT();
   const page = doc.pages[Math.min(Math.max(current, 0), doc.pages.length - 1)];
-  const engineTitle = signEngineAvailable ? undefined : t('dsign.engineMissing');
 
   return (
     <aside className="inspector" aria-label={t('inspector.label')}>
@@ -94,6 +85,8 @@ export function Inspector({
 
       <section>
         <h2>{t('inspector.signature')}</h2>
+        {/* 只陈述状态：签/验统一走顶栏蓝色按钮（对话框内含验证页），
+            不再在右栏放第二套入口。 */}
         <div className="signcard">
           <div className="signcard-head">
             <IconSign />
@@ -109,36 +102,6 @@ export function Inspector({
               ? t('inspector.signedBody')
               : t('inspector.unsignedBody')}
           </p>
-          <div className="signcard-actions">
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
-              onClick={onSign}
-              disabled={busy || !signEngineAvailable}
-              title={engineTitle}
-            >
-              {t('inspector.sign')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={onVerify}
-              disabled={busy || !signEngineAvailable}
-              title={engineTitle}
-            >
-              {t('inspector.verify')}
-            </button>
-            {doc.readOnly ? (
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={onSaveEditableCopy}
-                disabled={busy}
-              >
-                {t('dsignReady.saveCopy')}
-              </button>
-            ) : null}
-          </div>
         </div>
         <p className="inspector-note">{t('inspector.offlineNote')}</p>
       </section>
