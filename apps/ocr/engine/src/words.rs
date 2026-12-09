@@ -74,12 +74,12 @@ pub fn get_word_info(text: &[char], selection: &[usize]) -> (Vec<Vec<char>>, Vec
 /// 从识别原文与解码列还原行文本：词组切分不变，只在拉丁词之间补空格。
 pub fn line_text(text: &str, selection: &[usize]) -> String {
     let chars: Vec<char> = text.chars().collect();
-    let (word_list, _, _) = get_word_info(&chars, selection);
+    let (word_list, word_col_list, _) = get_word_info(&chars, selection);
     if word_list.is_empty() {
         return text.to_string();
     }
     let words: Vec<String> = word_list.iter().map(|w| w.iter().collect()).collect();
-    restore_latin_spaces(&words)
+    restore_with_columns(&words, &word_col_list)
 }
 
 /// 英文词间空格恢复。
@@ -91,30 +91,88 @@ pub fn line_text(text: &str, selection: &[usize]) -> String {
 ///   - 两侧都是拉丁/数字（任一侧含 CJK 就不补，中文排版本不加空格）；
 ///   - 边界两侧已有空白或标点时不补，避免 `444` + `,` 变成 `444 ,`。
 pub fn restore_latin_spaces(words: &[String]) -> String {
+    restore_with_columns(words, &[])
+}
+
+/// 带列信息的版本：`line_text` 用它判断「这里到底是词间空隙，还是词内被
+/// 拆开的假空隙」。没有列信息时退化为纯文本规则（`restore_latin_spaces`）。
+fn restore_with_columns(words: &[String], cols: &[Vec<usize>]) -> String {
     let mut out = String::new();
-    for w in words {
+    let mut prev_idx: Option<usize> = None;
+    for (i, w) in words.iter().enumerate() {
         if w.is_empty() {
             continue;
         }
-        let need_space = out
-            .chars()
-            .last()
-            .map(|prev| {
-                let next = w.chars().next().unwrap_or(' ');
-                !prev.is_whitespace()
-                    && !next.is_whitespace()
-                    && !is_cjk(prev)
-                    && !is_cjk(next)
-                    && !is_punct(prev)
-                    && !is_punct(next)
-            })
-            .unwrap_or(false);
-        if need_space {
-            out.push(' ');
+        if let Some(pi) = prev_idx {
+            if needs_space(&words[pi], w, cols.get(pi), cols.get(i)) {
+                out.push(' ');
+            }
         }
         out.push_str(w);
+        prev_idx = Some(i);
     }
     out
+}
+
+fn needs_space(
+    prev: &str,
+    next: &str,
+    prev_cols: Option<&Vec<usize>>,
+    next_cols: Option<&Vec<usize>>,
+) -> bool {
+    let (Some(pc), Some(nc)) = (prev.chars().last(), next.chars().next()) else {
+        return false;
+    };
+    if pc.is_whitespace()
+        || nc.is_whitespace()
+        || is_cjk(pc)
+        || is_cjk(nc)
+        || is_punct(pc)
+        || is_punct(nc)
+    {
+        return false;
+    }
+    // 「Invoice 2 0 48」：数字被按列拆开时不能插空格。
+    if pc.is_ascii_digit() && nc.is_ascii_digit() {
+        return false;
+    }
+    // 「H A R B O U R」：全大写字距拉开时每个字母成了独立组，
+    // 两两相邻的单字母大写之间不补空格。
+    if is_single_upper(prev) && is_single_upper(next) {
+        return false;
+    }
+    // 有列信息时再核一次间距：词内被阈值误拆的组（如「volu mes」）
+    // 间隙远小于真实词距，按局部字符步长比较后不补空格。
+    if let (Some(pcols), Some(ncols)) = (prev_cols, next_cols) {
+        if let (Some(&plast), Some(&nfirst)) = (pcols.last(), ncols.first()) {
+            let gap = nfirst as f64 - plast as f64;
+            if gap <= 4.0 {
+                return false;
+            }
+            let advance = group_advance(pcols)
+                .or_else(|| group_advance(ncols))
+                .unwrap_or(1.0);
+            if gap < 2.0 * advance {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn is_single_upper(w: &str) -> bool {
+    let mut it = w.chars();
+    match (it.next(), it.next()) {
+        (Some(c), None) => c.is_ascii_uppercase(),
+        _ => false,
+    }
+}
+
+fn group_advance(cols: &[usize]) -> Option<f64> {
+    if cols.len() < 2 {
+        return None;
+    }
+    Some((cols[cols.len() - 1] - cols[0]) as f64 / (cols.len() - 1) as f64)
 }
 
 fn is_punct(c: char) -> bool {
@@ -370,5 +428,38 @@ mod tests {
         // 逗号前不补空格；CJK 与拉丁交界也不补。
         assert_eq!(restore_latin_spaces(&["444".into(), ",".into(), "元".into()]), "444,元");
         assert_eq!(restore_latin_spaces(&["Total".into(), ":".into(), "475".into()]), "Total:475");
+    }
+
+    /// 阶段 346 P2-2：数字串被按列拆开时不得插空格（`2 0 48` → `2048`）。
+    #[test]
+    fn digit_groups_merge_without_spaces() {
+        assert_eq!(
+            restore_latin_spaces(&["2".into(), "0".into(), "48".into()]),
+            "2048"
+        );
+        assert_eq!(
+            restore_latin_spaces(&["Invoice".into(), "2048".into(), "117".into()]),
+            "Invoice 2048 117"
+        );
+    }
+
+    /// 阶段 346 P2-2：全大写单词被字距拆成单字母组时不补空格（`H A R B O U R`）。
+    #[test]
+    fn spaced_capitals_join() {
+        let words: Vec<String> = "HARBOUR".chars().map(|c| c.to_string()).collect();
+        assert_eq!(restore_latin_spaces(&words), "HARBOUR");
+    }
+
+    /// 阶段 346 P2-2：词内误拆（列距 5、字符步长 3）不补空格；
+    /// 真实词距（列距 7）仍补。
+    #[test]
+    fn in_word_split_needs_real_gap() {
+        let text = "volumes";
+        // v o l u | m e s：边界 10→15 只差 5 列，按步长 3 判定为词内。
+        let tight = vec![1, 4, 7, 10, 15, 18, 21];
+        assert_eq!(line_text(text, &tight), "volumes");
+        // 边界 10→17 差 7 列，超过 2× 步长，判定为真实词距。
+        let wide = vec![1, 4, 7, 10, 17, 20, 23];
+        assert_eq!(line_text(text, &wide), "volu mes");
     }
 }

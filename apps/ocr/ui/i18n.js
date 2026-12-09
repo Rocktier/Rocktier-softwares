@@ -28,7 +28,8 @@ const DICTS = {
     proofreadLines: 'lines',
     proofreadEmpty: 'No recognised lines to proofread.',
     proofreadCheck: 'Check',
-    revealOut: 'Show in Finder',
+    revealOutMac: 'Show in Finder',
+    revealOutWin: 'Show in File Explorer',
     shareOut: 'Share result…',
     shareNeedExport: 'Export first, then share',
     outputLabel: 'Output',
@@ -181,7 +182,8 @@ const DICTS = {
     proofreadLines: '行',
     proofreadEmpty: '没有可校对的识别行。',
     proofreadCheck: '待查',
-    revealOut: '在 Finder 中显示',
+    revealOutMac: '在访达中显示',
+    revealOutWin: '在文件资源管理器中显示',
     shareOut: '共享识别结果…',
     shareNeedExport: '先导出，再共享',
     outputLabel: '输出',
@@ -315,6 +317,17 @@ const LANG_KEY = "rocktier.ocr.lang";
 const LANG_KEY_LEGACY_1 = "rocktier.lang";
 const LANG_KEY_LEGACY_2 = "rocktier-ocr-lang";
 const LANG_ORDER = ["en", "zh"];
+
+/* 2026-12-09（阶段 346 P2-1）：文件管理器名称随平台走。
+   macOS 叫访达（Finder），Windows 叫文件资源管理器（File Explorer）。
+   UA 判据与家族其它产品一致（/Mac/i），同一台机器上不会出现
+   「快捷键显示 Ctrl、按钮却说 Finder」的错位。 */
+var IS_MAC = typeof navigator !== "undefined" && /Mac/i.test(navigator.userAgent);
+
+function platformKey(key) {
+  if (key === "revealOut") return IS_MAC ? "revealOutMac" : "revealOutWin";
+  return key;
+}
 const LANG_NAMES = { en: "EN", zh: "中文" };
 var current = (function () {
   try {
@@ -332,9 +345,10 @@ function lookup(dict, path) {
 
 /** 当前语言 → en 兜底 → key。缺键绝不能把路径露给用户。 */
 function t(path, vars) {
+  var key = platformKey(path);
   var dict = DICTS[current] || DICTS.en;
-  var hit = lookup(dict, path);
-  if (hit === undefined) hit = lookup(DICTS.en, path);
+  var hit = lookup(dict, key);
+  if (hit === undefined) hit = lookup(DICTS.en, key);
   if (hit === undefined) hit = path;
   if (vars) {
     for (var k in vars) {
@@ -354,7 +368,7 @@ function getLang() {
 
 function applyLang() {
   document.querySelectorAll("[data-i18n]").forEach(function (node) {
-    var key = node.getAttribute("data-i18n");
+    var key = platformKey(node.getAttribute("data-i18n"));
     var hit = lookup(DICTS[current] || DICTS.en, key);
     if (hit !== undefined) node.innerHTML = hit;
   });
