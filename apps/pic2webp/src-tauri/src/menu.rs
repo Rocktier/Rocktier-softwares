@@ -156,12 +156,19 @@ pub fn build(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
     // 商店渠道不出 Help 菜单：其中「检查更新」是应用外更新入口（Apple 2.4.5(vii)），
     // 「官方网站」会把用户引向应用外购买（Apple 3.1.1 / 微软 10.8.2、10.8.4）。
     // 直链渠道保持不变。
+    let diag_i = MenuItem::with_id(
+        app,
+        "export-diagnostics",
+        rocktier_core::diagnostics::menu_label(lang),
+        true,
+        None::<&str>,
+    )?;
     let help_menu = if crate::license::channel() == "direct" {
         Some(Submenu::with_items(
             app,
             l(tr8!("Help", "帮助", "ヘルプ", "도움말", "Hilfe", "Ayuda", "Ajuda", "مساعدة")),
             true,
-            &[&update_i, &site_i],
+            &[&update_i, &site_i, &diag_i],
         )?)
     } else {
         None

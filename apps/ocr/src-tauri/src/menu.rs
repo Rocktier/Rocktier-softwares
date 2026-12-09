@@ -249,8 +249,15 @@ pub fn build_app_menu(app: &AppHandle, lang: &str) -> tauri::Result<()> {
     // 与 license::enforced() 同源：store 渠道下 updates.js 的 GitHub 请求、
     // license.js 的 revalidate / activate 三处入口全部不可达
     // （D-131 的静态可达性判定；运行时抓包未跑，不写「已验证」）。
+    let diag_i = MenuItem::with_id(
+        app,
+        "export-diagnostics",
+        rocktier_core::diagnostics::menu_label(lang),
+        true,
+        None::<&str>,
+    )?;
     let help_menu = if crate::license::channel() == "direct" {
-        Some(Submenu::with_items(app, m.help, true, &[&update_i, &site_i, &mail_i])?)
+        Some(Submenu::with_items(app, m.help, true, &[&update_i, &site_i, &mail_i, &diag_i])?)
     } else {
         None
     };

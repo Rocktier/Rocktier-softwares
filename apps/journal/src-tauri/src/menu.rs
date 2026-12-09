@@ -367,6 +367,15 @@ pub fn build_app_menu(app: &AppHandle, lang: &str) -> Result<(), String> {
     )
     .map_err(|e| e.to_string())?;
 
+    let help_diagnostics = MenuItem::with_id(
+        app,
+        "export-diagnostics",
+        rocktier_core::diagnostics::menu_label(lang),
+        true,
+        None::<&str>,
+    )
+    .map_err(|e| e.to_string())?;
+
     /* 商店渠道不出 Help 菜单，与 Pic2WebP / OCR 同形（两仓已过商店审核）：
        「检查更新」是应用外更新入口（Apple 2.4.5(vii) / 微软 10.8.2、10.8.4），
        「官方网站」会把用户引向应用外购买（Apple 3.1.1 / 微软 10.8.2、10.8.4）。
@@ -374,7 +383,7 @@ pub fn build_app_menu(app: &AppHandle, lang: &str) -> Result<(), String> {
        Help 菜单是应用内唯一的反馈入口，官网 /feedback 页正指向它。
        运行时未抓包验证，只做静态可达性判定（D-131），不写「已验证」。 */
     let help_menu = if crate::license::channel() == "direct" {
-        Some(Submenu::with_items(app, m.help, true, &[&help_updates, &help_website, &help_feedback])
+        Some(Submenu::with_items(app, m.help, true, &[&help_updates, &help_website, &help_feedback, &help_diagnostics])
             .map_err(|e| e.to_string())?)
     } else {
         None
@@ -410,6 +419,9 @@ pub fn build_app_menu(app: &AppHandle, lang: &str) -> Result<(), String> {
 /// 菜单可以重建（标签要跟着语言走），事件处理必须只挂一次。
 pub fn handle_menu_event(app: &AppHandle, id: &str) {
     match id {
+        "export-diagnostics" => {
+            rocktier_core::export_diagnostics!(app, "Rocktier Journal");
+        }
         // Windows 真全屏（替代 muda 在 Win 上无效的 PredefinedMenuItem::fullscreen）
         "win-fullscreen" => {
             if let Some(win) = app.webview_windows().values().next().cloned() {

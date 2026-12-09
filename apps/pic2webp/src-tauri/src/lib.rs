@@ -1820,6 +1820,10 @@ pub fn run() {
                 }
                 return;
             }
+            if event.id().0.as_str() == "export-diagnostics" {
+                rocktier_core::export_diagnostics!(app, "Rocktier Pic2WebP");
+                return;
+            }
             // Windows 真全屏（替代 muda 在 Win 上无效的 PredefinedMenuItem::fullscreen）
             if event.id().0.as_str() == "win-fullscreen" {
                 if let Some(win) = app.webview_windows().values().next().cloned() {
@@ -1832,6 +1836,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         // 2026-11-25：窗口尺寸/位置记忆（8 款此前全缺，HIG 清单一条）。
         .plugin(tauri_plugin_window_state::Builder::default().build())
+        // 阶段 346：updater 骨架。未配置签名公钥前 check() 会报未启用，行为退回官网检查。
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let tool_paths = resolve_tools(app.handle());

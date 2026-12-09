@@ -313,6 +313,13 @@ fn build_app_menu(app: &AppHandle, lang: &str, has_doc: bool) -> tauri::Result<(
     // 购买页面上写着"打开应用 → License → 输入激活码"，所以应用里必须真有一个能到那儿的入口。
     // 检查更新：只 emit "check-updates"，联网由前端 services/updates.ts 做。
     let update_i = MenuItem::with_id(app, "check-updates", m.check_updates, true, None::<&str>)?;
+    let diag_i = MenuItem::with_id(
+        app,
+        "export-diagnostics",
+        rocktier_core::diagnostics::menu_label(lang),
+        true,
+        None::<&str>,
+    )?;
     let license_i = MenuItem::with_id(
         app,
         "license",
@@ -337,6 +344,7 @@ fn build_app_menu(app: &AppHandle, lang: &str, has_doc: bool) -> tauri::Result<(
                 &PredefinedMenuItem::separator(app)?,
                 &site_i,
                 &mail_i,
+                &diag_i,
             ],
         )?)
     } else {
@@ -469,6 +477,8 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         // 2026-11-25：窗口尺寸/位置记忆（8 款此前全缺，HIG 清单一条）。
         .plugin(tauri_plugin_window_state::Builder::default().build())
+        // 阶段 346：updater 骨架。未配置签名公钥前 check() 会报未启用，行为退回官网检查。
+        .plugin(tauri_plugin_updater::Builder::new().build())
         // 单实例（2026-12-02）：Windows 上二次启动共用同一个 EBWebView 用户目录，
         // 第二个 WebView2 起不来 —— 窗口停在 160x28、JS 不执行、四种关窗方式全失效。
         // 与 cad-viewer / pic2webp 同款：argv 转交已运行实例并唤到前台。
@@ -580,6 +590,10 @@ fn main() {
             commands::compress_document,
         ])
         .on_menu_event(|app, event| {
+            if event.id().0.as_str() == "export-diagnostics" {
+                rocktier_core::export_diagnostics!(app, "Rocktier PDF");
+                return;
+            }
             // Windows 真全屏（替代 muda 在 Win 上无效的 PredefinedMenuItem::fullscreen）
             if event.id().0.as_str() == "win-fullscreen" {
                 if let Some(win) = app.webview_windows().values().next().cloned() {

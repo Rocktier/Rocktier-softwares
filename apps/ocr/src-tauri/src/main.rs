@@ -234,6 +234,8 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         // 2026-11-25：窗口尺寸/位置记忆（8 款此前全缺，HIG 清单一条）。
         .plugin(tauri_plugin_window_state::Builder::default().build())
+        // 阶段 346：updater 骨架。未配置签名公钥前 check() 会报未启用，行为退回官网检查。
+        .plugin(tauri_plugin_updater::Builder::new().build())
         // 单实例（2026-12-02）：Windows 上二次启动共用同一个 EBWebView 用户目录，
         // 第二个 WebView2 起不来 —— 窗口停在 160x28、JS 不执行、四种关窗方式全失效。
         // 与 cad-viewer / pic2webp 同款：argv 转交已运行实例并唤到前台。
@@ -311,6 +313,10 @@ fn main() {
         .on_menu_event(|app, event| {
             if event.id().0.as_str() == "quit" {
                 app.exit(0);
+                return;
+            }
+            if event.id().0.as_str() == "export-diagnostics" {
+                rocktier_core::export_diagnostics!(app, "Rocktier OCR");
                 return;
             }
             // Windows 真全屏（替代 muda 在 Win 上无效的 PredefinedMenuItem::fullscreen）

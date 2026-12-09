@@ -121,7 +121,9 @@ export function extractMenuIds(productDir) {
 /** 这些 id 由 muda / 操作系统 / Rust 自己处理，不 emit menu-action。
  *  win-fullscreen：Windows 上用自定义项替代 muda 无效的 PredefinedMenuItem::fullscreen，
  *  在 on_menu_event 里直接 set_fullscreen 后 return，不转发前端（与 quit 同理）。 */
-const NATIVE_IDS = new Set(["quit", "hide", "hide_others", "separator", "close_window", "minimize", "fullscreen", "win-fullscreen"]);
+const NATIVE_IDS = new Set(["quit", "hide", "hide_others", "separator", "close_window", "minimize", "fullscreen", "win-fullscreen",
+  /* export-diagnostics：阶段 346 起由 Rust 直接写文件并 return，不转发前端。 */
+  "export-diagnostics"]);
 
 /**
  * 前端是否处理了某个菜单 id。

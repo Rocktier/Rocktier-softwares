@@ -755,12 +755,20 @@ fn build_menu(app: tauri::AppHandle, lang: String) -> Result<(), String> {
             .map_err(|e| e.to_string())?;
         let support_i = MenuItem::with_id(&app, "support", m.support, true, None::<&str>)
             .map_err(|e| e.to_string())?;
+        let diag_i = MenuItem::with_id(
+            &app,
+            "export-diagnostics",
+            rocktier_core::diagnostics::menu_label(&lang),
+            true,
+            None::<&str>,
+        )
+        .map_err(|e| e.to_string())?;
         Some(
             Submenu::with_items(
                 &app,
                 m.help,
                 true,
-                &[&update_i, &license_i, &site_i, &support_i],
+                &[&update_i, &license_i, &site_i, &support_i, &diag_i],
             )
             .map_err(|e| e.to_string())?,
         )
@@ -812,6 +820,10 @@ pub fn run() {
                 }
                 return;
             }
+            if event.id().as_ref() == "export-diagnostics" {
+                rocktier_core::export_diagnostics!(app, "Rocktier Compressor");
+                return;
+            }
             // Windows 真全屏（替代 muda 在 Win 上无效的 PredefinedMenuItem::fullscreen）
             if event.id().as_ref() == "win-fullscreen" {
                 if let Some(win) = app.webview_windows().values().next().cloned() {
@@ -824,6 +836,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         // 2026-11-25：窗口尺寸/位置记忆（8 款此前全缺，HIG 清单一条）。
         .plugin(tauri_plugin_window_state::Builder::default().build())
+        // 阶段 346：updater 骨架。未配置签名公钥前 check() 会报未启用，行为退回官网检查。
+        .plugin(tauri_plugin_updater::Builder::new().build())
         // 单实例（2026-12-02）：Windows 上二次启动共用同一个 EBWebView 用户目录，
         // 第二个 WebView2 起不来 —— 窗口停在 160x28、JS 不执行、四种关窗方式全失效。
         // 与 cad-viewer / pic2webp 同款：argv 转交已运行实例并唤到前台。

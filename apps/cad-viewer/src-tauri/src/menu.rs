@@ -232,8 +232,15 @@ pub fn build(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
        准则 §18.6 第 6 条与 §19 第 4 条要求这四项都不出现 —— 只把 enforced() 置 false
        不够。直发轨保持原样。
        运行时未抓包验证，只做静态可达性判定（D-131），不写「已验证」。 */
+    let diag_i = MenuItem::with_id(
+        app,
+        "export-diagnostics",
+        rocktier_core::diagnostics::menu_label(lang),
+        true,
+        None::<&str>,
+    )?;
     let help_menu = if crate::license::channel() == "direct" {
-        Some(Submenu::with_items(app, m.help, true, &[&update_i, &license_i, &site_i, &mail_i])?)
+        Some(Submenu::with_items(app, m.help, true, &[&update_i, &license_i, &site_i, &mail_i, &diag_i])?)
     } else {
         None
     };

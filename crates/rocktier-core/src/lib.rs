@@ -67,6 +67,167 @@ pub mod window_outer {
     }
 }
 
+/// 统一诊断报告（阶段 346 · 子包一）。
+///
+/// 只采集环境事实：应用名/版本、操作系统与版本、架构、Tauri 版本、
+/// WebView 引擎版本。**不读任何用户文件、不读许可证、不含正文与私钥**。
+/// 8 款共用同一份渲染逻辑，避免各写一份后漂移。
+pub mod diagnostics {
+    use std::fmt::Write as _;
+    use std::path::{Path, PathBuf};
+
+    /// 帮助菜单里的「导出诊断报告…」文案，随界面语言走。
+    pub fn menu_label(lang: &str) -> &'static str {
+        match lang.split(['-', '_']).next().unwrap_or("") {
+            "zh" => "导出诊断报告…",
+            "ja" => "診断情報を書き出す…",
+            "ko" => "진단 정보 내보내기…",
+            "fr" => "Exporter le diagnostic…",
+            "de" => "Diagnosebericht exportieren…",
+            "es" => "Exportar diagnóstico…",
+            "pt" => "Exportar diagnóstico…",
+            "ar" => "تصدير تقرير التشخيص…",
+            _ => "Export diagnostics…",
+        }
+    }
+
+    /// 写出报告并返回文件路径。目录不存在会创建。
+    pub fn write_report(
+        dir: &Path,
+        app_name: &str,
+        app_version: &str,
+        tauri_version: &str,
+    ) -> std::io::Result<PathBuf> {
+        std::fs::create_dir_all(dir)?;
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let path = dir.join(format!("rocktier-diagnostics-{stamp}.txt"));
+        std::fs::write(&path, snapshot(app_name, app_version, tauri_version))?;
+        Ok(path)
+    }
+
+    /// 报告正文。所有字段都是环境事实；采集失败写 `unknown`，不中断导出。
+    pub fn snapshot(app_name: &str, app_version: &str, tauri_version: &str) -> String {
+        let mut out = String::new();
+        let _ = writeln!(out, "Rocktier diagnostics");
+        let _ = writeln!(out, "app: {} {}", app_name, app_version);
+        let _ = writeln!(out, "tauri: {}", tauri_version);
+        let _ = writeln!(out, "os: {} {}", std::env::consts::OS, os_version());
+        let _ = writeln!(out, "arch: {}", std::env::consts::ARCH);
+        let _ = writeln!(out, "webview: {}", webview_version());
+        let _ = writeln!(out);
+        let _ = writeln!(out, "No documents, licence codes or device identifiers are included.");
+        out
+    }
+
+    fn os_version() -> String {
+        #[cfg(target_os = "macos")]
+        {
+            if let Some(v) = plist_value(
+                "/System/Library/CoreServices/SystemVersion.plist",
+                "ProductVersion",
+            ) {
+                return v;
+            }
+        }
+        #[cfg(target_os = "windows")]
+        {
+            if let Ok(out) = std::process::Command::new("cmd").args(["/C", "ver"]).output() {
+                let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                if !text.is_empty() {
+                    return text;
+                }
+            }
+        }
+        "unknown".to_string()
+    }
+
+    fn webview_version() -> String {
+        #[cfg(target_os = "macos")]
+        {
+            // WebKit 引擎随系统 Safari 更新，取 Safari 的版本作近似值。
+            if let Some(v) = plist_value(
+                "/Applications/Safari.app/Contents/Info.plist",
+                "CFBundleShortVersionString",
+            ) {
+                return format!("WebKit (Safari {v})");
+            }
+        }
+        #[cfg(target_os = "windows")]
+        {
+            // WebView2 Evergreen 客户端固定 GUID，`pv` 即浏览器版本。
+            const KEY: &str = r"HKLM\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
+            let mut cmd = std::process::Command::new("reg");
+            cmd.args(["query", KEY, "/v", "pv"]);
+            crate::no_window(&mut cmd);
+            if let Ok(out) = cmd.output() {
+                let text = String::from_utf8_lossy(&out.stdout);
+                if let Some(v) = text.split_whitespace().find(|t| t.chars().next().is_some_and(|c| c.is_ascii_digit())) {
+                    return format!("WebView2 {v}");
+                }
+            }
+        }
+        "unknown".to_string()
+    }
+
+    #[cfg(target_os = "macos")]
+    fn plist_value(path: &str, key: &str) -> Option<String> {
+        let text = std::fs::read_to_string(path).ok()?;
+        let marker = format!("<key>{key}</key>");
+        let after = text.split(&marker).nth(1)?;
+        let start = after.find("<string>")? + "<string>".len();
+        let rest = &after[start..];
+        let end = rest.find("</string>")?;
+        Some(rest[..end].trim().to_string())
+    }
+}
+
+#[cfg(test)]
+mod diagnostics_tests {
+    use super::diagnostics;
+
+    #[test]
+    fn snapshot_has_environment_fields_and_no_local_paths() {
+        let text = diagnostics::snapshot("Rocktier PDF", "1.2.3", "2.9.5");
+        assert!(text.contains("app: Rocktier PDF 1.2.3"));
+        assert!(text.contains("tauri: 2.9.5"));
+        assert!(text.contains("os: "));
+        assert!(text.contains("arch: "));
+        assert!(text.contains("webview: "));
+        assert!(!text.contains("/Users/"));
+        assert!(!text.contains("License"));
+    }
+
+    #[test]
+    fn menu_label_follows_locale() {
+        assert_eq!(diagnostics::menu_label("zh-CN"), "导出诊断报告…");
+        assert_eq!(diagnostics::menu_label("de"), "Diagnosebericht exportieren…");
+        assert_eq!(diagnostics::menu_label("xx"), "Export diagnostics…");
+    }
+}
+
+/// 在菜单点击里调用：把环境快照写到下载目录（取不到时退回应用数据目录）。
+///
+/// 只写文件，不弹保存对话框 —— 避开阻塞式对话框与后台线程的时序坑；
+/// 文件名带时间戳，重复导出不会覆盖。
+#[macro_export]
+macro_rules! export_diagnostics {
+    ($app:expr, $name:expr) => {{
+        use tauri::Manager as _;
+        let handle = tauri::AppHandle::clone(&$app);
+        let version = handle.package_info().version.to_string();
+        let dir = handle
+            .path()
+            .download_dir()
+            .or_else(|_| handle.path().app_data_dir());
+        if let Ok(dir) = dir {
+            let _ = $crate::diagnostics::write_report(&dir, $name, &version, tauri::VERSION);
+        }
+    }};
+}
+
 /// 在菜单建好之后调用一次：记录 outer size、登记退出前保存，
 /// 并按上次的 outer size 校正本次启动的 inner 尺寸。
 ///

@@ -897,8 +897,15 @@ fn build_app_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
        Help 菜单是应用内唯一反馈入口。这与准则字面冲突，也和已过审的 Pic2WebP / OCR
        不同形；商店版的支持入口改由 listing 的 Support URL 承担。
        直发轨保持原样。运行时未抓包验证，只做静态可达性判定（D-131）。 */
+    let diag_i = MenuItem::with_id(
+        app,
+        "export-diagnostics",
+        rocktier_core::diagnostics::menu_label(lang),
+        true,
+        None::<&str>,
+    )?;
     let help_menu = if crate::license::channel() == "direct" {
-        Some(Submenu::with_items(app, m.help, true, &[&update_i, &license_i, &site_i, &mail_i])?)
+        Some(Submenu::with_items(app, m.help, true, &[&update_i, &license_i, &site_i, &mail_i, &diag_i])?)
     } else {
         None
     };
@@ -1087,6 +1094,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         // 2026-11-25：窗口尺寸/位置记忆（8 款此前全缺，HIG 清单一条）。
         .plugin(tauri_plugin_window_state::Builder::default().build())
+        // 阶段 346：updater 骨架。未配置签名公钥前 check() 会报未启用，行为退回官网检查。
+        .plugin(tauri_plugin_updater::Builder::new().build())
         // 单实例（2026-12-02）：Windows 上二次启动共用同一个 EBWebView 用户目录，
         // 第二个 WebView2 起不来 —— 窗口停在 160x28、JS 不执行、四种关窗方式全失效。
         // 与 cad-viewer / pic2webp 同款：argv 转交已运行实例并唤到前台。
@@ -1183,6 +1192,10 @@ pub fn run() {
             share::share_items
         ])
         .on_menu_event(|app, event| {
+            if event.id().0.as_str() == "export-diagnostics" {
+                rocktier_core::export_diagnostics!(app, "Rocktier Markdown");
+                return;
+            }
             // ⌘Q / 应用菜单「退出」不能用 PredefinedMenuItem::quit：它直接 app.exit()，
             // 绕过窗口关闭那条未保存守卫（CloseRequested → 前端 confirmDiscard → force_close）。
             // 改为关闭主窗口，复用同一条已被验证的通道；前端未就绪/已崩溃时，
