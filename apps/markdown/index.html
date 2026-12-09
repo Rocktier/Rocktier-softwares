@@ -7,8 +7,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Rocktier Markdown</title>
   <script>
-    // 三态主题必须在第一帧样式解析前定好：默认值是 auto（跟随系统），
-    // 若等 React 挂载再设，浅色系统上会先画一帧深色再跳变。
+    // 三态主题必须在第一帧样式解析前定好，否则会闪一帧再跳变。
+    // 2026-12-09：默认值改为 dark，与 useTheme.ts readMode() 的深色基线一致
+    // （2026-11-15 已取消「跟随系统」）。此前这里仍按系统给 light，浅色系统上
+    // 首帧浅、挂载后跳深；UX 审计在切换的文字色过渡里采样，读成 1.09:1。
     (function () {
       try {
         // 2026-10-04：运行时已改读 ""rocktier.theme""（键改名统一命名空间），
@@ -17,7 +19,7 @@
         // 2026-11-25：扩展主题（sepia / contrast）也要能在首帧之前定下去，
         // 否则切到暖纸的用户每次启动都会先闪一帧深色再跳。
         var known = ["light", "dark", "sepia", "contrast", "auto"];
-        var mode = known.indexOf(saved) >= 0 ? saved : "auto";
+        var mode = known.indexOf(saved) >= 0 ? saved : "dark";
         document.documentElement.setAttribute("data-theme",
           mode === "auto"
             ? (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")
