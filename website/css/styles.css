@@ -751,6 +751,7 @@ body:has(#consent:not(.hidden)){padding-block-end:8rem}
   .reel-panel{grid-template-rows:auto auto}
 }
 .reel-cap{margin-top:var(--s3);padding-inline:2px}
+.reel-cap-no{display:block;font-family:var(--mono);font-size:.72rem;letter-spacing:.08em;color:var(--text3);margin-bottom:.15rem}
 .reel-cap b{display:block;font-size:1.02rem;font-weight:600;letter-spacing:-.01em;line-height:1.3}
 .reel-cap p{margin:.3rem 0 0;font-size:.9rem;line-height:1.55;color:var(--text2)}
 

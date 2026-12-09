@@ -4,9 +4,9 @@
  * 一次性改写脚本（跑完就把结果当源文件维护），与 apply-buy-blocks.mjs 同一路数：
  * 站点没有构建步骤，所以结构只能由脚本落进 HTML，而不是在构建时拼出来。
  *
- * 底图来源：assets/screenshots/<capture>.webp（macOS 2 倍抓屏）
- * 裁切来源：tools/shots.json → tools/crop_shots.py → assets/showcase/*.webp + manifest.json
- * 这里只负责「把已经裁好的图排进页面」，不碰裁切。
+ * 图片来源：Windows 真机 CDP 抓屏 + 标注（统一红/琥珀标注规范，见 HANDOFF 阶段 346），
+ * 直接以 2 倍像素写入 assets/showcase/*.webp；尺寸表 assets/showcase/manifest.json。
+ * 这里只负责「把已经带标注的图排进页面」，不碰图片本身。
  *
  * 幂等：第二次运行会命中 id="app" 的 section，整体覆盖，不会套娃。
  * journal.html 原本没有截图区，第一次运行插在下载区之前；插进去的那段本身带
@@ -24,7 +24,7 @@ const END = "<!-- reel:end -->";
 
 /* 每个面板：裁图名、alt、标签、说明。
    标签与说明各带一个 data-i18n 键，中文译文在 tools/i18n/zh.mjs 里。
-   图片的 CSS 宽高从 assets/showcase/manifest.json 读（crop_shots.py 生成），
+   图片的 CSS 宽高从 assets/showcase/manifest.json 读（抓屏管线生成），
    页面上按 1:1 CSS 渲染 —— Retina 上像素对齐，不再发虚。 */
 const PRODUCTS = {
   pdf: {
@@ -38,7 +38,7 @@ const PRODUCTS = {
         "Five operations, one column",
         "Compress, password, forms, page numbers, Markdown. One list on the right, always in the same order, never a menu tree."],
       ["pdf-sign",
-        "The digital signature block, marked unsigned, with sign and verify buttons below it",
+        "The digital signature dialog: a flat certificate list, signer fields, and a place and sign locally button",
         "Signed on this machine",
         "Sign and verify inside the document. Both routines run on your device, so the file never leaves it."],
       ["pdf-compress",
@@ -66,23 +66,23 @@ const PRODUCTS = {
   pic2webp: {
     stops: [
       ["webp-saving",
-        "Five converted photos in a grid, each carrying a minus 66 or minus 67 percent badge and a line reading old size to new size",
+        "Five converted photos in a grid, each carrying a minus 32 to minus 62 percent badge and a line reading old size to new size",
         "The saving, per file",
-        "Five photos, five answers: minus 66 to 67 percent, with the old and new weight on every card."],
+        "Five photos, five answers: minus 32 to 62 percent, with the old and new weight on every card."],
       ["webp-detail",
-        "Two converted cards close up: dunes.jpg went from 1.9 MB to 613.6 KB, a 67 percent saving",
+        "Two converted cards close up: harbour.jpg went from 2.0 MB to 818.7 KB, a 60 percent saving",
         "One card, measured",
-        "1.9 MB down to 613 KB. The badge and the line under the file name carry the same number."]
+        "2.0 MB down to 819 KB. The badge and the line under the file name carry the same number."]
     ]
   },
   ocr: {
     stops: [
       ["ocr-drop",
-        "The OCR drop zone with the accepted formats listed and a chosen file, scan.jpg, with its full path underneath",
+        "The OCR drop zone: a panel reading drop a PDF or an image, the accepted formats listed beneath it, and a choose file button",
         "One file, three formats",
         "A scan or a single image, PDF, PNG or JPG. Pages that already carry text are skipped and never overwritten."],
       ["ocr-result",
-        "The OCR result panel with four counters: pages 1, recognised 1, skipped 0, lines 5",
+        "The OCR result panel with counters: pages 1, recognised 1, skipped 0, lines 32, 4.2 seconds, and export buttons for PDF, Word, text and copy",
         "The result, counted",
         "Pages, recognised, skipped, lines. Nothing is written to disk until you export."]
     ]
@@ -110,7 +110,7 @@ const PRODUCTS = {
         "Rich, edit, preview",
         "Format in rich mode, fix the source in edit mode, read the typeset page in preview. Compare puts two of them side by side."],
       ["wr-chapters",
-        "The chapters panel listing five headings with their word counts, ending with an end of sample entry",
+        "The chapters panel listing six headings with their word counts",
         "Headings become chapters",
         "Headings become chapters with a word count. Click a line and the cursor goes there: nothing to maintain."]
     ]
@@ -118,13 +118,13 @@ const PRODUCTS = {
   compressor: {
     stops: [
       ["cmp-results",
-        "Seven files in Rocktier Compressor after a run: each row shows the original size, a progress bar, the new size, the percentage saved and a status, with one row marked already optimized",
-        "Seven files, seven verdicts",
-        "1.2 MB to 333 KB, 484 KB to 103 KB, a PDF that lost a quarter of its weight, and one file honestly reported as already optimized."],
+        "Four files in Rocktier Compressor after a run: each row shows the original size, a progress bar, the new size, the percentage saved and a status of compressed",
+        "Four files, four verdicts",
+        "2.0 MB to 363 KB, 651 KB to 217 KB, 286 KB to 109 KB, 604 KB to 216 KB: two point seven megabytes saved, 77 percent off in total."],
       ["cmp-profiles",
-        "The profile panel: Default, Web, Print, Screen and Maximum, a three-step quality control set to Balanced, and target size buttons from 1 to 25 MB",
+        "The profile panel: a three-step quality control, a row of target size buttons from 1 to 25 MB, and a metadata switch set to strip",
         "A profile, not a set of sliders",
-        "Pick what the file is for and the settings follow. Screen came out at 68 percent off across the seven files."]
+        "Pick a quality and a target size and the encoder tunes itself to hit it. Metadata is stripped after one confirmation, never silently."]
     ]
   },
   journal: {
@@ -138,15 +138,15 @@ const PRODUCTS = {
         "One password, and that is all",
         "Nothing opens without it. What sits on the disk is ciphertext, and this window is the only door."],
       ["jr-page",
-        "Today's journal page with the date, a row of mood faces, a title, a formatting toolbar and three paragraphs of text",
+        "Today's journal page with the date, a row of mood faces, a title, a formatting toolbar and two paragraphs of text",
         "The day is already dated",
         "Open it and today is there, with the mood row if you want it. One toolbar, one page, nothing else in the way."],
       ["jr-timeline",
-        "The timeline view listing four entries by date with their titles and word counts",
+        "The timeline view listing eight entries by date with their titles and word counts",
         "Every day you wrote",
         "Newest first, each with its word count. Click a line and you are back in that evening."],
       ["jr-search",
-        "The search view with the word minutes typed in, two matching entries listed, and a note that title and content search is local only",
+        "The search view with the word frost typed in, one matching entry listed, and a note that title and content search is local only",
         "Search inside the ciphertext",
         "Titles and bodies both, matched on your machine. Small vaults answer instantly; larger ones decrypt in memory as they go."]
     ]
@@ -155,14 +155,14 @@ const PRODUCTS = {
 
 const MANIFEST_PATH = join(SITE, "assets", "showcase", "manifest.json");
 if (!existsSync(MANIFEST_PATH)) {
-  console.error("  ❌ 没有 assets/showcase/manifest.json，先跑 python3 tools/crop_shots.py");
+  console.error("  ❌ 没有 assets/showcase/manifest.json，先重新导出截图并写尺寸表");
   process.exit(1);
 }
 const MANIFEST = JSON.parse(readFileSync(MANIFEST_PATH, "utf8"));
 
 const sizeOf = (img) => {
   const m = MANIFEST[img];
-  if (!m) throw new Error(`没有尺寸记录: ${img}（先跑 tools/crop_shots.py）`);
+  if (!m) throw new Error(`没有尺寸记录: ${img}（先重新导出截图并写尺寸表）`);
   return [m[0], m[1]];                    // [cssW, cssH]
 };
 
@@ -203,7 +203,7 @@ function render(page, { stops }) {
       ${START}
       <div class="sec-head">
         <h2 class="sec-title" data-i18n="reel.title">Details, not mockups.</h2>
-        <p data-i18n="reel.sub">Every image here is a crop of the shipping build, shown close to the size it renders on your screen.</p>
+        <p data-i18n="reel.sub">Every image here is the shipping build with callouts drawn on it, shown close to the size it renders on your screen.</p>
       </div>
       <div class="reel" data-reel style="--reel-h:${rowH}px;--reel-w:${colW}">
         <div class="reel-main">
