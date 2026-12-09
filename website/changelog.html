@@ -78,6 +78,12 @@
     <div class="wrap prose">
 
       <h2 id="write" data-i18n="changelog.h2.1"> Rocktier Write</h2>
+            <p class="card-note">2026-12-09 · v1.5.6</p>
+      <ul>
+        <li>Fixed: Edit mode wraps long lines instead of scrolling sideways, so no sentence hides off-screen.</li>
+        <li>New: Typewriter mode has a proper place in the View menu, in all eight interface languages.</li>
+        <li>Interface: the native menu's built-in items (Undo, Cut, Minimize and the rest) now follow your chosen language instead of the system one.</li>
+      </ul>
             <p class="card-note">2026-12-08 · v1.5.5</p>
       <ul>
         <li>Removed the Type a command palette; every tool stays visible in the menu.</li>
@@ -131,6 +137,14 @@
       </ul>
 
       <h2 id="pdf" data-i18n="changelog.h2.2"> Rocktier PDF</h2>
+            <p class="card-note">2026-12-09 · v1.3.6</p>
+      <ul>
+        <li>Fixed: built-in compression failed on every document; the compressor engine is now found inside the app bundle on macOS.</li>
+        <li>Fixed: when compression does fail, the dialog shows the real reason instead of a generic message.</li>
+        <li>Fixed: at 900×600 the compression dialog's content could not scroll, cutting off the footer buttons. It scrolls now.</li>
+        <li>Interface: in narrow windows the tool capsule stays on one row, and the duplicate signature card in the right panel is gone.</li>
+        <li>Interface: the native menu's built-in items follow your chosen language.</li>
+      </ul>
             <p class="card-note">2026-12-08 · v1.3.5</p>
       <ul>
         <li>PDF tools now open as a three-column panel above the toolbar, so everything fits on one screen instead of hiding in a small drop-down.</li>
@@ -192,6 +206,10 @@
       </ul>
 
       <h2 id="cad-viewer" data-i18n="changelog.h2.3"> Rocktier CAD Viewer</h2>
+            <p class="card-note">2026-12-09 · v0.2.25</p>
+      <ul>
+        <li>Interface: the native menu's built-in items (Undo, Cut, Minimize and the rest) now follow your chosen language instead of the system one.</li>
+      </ul>
             <p class="card-note">2026-12-08 · v0.2.24</p>
       <ul>
         <li>Removed the Type a command palette; every tool stays visible in the menu.</li>
@@ -236,6 +254,13 @@
       </ul>
 
       <h2 id="ocr" data-i18n="changelog.h2.4"> Rocktier OCR</h2>
+            <p class="card-note">2026-12-09 · v1.0.7</p>
+      <ul>
+        <li>Fixed: the proofread view's source image was blank on installed builds; it now appears next to the recognised text, and clicking a line still jumps to its place.</li>
+        <li>Fixed: spaces between English words were lost in recognised text (RocktierWrite came out as one word).</li>
+        <li>Interface: the result size reads "{n} lines" instead of "{n} line count".</li>
+        <li>Interface: the native menu's built-in items follow your chosen language.</li>
+      </ul>
             <p class="card-note">2026-12-08 · v1.0.6</p>
       <ul>
         <li>Removed the Type a command palette; every tool stays visible in the menu.</li>
@@ -269,6 +294,12 @@
       </ul>
 
       <h2 id="journal" data-i18n="changelog.h2.5"> Rocktier Journal</h2>
+            <p class="card-note">2026-12-09 · v0.2.24</p>
+      <ul>
+        <li>New: switch the interface language from the View menu, without visiting Settings.</li>
+        <li>Fixed: with an expired trial, a notice now appears before you write, and a failed save says why in your language instead of leaving the entry silently unsaved.</li>
+        <li>Interface: the native menu's built-in items follow your chosen language.</li>
+      </ul>
             <p class="card-note">2026-12-08 · v0.2.23</p>
       <ul>
         <li>Removed the Type a command palette; every tool stays visible in the menu.</li>
@@ -310,6 +341,13 @@
       <p class="card-note" data-i18n="changelog.sign.note">Note, 2026-10-28: Rocktier Sign is no longer offered as a separate download. Digital signing now ships inside Rocktier PDF, released as 1.1.0 on 2026-10-29, and certificates and licences migrate automatically on first launch. The log above stays as history.</p>
 
       <h2 id="markdown" data-i18n="changelog.h2.7"> Rocktier Markdown</h2>
+            <p class="card-note">2026-12-09 · v1.0.33</p>
+      <ul>
+        <li>Fixed: in a narrow window (below 800 px, including the 640×480 minimum) the sidebar folds away on its own so the editor keeps a usable width; open it again any time with the toolbar button or ⌘\.</li>
+        <li>Fixed: the Split / Edit / Preview switcher stays visible at the minimum window size.</li>
+        <li>Fixed: on a light-mode system the first frame no longer flashes the light theme before settling on yours.</li>
+        <li>Interface: the native menu's built-in items follow your chosen language.</li>
+      </ul>
             <p class="card-note">2026-12-08 · v1.0.32</p>
       <ul>
         <li>Removed the Type a command palette; every tool stays visible in the menu.</li>
@@ -352,6 +390,15 @@
       </ul>
 
       <h2 id="pic2webp" data-i18n="changelog.h2.8"> Rocktier Pic2WebP</h2>
+            <p class="card-note">2026-12-09 · v1.10.9</p>
+      <ul>
+        <li>Fixed: the window title no longer overlaps the quality and format controls when the window is not maximised.</li>
+        <li>Fixed: switching the language now refreshes the footer path and status line immediately.</li>
+        <li>Fixed: the width and height fields are wide enough to show their values.</li>
+        <li>Changed: the smallest window is 960×540 so the title bar and footer keep their distance.</li>
+        <li>Fixed: choosing AVIF together with lossless now explains the fallback to high quality instead of changing it silently.</li>
+        <li>Interface: the native menu's built-in items follow your chosen language.</li>
+      </ul>
             <p class="card-note">2026-12-08 · v1.10.8</p>
       <ul>
         <li>Profile and format choices are now flat segmented buttons instead of native drop-downs; all options stay visible on one screen.</li>
@@ -401,6 +448,12 @@
       </ul>
 
       <h2 id="compressor" data-i18n="changelog.h2.9"> Rocktier Compressor</h2>
+            <p class="card-note">2026-12-09 · v0.1.23</p>
+      <ul>
+        <li>Fixed: per-file errors and batch completion lines are translated; the Chinese interface no longer shows English sentences.</li>
+        <li>Fixed: the expired-licence message is localized.</li>
+        <li>Interface: the native menu's built-in items follow your chosen language.</li>
+      </ul>
             <p class="card-note">2026-12-08 · v0.1.22</p>
       <ul>
         <li>Removed the Type a command palette; every tool stays visible in the menu.</li>
