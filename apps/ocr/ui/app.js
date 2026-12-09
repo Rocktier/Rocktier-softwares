@@ -690,8 +690,8 @@ el("copy").addEventListener("click", async () => {
   try {
     const s = await invoke("ocr_export_txt", {});
     await copyToClipboard(s.text);
-    log(t('copied', s.chars));
-    el("status").textContent = t('copied', s.chars);
+    log(t('copied', { n: s.chars }));
+    el("status").textContent = t('copied', { n: s.chars });
   } catch (err) {
     log(t('copyFailed') + errMsg(err));
     el("status").textContent = t('failed') + errMsg(err);

@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/errorText.test.mjs tests/otd.test.mjs tests/licenseGate.test.mjs",
+    "test": "node --test tests/errorText.test.mjs tests/otd.test.mjs tests/licenseGate.test.mjs tests/lockedLanguageMenu.test.mjs",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",

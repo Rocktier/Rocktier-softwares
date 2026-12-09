@@ -43,17 +43,17 @@ test("Editor：到期时在正文上方渲染提示条（licenseExpired prop）"
   );
 });
 
-test("AppShell：把许可状态传进编辑器，并响应菜单「切换语言」", () => {
+test("AppShell：把许可状态传进编辑器；语言监听在常驻 App.tsx", () => {
   const src = read("src/components/AppShell.tsx");
   assert.match(
     src,
     /licenseExpired=\{license\?\.status === "expired"\}/,
     "AppShell 必须把 expired 状态传给 Editor",
   );
-  assert.match(src, /MENU_TOGGLE_LANGUAGE = "toggle-lang"/, "缺菜单项 id 常量");
-  assert.match(src, /listen\(`menu:\$\{MENU_TOGGLE_LANGUAGE\}`/, "缺 toggle-lang 监听");
+  const app = read("src/App.tsx");
+  assert.match(app, /listen\(`menu:\$\{MENU_TOGGLE_LANGUAGE\}`/, "缺 toggle-lang 监听（锁屏页也要能切）");
   assert.match(
-    src,
+    app,
     /changeLocale\(locale === "en-US" \? "zh-CN" : "en-US"\)/,
     "菜单切换必须调用 changeLocale 做 en/zh 对切",
   );

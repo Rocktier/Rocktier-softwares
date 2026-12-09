@@ -10,7 +10,6 @@ import SearchView from "./SearchView";
 import Settings from "./Settings";
 import Timeline from "./Timeline";
 import { todayISO } from "../utils/date";
-import { useTranslation } from "../hooks/useTranslation";
 import {
   licenseStatus,
   onLicenseExpired,
@@ -20,9 +19,6 @@ import {
 
 type View = "today" | "calendar" | "timeline" | "search" | "settings";
 
-/** Rust 侧菜单项 id（menu.rs `toggle-lang`）。事件名 = `menu:` + id。 */
-const MENU_TOGGLE_LANGUAGE = "toggle-lang";
-
 /** 打包时写死，与 tag 同源 —— 不会出现系统里装着新版本而代码里写着旧版本的错位。 */
 const APP_VERSION = currentVersion();
 
@@ -31,7 +27,6 @@ interface Props {
 }
 
 export default function AppShell({ onLock }: Props) {
-  const { locale, changeLocale } = useTranslation();
   const [view, setView] = useState<View>("today");
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [sidebarVisible, setSidebarVisible] = useState(true);
@@ -131,17 +126,9 @@ export default function AppShell({ onLock }: Props) {
     };
   }, [onLock]);
 
-  // Switch UI language from menu bar (View → Switch Language)：与设置页地球
-  // 图标同一入口（changeLocale 会重建菜单 + 通知全应用重渲染）。
-  // 常量同时是 Rust 侧菜单项 id：family 闸门按字面量核对「建了菜单就有处理」。
-  useEffect(() => {
-    const unlisten = listen(`menu:${MENU_TOGGLE_LANGUAGE}`, () => {
-      changeLocale(locale === "en-US" ? "zh-CN" : "en-US");
-    });
-    return () => {
-      unlisten.then((f) => f()).catch(() => {});
-    };
-  }, [changeLocale, locale]);
+  // Switch UI language from menu bar (View → Switch Language) 的监听在
+  // App.tsx 的 AppInner（常驻，锁屏页也能切换）；这里不再重复挂，
+  // 否则一次点击会连切两次语言。
 
   // Check for updates from menu bar (Help → 检查更新)：点击才联网
   useEffect(() => {
