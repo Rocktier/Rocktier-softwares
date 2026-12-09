@@ -91,7 +91,7 @@
         <a class="btn" href="#download" data-i18n="cp.ctaDl">Download</a>
       </div>
         <figure class="hero-visual">
-          <img src="/assets/showcase/cmp-results.webp" width="670" height="314" alt="Rocktier Compressor after compressing seven files, with before and after sizes" fetchpriority="high">
+          <img src="/assets/showcase/cmp-results.webp" width="956" height="306" alt="Rocktier Compressor after compressing five files, with before and after sizes" fetchpriority="high">
         </figure>
     </div>
   </section>
@@ -116,25 +116,25 @@
       <!-- reel:start -->
       <div class="sec-head">
         <h2 class="sec-title" data-i18n="reel.title">Details, not mockups.</h2>
-        <p data-i18n="reel.sub">Every image here is the shipping build with callouts drawn on it, shown close to the size it renders on your screen.</p>
+        <p data-i18n="reel.sub">Every image here is the shipping build. A soft spotlight dims the rest of the window; nothing is drawn over the interface.</p>
       </div>
-      <div class="reel" data-reel style="--reel-h:314px;--reel-w:670">
+      <div class="reel" data-reel style="--reel-h:643px;--reel-w:956">
         <div class="reel-main">
           <div class="reel-stage">
             <div class="reel-stack">
-              <figure class="reel-panel is-on" role="tabpanel" id="compressor-p1" aria-labelledby="compressor-t1" aria-hidden="false" style="--pw:670;--ph:314">
+              <figure class="reel-panel is-on" role="tabpanel" id="compressor-p1" aria-labelledby="compressor-t1" aria-hidden="false" style="--pw:956;--ph:306">
                 <div class="reel-frame">
-                  <img src="assets/showcase/cmp-results.webp" width="670" height="314" alt="Four files in Rocktier Compressor after a run: each row shows the original size, a progress bar, the new size, the percentage saved and a status of compressed" loading="lazy" decoding="async">
+                  <img src="assets/showcase/cmp-results.webp" width="956" height="306" alt="Five files in Rocktier Compressor after a run: each row shows the original size, a bar, the new size, the percentage saved and a status of compressed" loading="lazy" decoding="async">
                 </div>
                 <figcaption class="reel-cap">
                   <span class="reel-cap-no">01 / 02</span>
-                  <b data-i18n="reel.compressor.1">Four files, four verdicts</b>
-                  <p data-i18n="reel.compressor.1b">2.0 MB to 363 KB, 651 KB to 217 KB, 286 KB to 109 KB, 604 KB to 216 KB: two point seven megabytes saved, 77 percent off in total.</p>
+                  <b data-i18n="reel.compressor.1">Five files, five verdicts</b>
+                  <p data-i18n="reel.compressor.1b">1.8 MB to 168 KB, 755 KB to 94 KB, 896 KB to 187 KB, 304 KB to 80 KB and 796 KB to 172 KB: 4.5 MB down to 701 KB, 85 percent off in one run.</p>
                 </figcaption>
               </figure>
-              <figure class="reel-panel" role="tabpanel" id="compressor-p2" aria-labelledby="compressor-t2" aria-hidden="true" style="--pw:255;--ph:304">
+              <figure class="reel-panel" role="tabpanel" id="compressor-p2" aria-labelledby="compressor-t2" aria-hidden="true" style="--pw:306;--ph:643">
                 <div class="reel-frame">
-                  <img src="assets/showcase/cmp-profiles.webp" width="255" height="304" alt="The profile panel: a three-step quality control, a row of target size buttons from 1 to 25 MB, and a metadata switch set to strip" loading="lazy" decoding="async">
+                  <img src="assets/showcase/cmp-profiles.webp" width="306" height="643" alt="The profile panel: a row of profiles from default to maximum, a quality control, target size buttons from 1 to 25 MB and a metadata switch set to strip" loading="lazy" decoding="async">
                 </div>
                 <figcaption class="reel-cap">
                   <span class="reel-cap-no">02 / 02</span>
@@ -148,7 +148,7 @@
         <div class="reel-tabs" role="tablist" aria-orientation="vertical" aria-label="Screenshot details">
           <button class="reel-tab" type="button" role="tab" id="compressor-t1" aria-controls="compressor-p1" aria-selected="true" tabindex="0">
             <span class="reel-no">01</span>
-            <span class="reel-label" data-i18n="reel.compressor.1">Four files, four verdicts</span>
+            <span class="reel-label" data-i18n="reel.compressor.1">Five files, five verdicts</span>
             <span class="reel-fill" aria-hidden="true"></span>
           </button>
           <button class="reel-tab" type="button" role="tab" id="compressor-t2" aria-controls="compressor-p2" aria-selected="false" tabindex="-1">
@@ -185,6 +185,7 @@
         <a class="btn dl ghost" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="compressor" data-platform="mac" title="Download for macOS" data-i18n="dl.mac">macOS</a>
         <a class="dl-intel" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="compressor" hidden data-i18n="dl.macIntel">Intel Mac (x86_64)</a>
       </div>
+      <p class="dl-safety" data-i18n="dl.smartscreen">Windows: no commercial code signing. On SmartScreen choose "More info", then "Run anyway", and verify SHA-256 at /verify.</p>
       <p class="note center" data-i18n="dl.checksums">Checksums and release notes are on the GitHub release page.</p>
     </div>
   </section>
@@ -279,15 +280,6 @@
     </nav>
   </div>
 </footer>
-
-<div class="consent" id="consent" role="region" aria-live="polite" aria-label="Storage consent">
-  <p class="consent-text" data-i18n="consent.text">We only store your theme preference on this device. No tracking, no analytics.</p>
-  <div class="consent-actions">
-    <a class="consent-link" href="/privacy" data-i18n="consent.learn">Privacy</a>
-    <button class="btn" id="consentAccept" type="button" data-i18n="consent.accept">Accept</button>
-    <button class="btn ghost" id="consentDecline" type="button" data-i18n="consent.decline">Decline</button>
-  </div>
-</div>
 
 <script src="js/main.js"></script>
 <script src="js/reel.js"></script>

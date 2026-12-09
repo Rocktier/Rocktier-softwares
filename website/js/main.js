@@ -4,39 +4,16 @@
   /* Language is owned by js/i18n.js (8 locales: en/zh/ja/ko/de/es/pt/ar).
      The 2026-09-13 English-only decision and its removed zh dictionary were
      reversed on 2026-10-09 when all 8 locales shipped. This file owns only
-     theme and consent; HTML remains the source of copy. */
+     theme; HTML remains the source of copy. */
   /* 2026-11-19 起与家族其余产品同键：rocktier.theme（旧键 rocktier-theme 仅读取回落）。 */
   var THEME = "rocktier.theme";
   var THEME_LEGACY = "rocktier-theme";
-  var CONSENT = "rocktier-consent";
 
-  /* Consent: store the decision itself (strictly necessary to avoid re-prompting). */
-  function consentGiven(){ return getStore(CONSENT) === "accepted"; }
-
+  /* 主题偏好是纯功能性存储（用户在站内的显示设置），与家族应用同一口径：
+   * 无需同意横幅，直接存 localStorage。/privacy 已如实说明。 */
   function getStore(key){ try{ return localStorage.getItem(key); }catch(e){ return null; } }
   function setStore(key, val){
-    /* Only persist preferences across sessions when consent was accepted.
-       The consent flag itself is always stored (strictly necessary).
-
-       2026-10-11: when consent is absent the preference now falls back to
-       sessionStorage instead of being dropped. The old "return" meant a user
-       who picked dark / Chinese and declined consent was silently reset on the
-       next visit. /privacy promises preferences are only persisted with
-       consent, so localStorage must stay gated -- but throwing away the current
-       session too trades a compliance posture for user frustration.
-       sessionStorage dies with the tab, so it does not cross sessions. */
-    if(key !== CONSENT && !consentGiven()){
-      try{ sessionStorage.setItem(key, val); }catch(e){}
-      return;
-    }
     try{ localStorage.setItem(key, val); }catch(e){}
-  }
-  /* Read order matters: a consented preference must always beat an
-     un-consented session preference. */
-  function readStore(key){
-    var v = getStore(key);
-    if (v !== null) return v;
-    try{ var s = sessionStorage.getItem(key); return s === null ? null : s; }catch(e){ return null; }
   }
 
   /* Resolve the newest release asset per platform and deep-link the download
@@ -229,9 +206,8 @@
       if (want && marks[i].getAttribute("src") !== want) marks[i].setAttribute("src", want);
     }
   }
-  /* 2026-11-19 起与家族应用同规：两态手动切换，默认深色（不再跟随系统）。
-     无同意时偏好只存 sessionStorage，本会话内仍然生效。 */
-  var theme = readStore(THEME) || readStore(THEME_LEGACY) || "dark";
+  /* 2026-11-19 起与家族应用同规：两态手动切换，默认深色（不再跟随系统）。 */
+  var theme = getStore(THEME) || getStore(THEME_LEGACY) || "dark";
   applyTheme(theme);
   var themeBtn = document.getElementById("themeBtn");
   if(themeBtn) themeBtn.addEventListener("click", function(){
@@ -268,26 +244,6 @@
       menuPanel.classList.remove("open");
       menuBtn.setAttribute("aria-expanded","false");
       menuBtn.focus();
-    });
-  }
-
-  /* Consent banner */
-  var banner = document.getElementById("consent");
-  if(banner){
-    if(getStore(CONSENT)) banner.classList.add("hidden");
-    var acceptBtn = document.getElementById("consentAccept");
-    var declineBtn = document.getElementById("consentDecline");
-    function hideBanner(){ banner.classList.add("hidden"); }
-    if(acceptBtn) acceptBtn.addEventListener("click", function(){
-      setStore(CONSENT, "accepted");
-      /* persist current preferences now that consent is given */
-      setStore(THEME, document.documentElement.getAttribute("data-theme"));
-      hideBanner();
-    });
-    if(declineBtn) declineBtn.addEventListener("click", function(){
-      /* store the decline decision (strictly necessary); do NOT persist preferences */
-      try{ localStorage.setItem(CONSENT, "declined"); }catch(e){}
-      hideBanner();
     });
   }
 

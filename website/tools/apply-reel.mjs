@@ -4,7 +4,7 @@
  * 一次性改写脚本（跑完就把结果当源文件维护），与 apply-buy-blocks.mjs 同一路数：
  * 站点没有构建步骤，所以结构只能由脚本落进 HTML，而不是在构建时拼出来。
  *
- * 图片来源：Windows 真机 CDP 抓屏 + 标注（统一红/琥珀标注规范，见 HANDOFF 阶段 346），
+ * 图片来源：Windows 真机 CDP 抓屏 + 标注（柔和聚光灯 Spotlight + 外部标题带规范，见 HANDOFF 阶段 346），
  * 直接以 2 倍像素写入 assets/showcase/*.webp；尺寸表 assets/showcase/manifest.json。
  * 这里只负责「把已经带标注的图排进页面」，不碰图片本身。
  *
@@ -34,15 +34,15 @@ const PRODUCTS = {
         "A page, not a canvas",
         "Real text: click anywhere and drag to select it. Nothing is wrapped in an image, so nothing re-flows when you copy it out."],
       ["pdf-tools",
-        "The tools list in the right panel: compress, password protection, fill form, to Markdown, page numbers",
-        "Five operations, one column",
-        "Compress, password, forms, page numbers, Markdown. One list on the right, always in the same order, never a menu tree."],
+        "The tools list in the right panel: compress, password protection, fill form, to Markdown, page numbers, to images and images to PDF",
+        "Seven tools, one column",
+        "Compress, password, forms, page numbers, Markdown, images in and out. Seven tools in one list on the right, always in the same order."],
       ["pdf-sign",
         "The digital signature dialog: a flat certificate list, signer fields, and a place and sign locally button",
         "Signed on this machine",
         "Sign and verify inside the document. Both routines run on your device, so the file never leaves it."],
       ["pdf-compress",
-        "The Compress PDF dialog with three quality options, balanced selected, a choose output button and cancel and compress buttons",
+        "The Compress PDF dialog: three quality options with their trade offs, balanced selected",
         "Compress to a size you choose",
         "Smallest, balanced or archive quality, and a destination you pick. The original file is never modified."]
     ]
@@ -66,13 +66,13 @@ const PRODUCTS = {
   pic2webp: {
     stops: [
       ["webp-saving",
-        "Five converted photos in a grid, each carrying a minus 32 to minus 62 percent badge and a line reading old size to new size",
+        "Five converted photos in a grid, each carrying a minus 66 to minus 77 percent badge and a line reading old size to new size",
         "The saving, per file",
-        "Five photos, five answers: minus 32 to 62 percent, with the old and new weight on every card."],
+        "Five photos, five answers: minus 66 to 77 percent, with the old and new weight on every card."],
       ["webp-detail",
-        "Two converted cards close up: harbour.jpg went from 2.0 MB to 818.7 KB, a 60 percent saving",
+        "Two converted cards close up: harbour.jpg went from 1.8 MB to 461.6 KB, a 75 percent saving",
         "One card, measured",
-        "2.0 MB down to 819 KB. The badge and the line under the file name carry the same number."]
+        "1.8 MB down to 462 KB. The badge and the line under the file name carry the same number."]
     ]
   },
   ocr: {
@@ -82,7 +82,7 @@ const PRODUCTS = {
         "One file, three formats",
         "A scan or a single image, PDF, PNG or JPG. Pages that already carry text are skipped and never overwritten."],
       ["ocr-result",
-        "The OCR result panel with counters: pages 1, recognised 1, skipped 0, lines 32, 4.2 seconds, and export buttons for PDF, Word, text and copy",
+        "The OCR result panel with counters: pages 1, recognised 1, skipped 0, lines 7, 865 milliseconds, and export buttons for PDF, Word, text and copy",
         "The result, counted",
         "Pages, recognised, skipped, lines. Nothing is written to disk until you export."]
     ]
@@ -90,13 +90,13 @@ const PRODUCTS = {
   "cad-viewer": {
     stops: [
       ["cad-plan",
-        "A floor plan in Rocktier CAD Viewer with room names, floor areas and door swings drawn to scale",
+        "A floor plan in Rocktier CAD Viewer with room names, wall dimensions and door swings drawn to scale",
         "Drawn to scale, still readable",
-        "Room names, floor areas and dimensions come through the DXF intact. No AutoCAD, no conversion step."],
+        "Room names, wall dimensions and door swings come through the DXF intact. No AutoCAD, no conversion step."],
       ["cad-layers",
-        "The layers panel: named drawing layers, each with the colour chip it was drawn in and a visibility toggle",
-        "Layers, named and coloured",
-        "Every layer in the file, with the colour it was drawn in and its own visibility toggle."]
+        "The layers panel: named drawing layers, each with its own visibility toggle",
+        "Layers, named and toggled",
+        "Every layer in the file, listed in the order it was drawn, each with its own visibility toggle."]
     ]
   },
   write: {
@@ -110,7 +110,7 @@ const PRODUCTS = {
         "Rich, edit, preview",
         "Format in rich mode, fix the source in edit mode, read the typeset page in preview. Compare puts two of them side by side."],
       ["wr-chapters",
-        "The chapters panel listing six headings with their word counts",
+        "The chapters panel listing five chapters with their word counts",
         "Headings become chapters",
         "Headings become chapters with a word count. Click a line and the cursor goes there: nothing to maintain."]
     ]
@@ -118,11 +118,11 @@ const PRODUCTS = {
   compressor: {
     stops: [
       ["cmp-results",
-        "Four files in Rocktier Compressor after a run: each row shows the original size, a progress bar, the new size, the percentage saved and a status of compressed",
-        "Four files, four verdicts",
-        "2.0 MB to 363 KB, 651 KB to 217 KB, 286 KB to 109 KB, 604 KB to 216 KB: two point seven megabytes saved, 77 percent off in total."],
+        "Five files in Rocktier Compressor after a run: each row shows the original size, a bar, the new size, the percentage saved and a status of compressed",
+        "Five files, five verdicts",
+        "1.8 MB to 168 KB, 755 KB to 94 KB, 896 KB to 187 KB, 304 KB to 80 KB and 796 KB to 172 KB: 4.5 MB down to 701 KB, 85 percent off in one run."],
       ["cmp-profiles",
-        "The profile panel: a three-step quality control, a row of target size buttons from 1 to 25 MB, and a metadata switch set to strip",
+        "The profile panel: a row of profiles from default to maximum, a quality control, target size buttons from 1 to 25 MB and a metadata switch set to strip",
         "A profile, not a set of sliders",
         "Pick a quality and a target size and the encoder tunes itself to hit it. Metadata is stripped after one confirmation, never silently."]
     ]
@@ -138,15 +138,15 @@ const PRODUCTS = {
         "One password, and that is all",
         "Nothing opens without it. What sits on the disk is ciphertext, and this window is the only door."],
       ["jr-page",
-        "Today's journal page with the date, a row of mood faces, a title, a formatting toolbar and two paragraphs of text",
+        "Today's journal page with the date, a row of mood faces, a title, a formatting toolbar and three paragraphs of text",
         "The day is already dated",
         "Open it and today is there, with the mood row if you want it. One toolbar, one page, nothing else in the way."],
       ["jr-timeline",
-        "The timeline view listing eight entries by date with their titles and word counts",
+        "The timeline view listing three entries by date with their titles and word counts",
         "Every day you wrote",
         "Newest first, each with its word count. Click a line and you are back in that evening."],
       ["jr-search",
-        "The search view with the word frost typed in, one matching entry listed, and a note that title and content search is local only",
+        "The search view with the word harbour typed in, one matching entry listed, and a note that title and content search is local only",
         "Search inside the ciphertext",
         "Titles and bodies both, matched on your machine. Small vaults answer instantly; larger ones decrypt in memory as they go."]
     ]
@@ -203,7 +203,7 @@ function render(page, { stops }) {
       ${START}
       <div class="sec-head">
         <h2 class="sec-title" data-i18n="reel.title">Details, not mockups.</h2>
-        <p data-i18n="reel.sub">Every image here is the shipping build with callouts drawn on it, shown close to the size it renders on your screen.</p>
+        <p data-i18n="reel.sub">Every image here is the shipping build. A soft spotlight dims the rest of the window; nothing is drawn over the interface.</p>
       </div>
       <div class="reel" data-reel style="--reel-h:${rowH}px;--reel-w:${colW}">
         <div class="reel-main">

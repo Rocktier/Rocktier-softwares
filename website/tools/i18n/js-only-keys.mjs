@@ -17,7 +17,6 @@ export const JS_ONLY_KEYS = [
   "ui.nav",
   "ui.mobileNav",
   "ui.theme",
-  "ui.consent",
   "ui.language",
   "ui.dl",
 ];

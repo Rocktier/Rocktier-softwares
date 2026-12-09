@@ -95,7 +95,7 @@
         <a class="btn" href="#download" data-i18n="cad.ctaDl">Download</a>
       </div>
         <figure class="hero-visual">
-          <img src="/assets/showcase/cad-plan.webp" width="810" height="450" alt="A floor plan in Rocktier CAD Viewer with room labels and dimensions" fetchpriority="high">
+          <img src="/assets/showcase/cad-plan.webp" width="956" height="697" alt="A floor plan in Rocktier CAD Viewer with room labels and dimensions" fetchpriority="high">
         </figure>
     </div>
   </section>
@@ -120,30 +120,30 @@
       <!-- reel:start -->
       <div class="sec-head">
         <h2 class="sec-title" data-i18n="reel.title">Details, not mockups.</h2>
-        <p data-i18n="reel.sub">Every image here is the shipping build with callouts drawn on it, shown close to the size it renders on your screen.</p>
+        <p data-i18n="reel.sub">Every image here is the shipping build. A soft spotlight dims the rest of the window; nothing is drawn over the interface.</p>
       </div>
-      <div class="reel" data-reel style="--reel-h:450px;--reel-w:810">
+      <div class="reel" data-reel style="--reel-h:697px;--reel-w:956">
         <div class="reel-main">
           <div class="reel-stage">
             <div class="reel-stack">
-              <figure class="reel-panel is-on" role="tabpanel" id="cad-viewer-p1" aria-labelledby="cad-viewer-t1" aria-hidden="false" style="--pw:810;--ph:450">
+              <figure class="reel-panel is-on" role="tabpanel" id="cad-viewer-p1" aria-labelledby="cad-viewer-t1" aria-hidden="false" style="--pw:956;--ph:697">
                 <div class="reel-frame">
-                  <img src="assets/showcase/cad-plan.webp" width="810" height="450" alt="A floor plan in Rocktier CAD Viewer with room names, floor areas and door swings drawn to scale" loading="lazy" decoding="async">
+                  <img src="assets/showcase/cad-plan.webp" width="956" height="697" alt="A floor plan in Rocktier CAD Viewer with room names, wall dimensions and door swings drawn to scale" loading="lazy" decoding="async">
                 </div>
                 <figcaption class="reel-cap">
                   <span class="reel-cap-no">01 / 02</span>
                   <b data-i18n="reel.cad-viewer.1">Drawn to scale, still readable</b>
-                  <p data-i18n="reel.cad-viewer.1b">Room names, floor areas and dimensions come through the DXF intact. No AutoCAD, no conversion step.</p>
+                  <p data-i18n="reel.cad-viewer.1b">Room names, wall dimensions and door swings come through the DXF intact. No AutoCAD, no conversion step.</p>
                 </figcaption>
               </figure>
-              <figure class="reel-panel" role="tabpanel" id="cad-viewer-p2" aria-labelledby="cad-viewer-t2" aria-hidden="true" style="--pw:264;--ph:440">
+              <figure class="reel-panel" role="tabpanel" id="cad-viewer-p2" aria-labelledby="cad-viewer-t2" aria-hidden="true" style="--pw:296;--ph:420">
                 <div class="reel-frame">
-                  <img src="assets/showcase/cad-layers.webp" width="264" height="440" alt="The layers panel: named drawing layers, each with the colour chip it was drawn in and a visibility toggle" loading="lazy" decoding="async">
+                  <img src="assets/showcase/cad-layers.webp" width="296" height="420" alt="The layers panel: named drawing layers, each with its own visibility toggle" loading="lazy" decoding="async">
                 </div>
                 <figcaption class="reel-cap">
                   <span class="reel-cap-no">02 / 02</span>
-                  <b data-i18n="reel.cad-viewer.2">Layers, named and coloured</b>
-                  <p data-i18n="reel.cad-viewer.2b">Every layer in the file, with the colour it was drawn in and its own visibility toggle.</p>
+                  <b data-i18n="reel.cad-viewer.2">Layers, named and toggled</b>
+                  <p data-i18n="reel.cad-viewer.2b">Every layer in the file, listed in the order it was drawn, each with its own visibility toggle.</p>
                 </figcaption>
               </figure>
             </div>
@@ -157,7 +157,7 @@
           </button>
           <button class="reel-tab" type="button" role="tab" id="cad-viewer-t2" aria-controls="cad-viewer-p2" aria-selected="false" tabindex="-1">
             <span class="reel-no">02</span>
-            <span class="reel-label" data-i18n="reel.cad-viewer.2">Layers, named and coloured</span>
+            <span class="reel-label" data-i18n="reel.cad-viewer.2">Layers, named and toggled</span>
             <span class="reel-fill" aria-hidden="true"></span>
           </button>
         </div>
@@ -187,6 +187,7 @@
         <a class="btn dl ghost" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="cad-viewer" data-platform="mac" title="Download for macOS" data-i18n="dl.mac">macOS</a>
         <a class="dl-intel" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="cad-viewer" hidden data-i18n="dl.macIntel">Intel Mac (x86_64)</a>
       </div>
+      <p class="dl-safety" data-i18n="dl.smartscreen">Windows: no commercial code signing. On SmartScreen choose "More info", then "Run anyway", and verify SHA-256 at /verify.</p>
       <p class="note center" data-i18n="p.line">One-time $14.99 per app, or $29.99 for the whole family. No subscription.</p>
       <p class="note center" data-i18n="dl.checksums">Checksums and release notes are on the GitHub release page.</p>
     </div>
@@ -287,15 +288,6 @@
     </nav>
   </div>
 </footer>
-
-<div class="consent" id="consent" role="region" aria-live="polite" aria-label="Storage consent">
-  <p class="consent-text" data-i18n="consent.text">We only store your theme preference on this device. No tracking, no analytics.</p>
-  <div class="consent-actions">
-    <a class="consent-link" href="/privacy" data-i18n="consent.learn">Privacy</a>
-    <button class="btn" id="consentAccept" type="button" data-i18n="consent.accept">Accept</button>
-    <button class="btn ghost" id="consentDecline" type="button" data-i18n="consent.decline">Decline</button>
-  </div>
-</div>
 
 <script src="js/main.js"></script>
 <script src="js/reel.js"></script>

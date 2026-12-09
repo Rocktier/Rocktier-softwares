@@ -280,6 +280,12 @@ body{font-family:var(--font);color:var(--text);line-height:var(--lh);-webkit-fon
 /* 上面隔着卡片网格时，按一整档分开，别让脚注黏在卡片上。
    本条必须写在 .note + .note **之后**（同上：靠顺序取胜，别挪）。 */
 .note.loose{margin-block-start:var(--s5)}
+/* SmartScreen 防流失提示（阶段 346）：Windows 永久不做商业签名，
+   下载按钮正下方直接给出温和指引，比正文注释更显眼但不成横幅。 */
+/* 小字注释里的行内链接（沿用小尺寸下划线样式，不再依附同意条） */
+.consent-link{display:inline-flex;align-items:center;min-height:1.5rem;color:var(--text2);font-size:.85rem;text-decoration:underline;text-underline-offset:2px}
+.consent-link:hover{color:var(--text)}
+.dl-safety{margin:var(--s3) auto 0;max-width:40rem;padding:.5rem .95rem;border:1px solid var(--glass-hairline);border-radius:12px;background:var(--glass-pill-a);color:var(--text2);font-size:.85rem;line-height:1.55;text-align:center;text-wrap:pretty}
 
 /* C 型文档页（changelog / privacy / terms / refund-policy 等）：
    标题左对齐，与下方 640 正文列**同一条左边界**（168）。
@@ -596,22 +602,6 @@ h1.sec-title{margin:0 0 var(--s4);max-width:var(--col);text-wrap:balance;line-br
 .facts th{color:var(--text3);font-family:var(--mono);font-size:.72rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;width:9rem}
 .facts tr:last-child th,.facts tr:last-child td{border-bottom:none}
 
-/* consent banner (ePrivacy / GDPR storage notice) */
-/* consent = Lenso float：无遮罩托底的浮层，alpha ≥ .90 保证文字不被背后内容吃掉 */
-.consent{position:fixed;left:var(--s4);right:var(--s4);bottom:var(--s4);z-index:100;display:flex;flex-wrap:wrap;gap:var(--s3);align-items:center;justify-content:space-between;
-  background:linear-gradient(180deg,var(--glass-float-a),var(--glass-float-b));border:1px solid var(--glass-hairline);border-radius:var(--glass-radius);padding:var(--s3) var(--s4);
-  box-shadow:var(--glass-shadow);-webkit-backdrop-filter:blur(24px) saturate(var(--glass-saturate));backdrop-filter:blur(24px) saturate(var(--glass-saturate));max-width:var(--maxw);margin:0 auto}
-.consent.hidden{display:none}
-.consent-text{color:var(--text2);font-size:.9rem;line-height:1.5;flex:1 1 20rem;margin:0}
-.consent-actions{display:flex;gap:.6rem;align-items:center;flex-shrink:0}
-.consent-link{display:inline-flex;align-items:center;min-height:1.5rem;color:var(--text2);font-size:.85rem;text-decoration:underline;text-underline-offset:2px}
-.consent-link:hover{color:var(--text)}
-@media (max-width:480px){.consent{left:var(--s3);right:var(--s3);bottom:var(--s3)}}
-/* 同一条固定悬浮在底部，会直接盖住定价卡与更新日志的最后一段；
-   390 首屏还正好压在 .buy-consent 上。同意条在场时给正文让出 8rem。
-   用 :has() 而不是 JS 加类：条子隐藏后内边距必须自动收回。 */
-body:has(#consent:not(.hidden)){padding-block-end:8rem}
-
 /* product pages */
 .dl-center{justify-content:center;gap:var(--s3);flex-wrap:wrap}
 .dl-center .btn.dl{min-width:160px;padding:.8rem 1.6rem;font-size:.9rem}
@@ -803,6 +793,10 @@ body:has(#consent:not(.hidden)){padding-block-end:8rem}
   transition:opacity .7s var(--ease),transform .9s var(--ease)}
 @media (max-width:960px){
   .reel{grid-template-columns:minmax(0,1fr);display:flex;flex-direction:column;gap:0}
+  /* 面板全叠在同一格里（grid-area 1/1），行高被最高的一张撑死。
+     窄屏图片统一缩到栏宽，短图下面就会露出一大块空台，所以这里放弃
+     叠放过渡：只渲染当前一张，舞台高度跟着当前图走。 */
+  .reel-panel:not(.is-on){display:none}
   /* 窄屏把目录提到图上面：点一项，图就在下面，不用往回找。 */
   .reel-tabs{order:-1;display:flex;overflow-x:auto;border-top:0;border-bottom:1px solid var(--border);
     margin-bottom:var(--s3);scrollbar-width:none;-webkit-overflow-scrolling:touch}

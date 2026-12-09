@@ -6,11 +6,10 @@
  *   · 默认 `en`、followSystemLocale=true
  *   · 2 门：en / zh（2026-10-13 起；原 8 门的非中英为未审校机翻基线，已按裁定移除）
  *
- * ── 与产品端的一个实质差异：同意门 ──
+ * ── 偏好持久化 ──
  *
- * js/main.js 的 setStore() 对**非 CONSENT 键直接 return** -- 用户没点同意
- * 就不落盘任何偏好（GDPR 口径：偏好本身也是数据）。语言偏好必须走同一条路，
- * 否则「未同意却存了语言」就是个不一致点，会被审出。
+ * 与主题同规：语言偏好属功能性存储，直接落 localStorage、无需同意横幅
+ * （/privacy 已如实说明）。
  *
  * ── 为什么要单独的 lookup 表 ──
  *
@@ -39,7 +38,6 @@
   "use strict";
 
   var STORAGE_KEY = "rocktier.lang";
-  var CONSENT_KEY = "rocktier-consent";
   var DEFAULT_LANG = "en";
 
   /* endonym = 语言自称。切换器上显示母语名，
@@ -94,7 +92,6 @@
        名称一变，读屏用户开合一次就发现按钮换了名字，而 aria-expanded 本来就会被播报。 */
     set("#menuBtn",   "nav.menu",     "Menu");
     set("#themeBtn",  "ui.theme",     "Toggle light or dark theme");
-    set(".consent",   "ui.consent",   "Storage consent");
     set("#langSelect",       "ui.language", "Language");
     set("#langSelectMobile", "ui.language", "Language");
     labelDlGroups();
@@ -165,21 +162,8 @@
   function getStore(key) {
     try { return localStorage.getItem(key); } catch (e) { return null; }
   }
-  function readStore(key) {
-    var v = getStore(key);
-    if (v !== null) return v;
-    try { var s = sessionStorage.getItem(key); return s === null ? null : s; } catch (e) { return null; }
-  }
+  function readStore(key) { return getStore(key); }
   function setStore(key, val) {
-    /* 语言偏好与主题偏好同性质：未经同意不落**跨会话**存储。
-       2026-10-11：未同意时改为落 sessionStorage 而非直接丢弃，
-       与 main.js 的 setStore 行为对齐 -- 用户选了中文、拒绝同意，
-       至少本次会话不要再跳回英文。sessionStorage 关标签即失效，
-       与 privacy 页「偏好只在同意后持久化」的承诺不冲突。 */
-    if (getStore(CONSENT_KEY) !== "accepted") {
-      try { sessionStorage.setItem(key, val); } catch (e) {}
-      return;
-    }
     try { localStorage.setItem(key, val); } catch (e) {}
   }
 
