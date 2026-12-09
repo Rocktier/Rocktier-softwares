@@ -65,6 +65,10 @@ const ALLOWED_FOREIGN = [
      两个平台设施名（iCloud / CloudKit）、两个系统名（iOS / iPhone）。
      它们与 rocktier.com 上的写法一致，一律不译。 */
   "Deeplog", "StoreKit", "CloudKit", "iCloud", "iOS", "iPhone",
+  /* 2026-12-09 Longown 隐私页接入：产品名 Longown（大小写两种形态，
+     小写出现在 CloudKit 容器 iCloud.com.rocktier.longown 里）；
+     JSON 为导出格式、App Group 为 iOS 共享容器术语，均不译。 */
+  "Longown", "longown", "JSON", "App Group",
   /* Pro 是买断档位名（Deeplog Pro / Rocktier Pro），CSV 是导出格式 —— 
      与 DOCX / HTML 同一类，不译。 */
   "Pro", "CSV",

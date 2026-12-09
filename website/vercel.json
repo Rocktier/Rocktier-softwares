@@ -13,6 +13,10 @@
       "destination": "/privacy/deeplog.html"
     },
     {
+      "source": "/privacy/longown",
+      "destination": "/privacy/longown.html"
+    },
+    {
       "source": "/pricing",
       "destination": "/pricing.html"
     },
@@ -108,6 +112,11 @@
     {
       "source": "/privacy/deeplog.html",
       "destination": "/privacy/deeplog",
+      "permanent": true
+    },
+    {
+      "source": "/privacy/longown.html",
+      "destination": "/privacy/longown",
       "permanent": true
     },
     {

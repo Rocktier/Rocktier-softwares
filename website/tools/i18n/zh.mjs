@@ -878,6 +878,56 @@ export default {
   "deeplog.contactP2": "隐私问题、App Store 审核查询，或其他任何事：",
   "deeplog.back": "查看 Rocktier 家族其余产品的隐私政策 →",
 
+  /* ── Longown 隐私政策（/privacy/longown，2026-12-09 接入）── */
+  "longown.title": "Longown 隐私政策",
+  "longown.lead":
+    "你的物品清单只存在你的设备和你自己的私有 iCloud 里。我们不运行任何能读到它的服务器，也不收集你的任何信息。",
+  "longown.updated": "最后更新：2026 年 12 月 9 日。",
+  "longown.intro":
+    "Longown（每日成本追踪器）是 Rocktier 出品的一款 iOS 应用。这份政策逐条说明你用这款应用时数据到底发生了什么。一句话版本：你的物品清单只存在你的设备和你自己的私有 iCloud 里。我们不运行任何能读到它的服务器，也不收集你的任何信息。",
+  "longown.storeT": "Longown 存了什么，存在哪",
+  "longown.storeP": "Longown 把你创建的记录保存在你的设备上：",
+  "longown.storeItems":
+    "你的物品：名称、分类、购入价与币种、购入日期、状态（在用、退役、已卖出）、结束日期与卖出价、保修日期、备注、使用次数，以及追踪方式。",
+  "longown.storePhotos":
+    "可选照片：当你选择添加时，物品照片和收据照片各一张。照片在保存前会先压缩。",
+  "longown.storeIds": "你自己填写的可选标识：序列号和收据明细。",
+  "longown.storePrefs":
+    "你的偏好：主题、默认币种，以及用于绘制主屏幕小组件的那份小组件快照。",
+  "longown.storeL1":
+    "<strong>不开 iCloud</strong> 时，一切留在你 iPhone 上应用的本地存储里。删掉应用，数据就没了。别处没有副本。",
+  "longown.storeL2":
+    "<strong>开启 iCloud</strong> 时，同样的记录和照片会通过<strong>你自己的私有 iCloud 数据库</strong>（Apple CloudKit，容器 <code>iCloud.com.rocktier.longown</code>）同步。那是留给你自己的、在你 Apple 账号里的一块存储：我们读不到、搜不到，也无从知道它存在。存储由 Apple 提供，Rocktier 拿不到其中任何内容，也拿不到关于它的任何元数据。同步在后台自动进行；这是应用唯一会自行发起的网络活动，而且只跟 Apple 通信，永远不跟我们。",
+  "longown.photosT": "照片",
+  "longown.photosP":
+    "只有当你选择添加物品照片或收据照片时，Longown 才会申请照片访问权限。你选中的图片会保存在应用内（开启同步时也在你的私有 iCloud 里）。Longown 不会把照片上传到别处。系统权限弹窗是 Longown 唯一的访问请求，你可以拒绝；不授权照片，应用照常可用。",
+  "longown.collectP":
+    "什么都不收集。没有账号、姓名、邮箱、电话、位置、设备标识，没有使用统计、广告、崩溃上报，也没有任何第三方 SDK。Longown 里没有一行代码会跟 Rocktier 通信。",
+  "longown.purchaseT": "购买",
+  "longown.purchaseP":
+    "可选的 Longown Pro 升级是一次性买断，全程由 Apple 的 App Store（StoreKit）处理。你购买或恢复购买时，这笔交易由 Apple 按其隐私政策处理。一张签名收据留在你的设备上，用来解锁 Pro 功能。Rocktier 永远不会知道是谁买了什么，也没有任何授权服务器。",
+  "longown.exportT": "导出",
+  "longown.exportP":
+    "CSV 导出、JSON 备份和 PDF 物品清单报告都在你的设备上生成。除非你自己选择分享或保存到别处，文件不会离开你的设备，跟你处理其他任何文件一样。",
+  "longown.widgetT": "小组件",
+  "longown.widgetP":
+    "Longown 的主屏幕小组件读取的是应用写入设备共享容器（App Group）的一小份快照。小组件不会联系 Rocktier，也拿不到你的完整物品清单。",
+  "longown.notifyT": "通知",
+  "longown.notifyP": "1.0 版本的 Longown 不发送任何通知，也不申请通知权限。",
+  "longown.kidsP":
+    "Longown 不面向 13 岁以下儿童，也不会在知情的情况下收集任何人（包括儿童）的数据。你的、或者孩子的数据，我们手上一样都没有。",
+  "longown.rightsP":
+    "依据 GDPR（欧盟/英国）、CCPA/CPRA（加州）与中国的《个人信息保护法》，你有权访问、更正、删除和导出你的个人数据。由于 Rocktier 不收集任何个人数据，这些权利由设计本身满足：你的记录在你的设备和你自己的 iCloud 里，由你掌控。删掉应用会清掉本地副本；删掉应用的 iCloud 数据（或你的 iCloud 账号）会清掉同步副本。",
+  "longown.webP":
+    "如果你是经由 rocktier.com 来到这一页：网站本身不使用 Cookie、统计或广告，托管在 Vercel 上，Vercel 会按其自身的隐私政策保留标准服务器日志。",
+  "longown.changesP":
+    "变更会体现在上方的「最后更新」日期里。若改动重大，也会写进 App Store 的版本说明。",
+  "longown.contactT": "联系",
+  "longown.contactP1":
+    "Longown 由 Rocktier 发布，运营方为武汉汉阳 Rock 网络科技工作室，即上述处理活动（实际上：没有）的数据控制者。",
+  "longown.contactP2": "隐私问题、App Store 审核查询，或其他任何事：",
+  "longown.back": "查看 Rocktier 家族其余产品的隐私政策 →",
+
   /* ── 自己验证页（/verify，2026-11-30 新增）── */
   "verify.title": "自己验一遍",
   "verify.lead":
