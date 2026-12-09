@@ -354,6 +354,7 @@ fn build_app_menu(app: &AppHandle, lang: &str, has_doc: bool) -> tauri::Result<(
         )?,
     };
     app.set_menu(menu)?;
+    rocktier_core::window_outer_state!(app);
     Ok(())
 }
 

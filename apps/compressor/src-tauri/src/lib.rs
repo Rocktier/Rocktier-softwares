@@ -781,6 +781,7 @@ fn build_menu(app: tauri::AppHandle, lang: String) -> Result<(), String> {
     .map_err(|e| e.to_string())?;
 
     app.set_menu(menu).map_err(|e| e.to_string())?;
+    rocktier_core::window_outer_state!(app);
 
     // 注意：这里**不要**注册菜单事件监听。本函数会被反复调用（启动建一次 +
     // 前端挂载后按语言重建 + 每次切语言再重建），而 Tauri v2 的 on_menu_event

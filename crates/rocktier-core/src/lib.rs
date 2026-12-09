@@ -17,6 +17,121 @@
 pub mod menu_labels;
 pub mod trial;
 
+/// Windows 窗口尺寸校正（阶段 346 P2-2）。
+///
+/// `tauri-plugin-window-state` 记的是 **inner size**，Windows 原生菜单条又占掉
+/// 客户区一条高度，于是「最后一次手动调好的窗口」与下一次启动之间会出现
+/// 固定 20px 的偏差。这里改按 **outer size** 校正：启动建好菜单后，把 inner
+/// 尺寸补上 outer 的差值，两次启动的外框尺寸就对齐了。
+pub mod window_outer {
+    /// 返回 inner size 需要补的 `(dw, dh)`；无需校正时返回 `None`。
+    /// 差值超过 240px 视为换屏/缩放导致，不硬套。
+    pub fn restore_delta(saved_w: u32, saved_h: u32, outer_w: u32, outer_h: u32) -> Option<(i64, i64)> {
+        if saved_w == 0 || saved_h == 0 {
+            return None;
+        }
+        let dw = saved_w as i64 - outer_w as i64;
+        let dh = saved_h as i64 - outer_h as i64;
+        if dw == 0 && dh == 0 {
+            return None;
+        }
+        if dw.abs() > 240 || dh.abs() > 240 {
+            return None;
+        }
+        Some((dw, dh))
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::restore_delta;
+
+        #[test]
+        fn same_size_needs_no_correction() {
+            assert_eq!(restore_delta(1200, 800, 1200, 800), None);
+        }
+
+        #[test]
+        fn menu_height_is_added_back() {
+            assert_eq!(restore_delta(1200, 820, 1200, 800), Some((0, 20)));
+        }
+
+        #[test]
+        fn monitor_change_is_ignored() {
+            assert_eq!(restore_delta(1920, 1080, 1200, 800), None);
+        }
+
+        #[test]
+        fn missing_state_is_ignored() {
+            assert_eq!(restore_delta(0, 0, 1200, 800), None);
+        }
+    }
+}
+
+/// 在菜单建好之后调用一次：记录 outer size、登记退出前保存，
+/// 并按上次的 outer size 校正本次启动的 inner 尺寸。
+///
+/// 非 Windows 平台展开为空操作 —— 主窗口尺寸在 macOS 上由插件直接复原，
+/// 没有原生菜单占客户区的问题。各款在 `build_app_menu` / `build_menu` 的
+/// `set_menu` 之后调用一次即可；内部用 `Once` 防止语言切换重建菜单时重复校正。
+#[macro_export]
+macro_rules! window_outer_state {
+    ($app_handle:expr) => {{
+        #[cfg(target_os = "windows")]
+        {
+            use std::sync::Once;
+
+            fn state_path<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<std::path::PathBuf> {
+                use tauri::Manager as _;
+                app.path().app_config_dir().ok().map(|d| d.join(".window-outer"))
+            }
+
+            fn persist<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+                use tauri::Manager as _;
+                let Some(win) = app.get_webview_window("main") else { return; };
+                let Ok(outer) = win.outer_size() else { return; };
+                let Some(path) = state_path(app) else { return; };
+                if let Some(dir) = path.parent() {
+                    let _ = std::fs::create_dir_all(dir);
+                }
+                let _ = std::fs::write(&path, format!("{} {}", outer.width, outer.height));
+            }
+
+            fn apply<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+                use tauri::Manager as _;
+                let Some(win) = app.get_webview_window("main") else { return; };
+                let Some(path) = state_path(app) else { return; };
+                let Ok(txt) = std::fs::read_to_string(&path) else { return; };
+                let mut it = txt.split_whitespace();
+                let (Some(w), Some(h)) = (it.next(), it.next()) else { return; };
+                let (Ok(sw), Ok(sh)) = (w.parse::<u32>(), h.parse::<u32>()) else { return; };
+                let (Ok(outer), Ok(inner)) = (win.outer_size(), win.inner_size()) else { return; };
+                let Some((dw, dh)) = $crate::window_outer::restore_delta(sw, sh, outer.width, outer.height) else {
+                    return;
+                };
+                let nw = (inner.width as i64 + dw).max(320) as u32;
+                let nh = (inner.height as i64 + dh).max(240) as u32;
+                let _ = win.set_size(tauri::PhysicalSize::new(nw, nh));
+            }
+
+            static ONCE: Once = Once::new();
+            let handle = tauri::AppHandle::clone(&$app_handle);
+            ONCE.call_once(move || {
+                use tauri::Manager as _;
+                if let Some(win) = handle.get_webview_window("main") {
+                    let close_handle = handle.clone();
+                    win.on_window_event(move |e| {
+                        if matches!(e, tauri::WindowEvent::CloseRequested { .. }) {
+                            persist(&close_handle);
+                        }
+                    });
+                }
+                apply(&handle);
+            });
+        }
+        let _ = &$app_handle;
+    }};
+}
+
 /// 为子进程屏蔽 Windows 控制台窗口闪现（`CREATE_NO_WINDOW`）。
 ///
 /// Windows GUI 应用启动控制台子进程（如 `reg`、`git`、外部 CLI 引擎）时，

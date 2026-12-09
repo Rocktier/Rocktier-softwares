@@ -394,6 +394,7 @@ pub fn build_app_menu(app: &AppHandle, lang: &str) -> Result<(), String> {
     .map_err(|e| e.to_string())?;
 
     app.set_menu(menu).map_err(|e| e.to_string())?;
+    rocktier_core::window_outer_state!(app);
 
     Ok(())
 }
