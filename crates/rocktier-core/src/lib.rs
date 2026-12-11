@@ -136,6 +136,43 @@ pub mod diagnostics {
         Ok(path)
     }
 
+    /// 最近错误环形缓冲（最多 32 条）。调用方必须只传脱敏后的错误码与短描述，
+    /// 禁止传文件名、路径、许可证码或正文。
+    static RECENT_ERRORS: std::sync::Mutex<Vec<(String, String, u64)>> =
+        std::sync::Mutex::new(Vec::new());
+
+    pub fn record_error(code: &str, detail: &str) {
+        let at = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let mut detail = detail.chars().take(160).collect::<String>();
+        if detail.chars().count() == 160 {
+            detail.push('…');
+        }
+        if let Ok(mut log) = RECENT_ERRORS.lock() {
+            log.push((code.to_string(), detail, at));
+            if log.len() > 32 {
+                let drop = log.len() - 32;
+                log.drain(0..drop);
+            }
+        }
+    }
+
+    pub fn recent_errors() -> Vec<(String, String, u64)> {
+        RECENT_ERRORS
+            .lock()
+            .map(|log| log.clone())
+            .unwrap_or_default()
+    }
+
+    #[cfg(test)]
+    pub fn clear_recent_errors() {
+        if let Ok(mut log) = RECENT_ERRORS.lock() {
+            log.clear();
+        }
+    }
+
     /// 报告正文。所有字段都是环境事实；采集失败写 `unknown`，不中断导出。
     pub fn snapshot(app_name: &str, app_version: &str, tauri_version: &str) -> String {
         let mut out = String::new();
@@ -145,6 +182,11 @@ pub mod diagnostics {
         let _ = writeln!(out, "os: {} {}", std::env::consts::OS, os_version());
         let _ = writeln!(out, "arch: {}", std::env::consts::ARCH);
         let _ = writeln!(out, "webview: {}", webview_version());
+        let errors = recent_errors();
+        let _ = writeln!(out, "recent errors: {}", errors.len());
+        for (code, detail, at) in errors.iter().take(8) {
+            let _ = writeln!(out, "- [{at}] {code}: {detail}");
+        }
         let _ = writeln!(out);
         let _ = writeln!(out, "No documents, licence codes or device identifiers are included.");
         out
@@ -226,6 +268,20 @@ mod diagnostics_tests {
         assert!(text.contains("webview: "));
         assert!(!text.contains("/Users/"));
         assert!(!text.contains("License"));
+    }
+
+    #[test]
+    fn recent_errors_land_in_snapshot_and_are_capped() {
+        diagnostics::clear_recent_errors();
+        diagnostics::record_error("E_TEST", "desensitised detail");
+        let text = diagnostics::snapshot("Rocktier PDF", "1.2.3", "2.9.5");
+        assert!(text.contains("recent errors: 1"));
+        assert!(text.contains("E_TEST: desensitised detail"));
+        for i in 0..40 {
+            diagnostics::record_error("E_FILL", &format!("n{i}"));
+        }
+        assert_eq!(diagnostics::recent_errors().len(), 32);
+        diagnostics::clear_recent_errors();
     }
 
     #[test]
