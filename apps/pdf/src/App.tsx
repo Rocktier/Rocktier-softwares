@@ -1202,7 +1202,7 @@ export function App() {
             onTrySample={() => {
               void (async () => {
                 const p = await invoke<string>('sample_document');
-                if (p) await openFile(p);
+                if (p) requestOpen(p);
               })().catch((e) => console.error('sample_document failed:', e));
             }}
             dragActive={dragActive}
