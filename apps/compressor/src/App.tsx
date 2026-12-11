@@ -660,7 +660,7 @@ export default function App() {
       setFiles((prev) =>
         prev.map((x) =>
           x.path === f.path
-            ? { ...x, status: "error" as const, error: localizeError(e, langRef.current === "zh") }
+            ? { ...x, status: "error" as const, error: localizeError(String(e), langRef.current === "zh") }
             : x,
         ),
       );
