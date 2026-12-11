@@ -1612,3 +1612,21 @@ button:active:not(:disabled),
   font-display: swap;
   unicode-range: U+3000-303F, U+3400-4DBF, U+4E00-9FFF, U+FF00-FFEF;
 }
+
+/* 阶段 346：CM6 Live 视图（第四视图，默认仍为 textarea 编辑） */
+.live-editor {
+  flex: 1;
+  overflow: auto;
+  padding: 32px 40px 80px;
+  min-width: 0;
+}
+.live-editor .cm-editor {
+  height: 100%;
+  max-width: 75ch;
+  margin: 0 auto;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.75;
+  background: transparent;
+}
+.live-editor .cm-editor.cm-focused { outline: none; }

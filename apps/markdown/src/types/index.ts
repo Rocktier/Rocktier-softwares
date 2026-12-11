@@ -1,4 +1,4 @@
-export type ViewMode = "split" | "editor" | "preview";
+export type ViewMode = "split" | "editor" | "preview" | "live";
 
 export interface MarkdownDocument {
   path: string | null;

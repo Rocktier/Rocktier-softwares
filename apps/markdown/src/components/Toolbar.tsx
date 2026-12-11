@@ -110,6 +110,18 @@ export const Toolbar = memo(function Toolbar({
             </svg>
             <span className="seg-text">{t("toolbar.previewOnly")}</span>
           </button>
+          <button
+            className="seg-btn"
+            aria-pressed={viewMode === "live"}
+            onClick={() => onSelectView("live")}
+            title={t("toolbar.livePreview")}
+          >
+            <svg className="seg-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M2 12.5 5 9l2.5 2.5L13 5" />
+              <circle cx="13" cy="5" r="1.2" />
+            </svg>
+            <span className="seg-text">{t("toolbar.livePreview")}</span>
+          </button>
         </div>
       </div>
 

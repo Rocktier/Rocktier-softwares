@@ -6,6 +6,7 @@ import { Editor } from "./components/Editor";
 import { Preview } from "./components/Preview";
 import { Sidebar } from "./components/Sidebar";
 import { FindReplace } from "./components/FindReplace";
+import { LiveEditor } from "./components/LiveEditor";
 import { StatusBar } from "./components/StatusBar";
 import { LicenseDialog } from "./components/LicenseDialog";
 import { ConfirmDialog } from "./components/ConfirmDialog";
@@ -1324,7 +1325,14 @@ export default function App() {
               col={cursorCol}
             />
           )}
-          {findReplaceOpen && (
+          {view === "live" && (
+            <LiveEditor
+              content={doc.content}
+              onChange={onChange}
+              onCursor={(l, c) => { setCursorLine(l); setCursorCol(c); }}
+            />
+          )}
+          {findReplaceOpen && view !== "live" && (
             <FindReplace
               content={doc.content}
               textareaRef={editorRef as React.RefObject<HTMLTextAreaElement>}

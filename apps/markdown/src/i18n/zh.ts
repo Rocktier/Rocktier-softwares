@@ -34,6 +34,7 @@ export const zh: Strings = {
       viewGroup: '视图',
       editorOnly: '仅编辑',
       split: '分屏',
+      livePreview: "实时",
       previewOnly: '仅预览',
       statAria: '{n} 词 / {m} 分钟阅读',
       statTitle: '{n} words',

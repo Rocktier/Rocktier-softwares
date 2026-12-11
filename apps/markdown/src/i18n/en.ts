@@ -33,6 +33,7 @@ export const en = {
       viewGroup: 'View',
       editorOnly: 'Editor only',
       split: 'Split',
+      livePreview: "Live",
       previewOnly: 'Preview only',
       statAria: '{n} words / {m} min read',
       statTitle: '{n} words',
