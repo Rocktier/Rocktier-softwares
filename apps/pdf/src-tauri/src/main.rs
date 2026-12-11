@@ -584,6 +584,7 @@ fn main() {
             commands::sign_pdf,
             commands::verify_pdf,
             build_menu,
+            sample_document,
             initial_file,
             open_url,
             share::share_items,
@@ -654,4 +655,17 @@ fn main() {
             }
         }
     });
+}
+
+
+/// 空态「Try a sample」：把内置示例 PDF 写到缓存目录并返回路径。
+#[tauri::command]
+fn sample_document(app: tauri::AppHandle) -> Result<String, String> {
+    use tauri::Manager as _;
+    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join("sample-report.pdf");
+    std::fs::write(&path, include_bytes!("../../store-assets/demo-report.pdf"))
+        .map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().into_owned())
 }

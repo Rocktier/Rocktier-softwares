@@ -2,8 +2,8 @@
   import { app, openFile } from "../lib/state.svelte";
   import { t } from "../lib/i18n.svelte";
 
-  type Props = { onOpen: () => void };
-  let { onOpen }: Props = $props();
+  type Props = { onOpen: () => void; onTrySample: () => void };
+  let { onOpen, onTrySample }: Props = $props();
 
   const recents = $derived(app.recents);
 
@@ -26,6 +26,9 @@
           <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
         </svg>
         {t("open")}
+      </button>
+      <button class="btn ghost" onclick={onTrySample}>
+        {t("trySample")}
       </button>
     </div>
     {#if recents.length > 0}

@@ -72,6 +72,7 @@ export const zh: Strings = {
     title: '拖入 PDF 开始',
     subtitle: '一切都在你的设备上完成。不上传、无账号、不联网。',
     browse: '选择 PDF',
+    trySample: '用示例试一试',
     hint: '或按 Ctrl/Cmd + O',
     recent: '最近打开',
     clear: '清空',

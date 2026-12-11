@@ -5,8 +5,8 @@
   import { t } from "../lib/i18n.svelte";
   import { formatDist, unitLabel } from "../lib/format";
 
-  type Props = { onOpen: () => void };
-  let { onOpen }: Props = $props();
+  type Props = { onOpen: () => void; onTrySample: () => void };
+  let { onOpen, onTrySample }: Props = $props();
 
   /* Esc 关掉错误卡。除了 ✕ 之外再给一条键盘出口：卡片挡在画布上时，用户
      第一反应就是按 Esc，而这之前按了毫无反应（错误卡没有键盘关闭路径）。
@@ -25,7 +25,7 @@
     <Viewer />
 
     {#if !app.scene && !app.loading}
-      <EmptyState onOpen={onOpen} />
+      <EmptyState {onOpen} {onTrySample} />
     {/if}
 
     {#if app.dragging}

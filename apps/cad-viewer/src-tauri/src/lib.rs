@@ -161,6 +161,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            sample_drawing,
             commands::open_drawing,
             commands::open_url,
             commands::save_export,
@@ -212,4 +213,17 @@ mod tests {
         .map(OsString::from);
         assert_eq!(collect_arg_drawings(args), vec!["a.dwg", "B.DXF", "c.Dwg"]);
     }
+}
+
+
+/// 空态「Try a sample」：把内置示例 DXF 写到缓存目录并返回路径。
+#[tauri::command]
+fn sample_drawing(app: tauri::AppHandle) -> Result<String, String> {
+    use tauri::Manager as _;
+    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join("sample-fan.dxf");
+    std::fs::write(&path, include_bytes!("../../fixtures/01_fan.dxf"))
+        .map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().into_owned())
 }

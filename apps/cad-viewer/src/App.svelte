@@ -31,6 +31,15 @@
     else if (typeof sel === "string") await openFiles([sel]);
   }
 
+  async function trySample() {
+    try {
+      const p = await invoke<string>("sample_drawing");
+      if (p) await openFiles([p]);
+    } catch (e) {
+      console.error("sample_drawing failed:", e);
+    }
+  }
+
   function toggleTool() {
     app.tool = app.tool === "measure" ? "pan" : "measure";
   }
@@ -416,7 +425,7 @@
     {#if app.scene && app.panelOpen}
       <LayersPanel />
     {/if}
-    <Stage onOpen={pickFile} />
+    <Stage onOpen={pickFile} onTrySample={trySample} />
   </main>
 
   {#if app.status}

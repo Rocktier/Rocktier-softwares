@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { invoke } from '@tauri-apps/api/core';
 import { DropZone } from './components/DropZone';
 import { FindBar } from './components/FindBar';
 import { FormDialog } from './components/FormDialog';
@@ -1198,6 +1199,12 @@ export function App() {
         <main className="empty-main">
           <DropZone
             onOpen={openFile}
+            onTrySample={() => {
+              void (async () => {
+                const p = await invoke<string>('sample_document');
+                if (p) await openFile(p);
+              })().catch((e) => console.error('sample_document failed:', e));
+            }}
             dragActive={dragActive}
             recent={recent}
             onOpenRecent={requestOpen}

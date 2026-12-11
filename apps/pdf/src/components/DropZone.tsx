@@ -3,6 +3,7 @@ import { DocumentGlyph } from './Logo';
 
 interface DropZoneProps {
   onOpen: () => void;
+  onTrySample: () => void;
   dragActive: boolean;
   /** 最近打开过的文件路径，最新的在前。空数组时不渲染这一栏。 */
   recent: string[];
@@ -22,6 +23,7 @@ function baseName(p: string): string {
 
 export function DropZone({
   onOpen,
+  onTrySample,
   dragActive,
   recent,
   onOpenRecent,
@@ -40,6 +42,9 @@ export function DropZone({
         <p>{t('empty.subtitle')}</p>
         <button className="btn btn-primary" onClick={onOpen} style={{ marginTop: 4 }}>
           {t('empty.browse')}
+        </button>
+        <button className="btn" onClick={onTrySample} style={{ marginTop: 4 }}>
+          {t('empty.trySample')}
         </button>
       </div>
 

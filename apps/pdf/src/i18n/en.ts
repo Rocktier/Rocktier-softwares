@@ -71,6 +71,7 @@ export const en = {
     title: 'Drop a PDF to begin',
     subtitle: 'Everything happens on your device. No uploads, no accounts, no internet.',
     browse: 'Choose a PDF',
+    trySample: 'Try a sample',
     hint: 'or press Ctrl/Cmd + O',
     recent: 'Recent',
     clear: 'Clear',

@@ -5,6 +5,7 @@ type Dict = Record<string, string>;
 
 const zh: Dict = {
   open: "打开图纸",
+  trySample: "用示例试一试",
   recent: "最近打开",
   emptyLead: "快速、私密、离线。把 DXF 图纸拖进窗口，或点击打开。",
   dropHere: "松开以打开图纸",
@@ -129,6 +130,7 @@ const zh: Dict = {
 
 const en: Dict = {
   open: "Open drawing",
+  trySample: "Try a sample",
   recent: "Recent",
   emptyLead: "Fast, private, offline. Drop a DXF drawing into the window, or open one.",
   dropHere: "Release to open drawing",
