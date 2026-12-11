@@ -31,6 +31,8 @@ type CompressResult = {
   format: string;
   error?: string;
   note?: string;
+  /** 漏斗 A：未授权时产物只在缓存里，等用户点「保存」。 */
+  preview?: boolean;
 };
 
 // Preset target sizes (decimal MB, matching mail/upload limits). 0 = off.
@@ -633,6 +635,38 @@ export default function App() {
     void compress([reset]);
   };
 
+  /** 漏斗 A：把预览产物保存到用户目录；授权闸门在这时拦截。 */
+  const savePreview = async (f: FileItem) => {
+    const previewPath = f.result?.outputPath;
+    if (!previewPath) return;
+    try {
+      const dest = await invoke<string>("save_preview", {
+        previewPath,
+        originalPath: f.path,
+      });
+      setFiles((prev) =>
+        prev.map((x) =>
+          x.path === f.path && x.result
+            ? { ...x, result: { ...x.result, outputPath: dest, preview: false } }
+            : x,
+        ),
+      );
+      setStatus(t("已保存：", "Saved: ") + basename(dest));
+    } catch (e) {
+      if (isLicenseExpiredError(e)) {
+        openLicense();
+        return;
+      }
+      setFiles((prev) =>
+        prev.map((x) =>
+          x.path === f.path
+            ? { ...x, status: "error" as const, error: localizeError(e, langRef.current === "zh") }
+            : x,
+        ),
+      );
+    }
+  };
+
   // One-time wiring: frontend readiness, menu, cold-start file, drag-drop, close guard.
   useEffect(() => {
     const un: UnlistenFn[] = [];
@@ -948,7 +982,7 @@ export default function App() {
                         <span className="done-mark" aria-hidden="true">✓</span>
                         {/* 已是最优的文件没有 outputPath（引擎没写出新文件），
                             和真正压小了的那批不能共用「已压缩」。 */}
-                        <span>{r?.outputPath ? t("已压缩", "Compressed") : t("已是最优", "Already optimized")}</span>
+                        <span>{r?.preview ? t("预览（未保存）", "Preview (not saved)") : r?.outputPath ? t("已压缩", "Compressed") : t("已是最优", "Already optimized")}</span>
                       </>
                     ) : f.status === "error" ? (
                       <span className="state-msg" title={f.error || t("失败", "Failed")}>
@@ -966,6 +1000,16 @@ export default function App() {
                           onClick={() => retryOne(f.path)}
                         >
                           ↻
+                        </button>
+                      ) : null}
+                      {f.status === "done" && f.result?.preview ? (
+                        <button
+                          className="row-x"
+                          title={t("保存压缩文件", "Save compressed file")}
+                          aria-label={t("保存压缩文件", "Save compressed file")}
+                          onClick={() => void savePreview(f)}
+                        >
+                          ⤓
                         </button>
                       ) : null}
                       {f.status === "done" && f.result?.outputPath ? (

@@ -67,16 +67,20 @@ func outputFile(input string) string {
 // cmdCompress routes a single file to the correct pipeline based on detected
 // format and returns the result (does not print). `compress` prints it directly;
 // `batch` accumulates several into a single JSON array.
-func cmdCompress(input, profile, quality string, targetBytes int64, keepMeta bool) CompressResult {
+func cmdCompress(input, profile, quality string, targetBytes int64, keepMeta bool, outOverride string) CompressResult {
 	info, err := os.Stat(input)
 	if err != nil {
 		return CompressResult{InputPath: input, Error: fmt.Sprintf("cannot stat input: %v", err)}
 	}
 
 	format := detectFormat(input)
+	out := outputFile(input)
+	if outOverride != "" {
+		out = outOverride
+	}
 	result := CompressResult{
 		InputPath:    input,
-		OutputPath:   outputFile(input),
+		OutputPath:   out,
 		OriginalSize: info.Size(),
 		Format:       format,
 	}
@@ -178,8 +182,8 @@ func main() {
 			fmt.Fprintln(os.Stderr, "usage: compress-engine compress --input <path> --profile <name> --quality <q> [--target-bytes <n>] [--keep-metadata]")
 			os.Exit(1)
 		}
-		input, profile, quality, targetBytes, keepMeta := parseFlags(os.Args[2:])
-		outputJSON(cmdCompress(input, profile, quality, targetBytes, keepMeta))
+		input, profile, quality, targetBytes, keepMeta, outOverride := parseFlags(os.Args[2:])
+		outputJSON(cmdCompress(input, profile, quality, targetBytes, keepMeta, outOverride))
 
 	case "batch":
 		args := os.Args[2:]
@@ -207,7 +211,7 @@ func main() {
 		}
 		var results []CompressResult
 		for _, p := range paths {
-			results = append(results, cmdCompress(p, profile, quality, targetBytes, keepMeta))
+			results = append(results, cmdCompress(p, profile, quality, targetBytes, keepMeta, ""))
 		}
 		outputJSON(results)
 
@@ -221,7 +225,7 @@ func main() {
 }
 
 // parseFlags extracts named flags from argument list.
-func parseFlags(args []string) (input, profile, quality string, targetBytes int64, keepMeta bool) {
+func parseFlags(args []string) (input, profile, quality string, targetBytes int64, keepMeta bool, outOverride string) {
 	profile = "default"
 	quality = "medium"
 	for i := 0; i < len(args); i++ {
@@ -240,6 +244,9 @@ func parseFlags(args []string) (input, profile, quality string, targetBytes int6
 			i++
 		case "--keep-metadata":
 			keepMeta = true
+		case "--output":
+			outOverride = args[i+1]
+			i++
 		}
 	}
 	return

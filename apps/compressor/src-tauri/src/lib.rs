@@ -285,10 +285,9 @@ async fn compress_file(
     target_bytes: Option<u64>,
     keep_metadata: Option<bool>,
 ) -> Result<serde_json::Value, String> {
-    // 压缩会产出新文件：受授权闸门保护（FAMILY-LICENSE.md §2）。必须在
-    // spawn_blocking **之前**拦——未授权时不该再起线程干活。前端是逐文件循环调用
-    // 本命令，批量天然逐个过闸。
-    ensure_write_allowed()?;
+    // 漏斗 A（阶段 346）：未授权也允许压缩到缓存做预览，只有「保存」才受闸门。
+    // 预览产物不落用户目录，保存动作由 save_preview 统一拦截。
+    let preview = !current_license().allows_write(crate::license::enforced());
     // 阻塞调用（等待 Go 引擎子进程退出）移到 blocking 线程，避免冻结整个窗口、
     // 让页脚「取消」按钮点不到（P0-17）。前端 await invoke 契约保持不变。
     let result = tauri::async_runtime::spawn_blocking(move || -> Result<serde_json::Value, String> {
@@ -306,6 +305,30 @@ async fn compress_file(
             return Err(format!("compress-engine not found at {engine_path:?}"));
         }
 
+        let preview_path: Option<PathBuf> = if preview {
+            let dir = app_handle
+                .path()
+                .app_cache_dir()
+                .map_err(|e| e.to_string())?
+                .join("rocktier-preview");
+            std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+            let src = Path::new(&path);
+            let stem = src.file_stem().and_then(|s| s.to_str()).unwrap_or("preview");
+            let ext = src.extension().and_then(|s| s.to_str()).unwrap_or("");
+            let stamp = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis())
+                .unwrap_or(0);
+            let name = if ext.is_empty() {
+                format!("{stem}_compressed_{stamp}")
+            } else {
+                format!("{stem}_compressed_{stamp}.{ext}")
+            };
+            Some(dir.join(name))
+        } else {
+            None
+        };
+
         let mut cmd = Command::new(&engine_path);
         rocktier_core::no_window(&mut cmd);
         cmd.args([
@@ -321,6 +344,9 @@ async fn compress_file(
         if keep_metadata.unwrap_or(false) {
             cmd.arg("--keep-metadata");
         }
+        if let Some(preview_path) = &preview_path {
+            cmd.arg("--output").arg(preview_path);
+        }
         let output = cmd
             .output()
             .map_err(|e| format!("Failed to execute compress engine: {e}"))?;
@@ -331,13 +357,32 @@ async fn compress_file(
         }
 
         let stdout = String::from_utf8_lossy(&output.stdout);
-        let result: serde_json::Value = serde_json::from_str(&stdout)
+        let mut result: serde_json::Value = serde_json::from_str(&stdout)
             .map_err(|e| format!("Failed to parse engine output: {e}\n{stdout}"))?;
+        result["preview"] = serde_json::json!(preview);
         Ok(result)
     })
     .await
     .map_err(|e| format!("compress task failed: {e}"))??;
     Ok(result)
+}
+
+/// 漏斗 A：把预览产物保存到用户目录；这里才真正过授权闸门。
+#[tauri::command]
+fn save_preview(preview_path: String, original_path: String) -> Result<String, String> {
+    ensure_write_allowed()?;
+    let orig = Path::new(&original_path);
+    let ext = orig.extension().and_then(|s| s.to_str()).unwrap_or("");
+    let stem = orig.file_stem().and_then(|s| s.to_str()).unwrap_or("output");
+    let name = if ext.is_empty() {
+        format!("{stem}_compressed")
+    } else {
+        format!("{stem}_compressed.{ext}")
+    };
+    let dest = orig.with_file_name(name);
+    std::fs::copy(&preview_path, &dest).map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_file(&preview_path);
+    Ok(dest.to_string_lossy().into_owned())
 }
 
 /// Get available compression profiles (e.g., "web", "print", "screen", "default").
@@ -903,6 +948,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             compress_file,
+            save_preview,
             get_profiles,
             batch_compress,
             list_files,
