@@ -191,7 +191,7 @@ func findAPP1(segs []jpegSegment) []byte {
 // 直接对整段做字符串替换会连 GPS 和缩略图一起改坏。
 func TestRealisticEXIFResizeRoundTrip(t *testing.T) {
 	src, want := testJPEGWithRealisticMetadata(t, 2400, 1600, 6)
-	res := cmdCompress(src, "web", "medium", 0, true) // web = 1920px 上限，必然缩放
+	res := cmdCompress(src, "web", "medium", 0, true, "") // web = 1920px 上限，必然缩放
 	if res.Error != "" || res.OutputPath == "" {
 		t.Fatalf("compress failed: %+v", res)
 	}
@@ -234,7 +234,7 @@ func TestRealisticEXIFResizeRoundTrip(t *testing.T) {
 // 不缩放时 Orientation 必须保持 6 —— 像素没转，不能谎报已转正。
 func TestRealisticEXIFKeepsOrientationWithoutResize(t *testing.T) {
 	src, _ := testJPEGWithRealisticMetadata(t, 800, 600, 6)
-	res := cmdCompress(src, "default", "medium", 0, true) // default 不缩放
+	res := cmdCompress(src, "default", "medium", 0, true, "") // default 不缩放
 	if res.Error != "" || res.OutputPath == "" {
 		t.Fatalf("compress failed: %+v", res)
 	}

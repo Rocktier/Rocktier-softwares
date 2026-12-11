@@ -101,7 +101,7 @@ func TestCmdCompressLegacyXlsLeavesNoOutput(t *testing.T) {
 	if err := os.WriteFile(input, make([]byte, 512), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	res := cmdCompress(input, "default", "medium", 0, false)
+	res := cmdCompress(input, "default", "medium", 0, false, "")
 	if res.Error == "" {
 		t.Fatal("expected an error for legacy .xls")
 	}
@@ -129,7 +129,7 @@ func TestCmdCompressSweepsStaleTmpFromKilledRun(t *testing.T) {
 	if err := os.WriteFile(stale, []byte("orphan from a killed run"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	res := cmdCompress(input, "default", "medium", 0, false)
+	res := cmdCompress(input, "default", "medium", 0, false, "")
 	if res.Error == "" {
 		t.Fatal("expected the fake xlsx to fail compression")
 	}
@@ -139,5 +139,21 @@ func TestCmdCompressSweepsStaleTmpFromKilledRun(t *testing.T) {
 	// 失败路径同样不许留下新的 tmp。
 	if _, err := os.Stat(res.OutputPath + ".tmp"); !os.IsNotExist(err) {
 		t.Errorf("tmp orphan left after failed compress: %v", err)
+	}
+}
+
+// 漏斗 A：--output 覆盖必须生效（预览写缓存），且文件真实落盘。
+func TestCmdCompressHonoursOutputOverride(t *testing.T) {
+	src := testJPEGWithMetadata(t, 2200, 1400, 6)
+	dst := filepath.Join(t.TempDir(), "preview.jpg")
+	res := cmdCompress(src, "web", "medium", 0, false, dst)
+	if res.Error != "" {
+		t.Fatalf("compress failed: %s", res.Error)
+	}
+	if res.OutputPath != dst {
+		t.Fatalf("output override ignored: got %q want %q", res.OutputPath, dst)
+	}
+	if _, err := os.Stat(dst); err != nil {
+		t.Fatalf("preview file missing: %v", err)
 	}
 }

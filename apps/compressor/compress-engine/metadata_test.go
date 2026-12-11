@@ -114,7 +114,7 @@ func metaOf(t *testing.T, path string) []jpegSegment {
 }
 
 func TestKeepMetadataOptIn(t *testing.T) {
-	off := cmdCompress(testJPEGWithMetadata(t, 400, 300, 6), "default", "medium", 0, false)
+	off := cmdCompress(testJPEGWithMetadata(t, 400, 300, 6), "default", "medium", 0, false, "")
 	if off.Error != "" || off.OutputPath == "" {
 		t.Fatalf("default run failed: %+v", off)
 	}
@@ -122,7 +122,7 @@ func TestKeepMetadataOptIn(t *testing.T) {
 		t.Fatalf("privacy default broken: %d metadata segments kept", len(segs))
 	}
 
-	on := cmdCompress(testJPEGWithMetadata(t, 400, 300, 6), "default", "medium", 0, true)
+	on := cmdCompress(testJPEGWithMetadata(t, 400, 300, 6), "default", "medium", 0, true, "")
 	if on.Error != "" || on.OutputPath == "" {
 		t.Fatalf("opt-in run failed: %+v", on)
 	}
@@ -149,7 +149,7 @@ func TestKeepMetadataOptIn(t *testing.T) {
 
 func TestOrientationResetWhenResized(t *testing.T) {
 	// web 档长边上限 1920：2200px 源图必被缩放，Orientation 必须归 1。
-	resized := cmdCompress(testJPEGWithMetadata(t, 2200, 1400, 6), "web", "medium", 0, true)
+	resized := cmdCompress(testJPEGWithMetadata(t, 2200, 1400, 6), "web", "medium", 0, true, "")
 	if resized.Error != "" || resized.OutputPath == "" {
 		t.Fatalf("web run failed: %+v", resized)
 	}
@@ -171,7 +171,7 @@ func TestOrientationResetWhenResized(t *testing.T) {
 
 func TestTargetBudgetIncludesMetadata(t *testing.T) {
 	const target = 60000
-	res := cmdCompress(testJPEGWithMetadata(t, 800, 600, 1), "default", "medium", target, true)
+	res := cmdCompress(testJPEGWithMetadata(t, 800, 600, 1), "default", "medium", target, true, "")
 	if res.Error != "" || res.OutputPath == "" {
 		t.Fatalf("target run failed: %+v", res)
 	}
@@ -184,7 +184,7 @@ func TestTargetBudgetIncludesMetadata(t *testing.T) {
 }
 
 func TestTargetTooSmallReportsNoteWithoutCorrupting(t *testing.T) {
-	res := cmdCompress(testJPEGWithMetadata(t, 400, 300, 1), "default", "medium", 700, true)
+	res := cmdCompress(testJPEGWithMetadata(t, 400, 300, 1), "default", "medium", 700, true, "")
 	if res.Error != "" || res.OutputPath == "" {
 		t.Fatalf("tiny-target run failed: %+v", res)
 	}

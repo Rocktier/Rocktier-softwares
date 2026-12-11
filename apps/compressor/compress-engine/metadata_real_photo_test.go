@@ -80,7 +80,7 @@ func TestRealPhotoWithGPSRoundTrip(t *testing.T) {
 		if err := os.WriteFile(in, data, 0o644); err != nil {
 			t.Fatalf("stage sample: %v", err)
 		}
-		res := cmdCompress(in, "web", "medium", 0, keep)
+		res := cmdCompress(in, "web", "medium", 0, keep, "")
 		if res.Error != "" {
 			t.Fatalf("keep=%v: compress failed: %s", keep, res.Error)
 		}
