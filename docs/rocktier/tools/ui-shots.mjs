@@ -576,7 +576,7 @@ function parseArgs(argv) {
     else if (a === "--theme") themes.push(argv[++i]);
     else if (a === "--state") {
       for (const s of String(argv[++i] || "").split(",")) {
-        if (s === "empty" || s === "working") states.push(s);
+        if (s === "empty" || s === "working" || s === "live") states.push(s);
       }
     }
     else if (a === "--out") out = argv[++i];
@@ -690,6 +690,19 @@ async function shoot(browser, app, theme, outDir, scale, opts = {}) {
     // 等字体 + 入场动画落定；tokens.css 的 --dur-enter 是 220ms，留两倍余量
     await page.evaluate(() => document.fonts?.ready).catch(() => {});
     await new Promise((r) => setTimeout(r, 700));
+
+    // Live 视图场景：Markdown 工具栏第四视图（title 随语言：Live / 实时）。
+    if (opts.state === "live") {
+      const clicked = await page.evaluate(() => {
+        const buttons = [...document.querySelectorAll(".view-switch button")];
+        const btn = buttons.find((b) => /\bLive\b|实时/.test(b.getAttribute("title") || ""));
+        if (!btn) return false;
+        btn.click();
+        return true;
+      });
+      if (!clicked) problems.push("Live 视图按钮未找到");
+      await new Promise((r) => setTimeout(r, 500));
+    }
 
     // Pic2WebP 的文件是事件送进来的（app.js:1903 drag-drop / 1920 open-file）。
     // 等真监听者注册好再派发，payload 按 Tauri 的形状包一层 event/payload/id。
@@ -826,6 +839,9 @@ async function main() {
       if (states.includes("working") && !WORKING_APPS.has(app)) {
         console.log(`  – ${app}：无工作态 fixture，跳过 --state working`);
       }
+      if (states.includes("live") && app !== "markdown") {
+        console.log(`  – ${app}：只有 Markdown 有 Live 视图，跳过 --state live`);
+      }
       // 同一 app / state 的样本只造一次，两档主题共用。
       const fixtures = {};
       for (const state of states) {
@@ -837,6 +853,7 @@ async function main() {
       for (const theme of themes) {
         for (const state of states) {
           if (state === "working" && !WORKING_APPS.has(app)) continue;
+          if (state === "live" && app !== "markdown") continue;
           try {
             const r = await shoot(browser, app, theme, outDir, scale, {
               measure,
@@ -863,7 +880,7 @@ async function main() {
   for (const f of allPng) {
     const parts = f.slice(0, -4).split("-");
     const tail = parts[parts.length - 1];
-    const state = tail === "empty" || tail === "working" ? parts.pop() : "empty";
+    const state = tail === "empty" || tail === "working" || tail === "live" ? parts.pop() : "empty";
     const theme = parts.pop() || "unknown";
     const app = parts.join("-");
     const key = `${theme} / ${state}`;

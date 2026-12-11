@@ -113,6 +113,17 @@ jobs:
             --summary /tmp/summary-working.md \
             --repo "${{ github.repository }}"
 
+      # CM6 Live 视图：只有 Markdown 有；切到第四视图后拍深/浅各一张。
+      - name: Shoot live view (markdown, 2 shots)
+        env:
+          THEMES: ${{ inputs.themes }}
+        run: |
+          set -e
+          TARGS=""
+          if [ -n "$THEMES" ]; then for t in $THEMES; do TARGS="$TARGS --theme $t"; done; fi
+          node docs/rocktier/tools/ui-shots.mjs --app markdown $TARGS --state live \
+            --out ui-shots --repo "${{ github.repository }}"
+
       - name: Upload artifact
         if: always()
         uses: actions/upload-artifact@v4
