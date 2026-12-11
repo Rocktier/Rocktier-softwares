@@ -46,7 +46,7 @@
   --radius-lg: 28px;
   --radius-pill: 999px;
   --font: "Geist", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto,
-    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Helvetica, Arial, sans-serif;
+    "PingFang SC", "Rocktier CJK", "Hiragino Sans GB", "Microsoft YaHei", Helvetica, Arial, sans-serif;
   --mono: "Geist Mono", "SF Mono", "JetBrains Mono", "Fira Code", ui-monospace, Menlo, monospace;
 }
 
@@ -1499,4 +1499,12 @@ button:active:not(:disabled),
 .row-action:active:not(:disabled) {
   scale: var(--press-scale);
   filter: brightness(0.96);
+}
+
+@font-face {
+  font-family: "Rocktier CJK";
+  src: url("./fonts/RocktierCJK-Subset.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+3000-303F, U+3400-4DBF, U+4E00-9FFF, U+FF00-FFEF;
 }
