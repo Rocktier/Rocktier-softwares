@@ -19,7 +19,7 @@ test("DropZone 提供示例入口并使用词条", () => {
 test("App 调 sample_document 后走 openFile", () => {
   const app = read("src/App.tsx");
   assert.match(app, /invoke<string>\('sample_document'\)/);
-  assert.match(app, /await openFile\(p\)/);
+  assert.match(app, /requestOpen\(p\)/);
 });
 
 test("中英词条齐全", () => {
