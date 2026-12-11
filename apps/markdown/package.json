@@ -29,7 +29,12 @@
     "micromark": "^4.0.0",
     "micromark-extension-gfm": "^3.0.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "@codemirror/commands": "^6.8.0",
+    "@codemirror/lang-markdown": "^6.3.0",
+    "@codemirror/search": "^6.5.0",
+    "@codemirror/state": "^6.5.0",
+    "@codemirror/view": "^6.36.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.0.0",

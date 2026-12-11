@@ -1,0 +1,70 @@
+name: NPM lock sync
+
+# 前端依赖变更（package.json 加/删/改一条）之后，package-lock.json 必须由工具
+# 在干净环境生成并提交。本机零 npm install 是硬约束；手写 lock 无法通过 npm ci。
+# 与 Family lockfile sync 同思路：改 manifest → 推 main → 手动 Run 本工作流。
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: '哪一款（apps/ 下的目录名）'
+        required: true
+        type: choice
+        options:
+          - cad-viewer
+          - compressor
+          - journal
+          - markdown
+          - ocr
+          - pdf
+          - pic2webp
+          - write
+      commit:
+        description: '生成后直接提交回当前分支'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: npm-lock-${{ inputs.app }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Resolve package-lock
+        working-directory: apps/${{ inputs.app }}
+        run: |
+          set -euo pipefail
+          test -f package.json || { echo "::error::apps/${{ inputs.app }}/package.json missing"; exit 1; }
+          cp package-lock.json package-lock.before
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          echo "--- package-lock diff ---"
+          diff -u package-lock.before package-lock.json && echo "(no change)" || true
+          rm package-lock.before
+
+      - name: Commit when changed
+        if: ${{ inputs.commit }}
+        run: |
+          set -euo pipefail
+          f="apps/${{ inputs.app }}/package-lock.json"
+          if git diff --quiet -- "$f"; then
+            echo "lock already in sync"
+            exit 0
+          fi
+          git diff --stat -- "$f"
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add "$f"
+          git commit -m "chore(${{ inputs.app }}): package-lock 跟上 manifest（CI 生成）[skip ci]"
+          git push origin "HEAD:${{ github.ref_name }}"
