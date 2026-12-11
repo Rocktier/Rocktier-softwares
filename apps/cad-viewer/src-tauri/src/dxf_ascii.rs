@@ -835,6 +835,7 @@ impl State {
             "SOLID" | "TRACE" | "3DFACE" => self.parse_solid(buf),
             "WIPEOUT" => self.parse_wipeout(buf),
             "LEADER" => self.parse_leader(buf),
+            "MULTILEADER" => self.parse_multileader(buf),
             "DIMENSION" => self.expand_dimension(buf),
             "RAY" | "XLINE" => {
                 // An infinite construction line: its two definition points are
@@ -1852,6 +1853,73 @@ impl State {
         self.set_layer(buf);
         for w in pts.windows(2) {
             self.push_line(w[0].0, w[0].1, w[1].0, w[1].1);
+        }
+    }
+
+    /// MULTILEADER（最小切片）：从 context data 里取引线点与文字位置。
+    ///
+    /// 完整 MULTILEADER 有引线样式、箭头、块内容与格式化文本；这里只还原
+    /// 「引线折线 + 到文字位置的最后一段」，先让标注可见，样式细节后续补。
+    fn parse_multileader(&mut self, buf: &[(i32, String)]) {
+        self.set_layer(buf);
+        let mut text_point: Option<(f64, f64)> = None;
+        let mut leader_last: Option<(f64, f64)> = None;
+        let mut i = 0usize;
+        while i < buf.len() {
+            let (code, value) = &buf[i];
+            match *code {
+                10 if text_point.is_none() => {
+                    let x = f(buf, 10, f64::NAN);
+                    let y = f(buf, 20, f64::NAN);
+                    if x.is_finite() && y.is_finite() {
+                        text_point = Some((x, y));
+                    }
+                }
+                110 => {
+                    let x = f(buf, 110, f64::NAN);
+                    let y = f(buf, 120, f64::NAN);
+                    if x.is_finite() && y.is_finite() {
+                        leader_last = Some((x, y));
+                    }
+                }
+                304 if value.trim().starts_with("LEADER_LINE") => {
+                    // 收集本引线的 10/20 顶点，直到闭合的 305/303。
+                    let mut pts: Vec<(f64, f64)> = Vec::new();
+                    let mut j = i + 1;
+                    while j < buf.len() {
+                        let c = buf[j].0;
+                        if c == 305 || c == 303 {
+                            break;
+                        }
+                        if c == 10 {
+                            let x = f(&buf[j..], 10, f64::NAN);
+                            let y = f(&buf[j..], 20, f64::NAN);
+                            if x.is_finite() && y.is_finite() {
+                                pts.push((x, y));
+                            }
+                        }
+                        j += 1;
+                    }
+                    if pts.len() >= 2 {
+                        for w in pts.windows(2) {
+                            self.push_line(w[0].0, w[0].1, w[1].0, w[1].1);
+                        }
+                    } else if let (Some(p0), Some(last)) = (pts.first().copied(), leader_last) {
+                        if dist2(p0, last) > 1e-18 {
+                            self.push_line(p0.0, p0.1, last.0, last.1);
+                        }
+                    }
+                    i = j;
+                }
+                _ => {}
+            }
+            i += 1;
+        }
+        // 引线末端 → 文字位置：多数 MLEADER 的文字与箭头不相交，补最后一段。
+        if let (Some(last), Some(text)) = (leader_last, text_point) {
+            if dist2(last, text) > 1e-18 {
+                self.push_line(last.0, last.1, text.0, text.1);
+            }
         }
     }
 
@@ -3340,9 +3408,27 @@ pub(crate) fn append_tri(
 
 // ------------------------------------------------------------------------ tests
 
+fn dist2(a: (f64, f64), b: (f64, f64)) -> f64 {
+    (a.0 - b.0) * (a.0 - b.0) + (a.1 - b.1) * (a.1 - b.1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// MULTILEADER 最小切片：引线末端与文字位置必须产生可见线段。
+    #[test]
+    fn multileader_leader_line_and_text_point_are_drawn() {
+        let dxf = "0\nSECTION\n2\nENTITIES\n\
+0\nMULTILEADER\n8\n0\n10\n87.46686502456197\n20\n56.913311978422\n\
+304\nLEADER\n110\n84.03099887243659\n120\n54.78971325347647\n\
+304\nLEADER_LINE{\n10\n84.03099887243659\n20\n54.78971325347647\n305\n}\n303\n}\n\
+0\nENDSEC\n0\nEOF\n";
+        let (meta, _) = parse_and_build(dxf, 0, false, 0).unwrap();
+        assert_eq!(meta.skipped, 0, "MULTILEADER 不应再被计入 skipped");
+        assert!(meta.segments >= 1, "至少应画出引线末端到文字位置的一段");
+    }
+
 
     /// A bulge arc must land on its far endpoint. The old formula put the centre on
     /// the arc's apex, so the end sample missed p2 by up to 220% of the chord length —
