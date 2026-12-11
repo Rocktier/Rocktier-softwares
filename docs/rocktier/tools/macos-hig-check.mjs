@@ -203,7 +203,7 @@ for (const p of targets) {
         (s.includes('"undo"') && s.includes("CmdOrCtrl+Z"))],
       ["退出（预定义或自绘 + ⌘Q）", (s) =>
         s.includes("PredefinedMenuItem::quit") ||
-        (s.includes('"quit"') && s.includes("CmdOrCtrl+Q"))],
+        (s.includes('"quit"') && (s.includes("CmdOrCtrl+Q") || s.includes("shortcuts::quit_accelerator")))],
       ["拷贝", (s) => s.includes("PredefinedMenuItem::copy")],
       ["粘贴", (s) => s.includes("PredefinedMenuItem::paste")],
       ["全选", (s) => s.includes("PredefinedMenuItem::select_all")],

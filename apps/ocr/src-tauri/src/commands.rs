@@ -632,3 +632,15 @@ pub fn ocr_blocks(state: State<'_, AppState>) -> Result<Vec<serde_json::Value>, 
         .map(|job| job.blocks.clone())
         .unwrap_or_default())
 }
+
+/// 空态「Try a sample」：把内置示例图写到缓存目录并返回路径。
+#[tauri::command]
+pub fn sample_image(app: tauri::AppHandle) -> Result<String, String> {
+    use tauri::Manager as _;
+    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join("sample-ocr.png");
+    std::fs::write(&path, include_bytes!("../../ui/sample-ocr.png"))
+        .map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().into_owned())
+}

@@ -290,6 +290,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             initial_file,
+            commands::sample_image,
             commands::ocr_process,
             commands::ocr_blocks,
             commands::ocr_preprocess_preview,

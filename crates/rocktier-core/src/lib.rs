@@ -17,6 +17,34 @@
 pub mod menu_labels;
 pub mod trial;
 
+/// 平台习惯差异的快捷键。
+pub mod shortcuts {
+    /// 退出菜单的加速键。macOS 保留 ⌘Q；Windows 交给系统的 Alt+F4，
+    /// 不再挂一个非习惯的 Ctrl+Q。
+    pub fn quit_accelerator(is_windows: bool) -> Option<&'static str> {
+        if is_windows {
+            None
+        } else {
+            Some("CmdOrCtrl+Q")
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::quit_accelerator;
+
+        #[test]
+        fn mac_keeps_cmd_q() {
+            assert_eq!(quit_accelerator(false), Some("CmdOrCtrl+Q"));
+        }
+
+        #[test]
+        fn windows_leaves_quit_to_the_system() {
+            assert_eq!(quit_accelerator(true), None);
+        }
+    }
+}
+
 /// Windows 窗口尺寸校正（阶段 346 P2-2）。
 ///
 /// `tauri-plugin-window-state` 记的是 **inner size**，Windows 原生菜单条又占掉

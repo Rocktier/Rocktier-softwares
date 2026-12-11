@@ -443,6 +443,14 @@ async function pickFile() {
 el("pick").addEventListener("click", pickFile);
 
 el("drop").addEventListener("click", pickFile);
+
+// 空态「Try a sample」：内置示例图由后端写入缓存目录，再走正常装载路径。
+el("try-sample").addEventListener("click", (e) => {
+  e.stopPropagation();
+  invoke("sample_image")
+    .then((p) => { if (p) setPath(p); })
+    .catch((err) => log(t('failed') + errMsg(err)));
+});
 // role="button" 要能用键盘触发（Enter / Space）
 el("drop").addEventListener("keydown", (e) => {
   if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {

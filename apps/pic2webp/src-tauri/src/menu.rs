@@ -103,7 +103,7 @@ pub fn build(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
                 "quit",
                 l(tr8!("Quit Rocktier Pic2WebP", "退出 Rocktier Pic2WebP", "Rocktier Pic2WebP を終了", "Rocktier Pic2WebP 종료", "Rocktier Pic2WebP beenden", "Salir de Rocktier Pic2WebP", "Sair do Rocktier Pic2WebP", "إنهاء Rocktier Pic2WebP")),
                 true,
-                Some("CmdOrCtrl+Q"),
+                rocktier_core::shortcuts::quit_accelerator(cfg!(target_os = "windows")),
             )?,
         ],
     )?;

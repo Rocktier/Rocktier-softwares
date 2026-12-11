@@ -418,6 +418,7 @@ function renderFiles() {
         <p class="empty-hint" data-i18n="empty-hint">${esc(t("empty-hint"))}</p>
         <small data-i18n="dropzone-hint">${esc(t("dropzone-hint"))}</small>
         <button class="empty-cta" type="button" data-i18n="empty-pick">${esc(t("empty-pick"))}</button>
+        <button class="empty-cta" id="try-sample" type="button" data-i18n="empty-sample">${esc(t("empty-sample"))}</button>
       </div>`;
     fileCountText.textContent = t("file-count", { n: files.length });
     clearBtn.hidden = true;
@@ -1349,6 +1350,12 @@ async function pickFiles() {
 
 // 空态整块与网格末尾的「＋」都是投放/选择入口
 fileList.addEventListener("click", (e) => {
+  if (e.target.closest("#try-sample")) {
+    invoke("sample_image")
+      .then((p) => { if (p) addFiles([p]); })
+      .catch((err) => console.warn("sample_image failed:", err));
+    return;
+  }
   if (e.target.closest(".empty-state, .add-tile")) pickFiles();
 });
 

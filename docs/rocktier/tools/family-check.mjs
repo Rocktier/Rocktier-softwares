@@ -1188,6 +1188,7 @@ async function runChecks(id, product, dir) {
     w.checkAboutMetadata(dir);
     w.checkMenuActionHandlers(dir);
     w.checkErrorLocalized(dir);
+    w.checkQuitAccelerator(dir);
     for (const r of w.collect()) add(id, r.id, r.status, r.detail);
   } catch (e) {
     add(id, "windows-checks-present", "FAIL",

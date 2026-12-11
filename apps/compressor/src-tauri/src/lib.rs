@@ -682,7 +682,7 @@ fn build_menu(app: tauri::AppHandle, lang: String) -> Result<(), String> {
             // terminate:、Windows 走 PostQuitMessage），压缩进行中点「退出」会直接退，
             // 正在写的输出文件留下残包。改为自定义项 → on_menu_event 里 window.close()，
             // 复用「压缩中先问一句」那条已被验证的通道（与 Markdown / Write 同形）。
-            &MenuItem::with_id(&app, "quit", m.quit, true, Some("CmdOrCtrl+Q"))
+            &MenuItem::with_id(&app, "quit", m.quit, true, rocktier_core::shortcuts::quit_accelerator(cfg!(target_os = "windows")))
                 .map_err(|e| e.to_string())?,
         ],
     ).map_err(|e| e.to_string())?;

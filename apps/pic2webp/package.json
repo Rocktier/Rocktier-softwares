@@ -11,7 +11,7 @@
     "tauri": "tauri",
     "tauri:windows:build": "tauri-windows-bundle build --runner npm",
     "build:release": "bash scripts/build-and-sign.sh",
-    "test": "node --test tests/formats.test.mjs tests/result-ui.test.mjs tests/wiring.test.mjs tests/redesign.test.mjs tests/bench.test.mjs",
+    "test": "node --test tests/formats.test.mjs tests/result-ui.test.mjs tests/wiring.test.mjs tests/redesign.test.mjs tests/bench.test.mjs tests/trySample.test.mjs",
     "family:check": "node ../../scripts/family-gate.mjs --product pic2webp",
     "verify:glass": "node scripts/verify-glass-contrast.mjs --selftest",
     "bench": "node bench/run.mjs"

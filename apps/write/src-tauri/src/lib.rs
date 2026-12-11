@@ -580,7 +580,7 @@ fn build_app_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
             #[cfg(target_os = "macos")]
             &PredefinedMenuItem::hide_others(app, Some(ml.hide_others))?,
             &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, "quit", tr(lang, "Quit", "退出", "終了", "종료", "Quitter", "Beenden", "Salir", "Sair"), true, Some("CmdOrCtrl+Q"))?,
+            &MenuItem::with_id(app, "quit", tr(lang, "Quit", "退出", "終了", "종료", "Quitter", "Beenden", "Salir", "Sair"), true, rocktier_core::shortcuts::quit_accelerator(cfg!(target_os = "windows")))?,
         ],
     )?;
 

@@ -229,7 +229,7 @@ fn build_app_menu(app: &AppHandle, lang: &str, has_doc: bool) -> tauri::Result<(
             // （macOS 走 terminate:、Windows 走 PostQuitMessage，都不产生窗口关闭请求），
             // 表单/注释改过之后 ⌘Q 会直接退，那一次改动连问都不问就没了。
             // 改为自定义项 → 前端点 getCurrentWindow().close()，复用已有守卫。
-            &MenuItem::with_id(app, "quit", m.quit, true, Some("CmdOrCtrl+Q"))?,
+            &MenuItem::with_id(app, "quit", m.quit, true, rocktier_core::shortcuts::quit_accelerator(cfg!(target_os = "windows")))?,
         ],
     )?;
 

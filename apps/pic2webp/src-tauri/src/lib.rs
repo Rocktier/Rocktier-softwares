@@ -1899,6 +1899,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             initial_file,
+            sample_image,
             start_convert, cancel_convert, force_close, get_file_size,
             check_disk_space, is_dir, generate_thumbnail, build_menu,
             export_failed_list,
@@ -2146,4 +2147,16 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&dir);
     }
+}
+
+/// 空态「Try a sample」：把内置示例图写到缓存目录并返回路径。
+#[tauri::command]
+fn sample_image(app: tauri::AppHandle) -> Result<String, String> {
+    use tauri::Manager as _;
+    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join("sample-image.png");
+    std::fs::write(&path, include_bytes!("../../src/sample-image.png"))
+        .map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().into_owned())
 }

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --test tests/errorText.test.mjs tests/licenseStatusI18n.test.mjs",
+    "test": "node --test tests/errorText.test.mjs tests/licenseStatusI18n.test.mjs tests/targetPreset.test.mjs",
     "tauri": "tauri",
     "tauri:build": "tauri build",
     "tauri:windows:build": "tauri-windows-bundle build --runner npm",

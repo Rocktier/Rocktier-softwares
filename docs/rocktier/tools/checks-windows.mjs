@@ -182,6 +182,27 @@ export function checkErrorLocalized(productDir) {
     `${userFacing} 处面向用户的英文错误串，且无 services/errorText.ts 映射层`);
 }
 
+/* ── 16. quit-accelerator-platform ──────────────────────────────────────
+ *
+ * `CmdOrCtrl+Q` 在 Windows 上不是习惯用法（系统用 Alt+F4），写死的加速键
+ * 会让「退出」菜单挂着 `Ctrl+Q`。macOS 必须保留 ⌘Q，所以判据是：源码里
+ * 不得出现写死的 `CmdOrCtrl+Q`，统一走 `rocktier_core::shortcuts::quit_accelerator`。
+ */
+export function checkQuitAccelerator(productDir) {
+  const files = ["src-tauri/src/main.rs", "src-tauri/src/lib.rs", "src-tauri/src/menu.rs"];
+  const hits = [];
+  for (const f of files) {
+    const p = join(productDir, f);
+    if (!existsSync(p)) continue;
+    if (/CmdOrCtrl\+Q/.test(readFileSync(p, "utf8"))) hits.push(f);
+  }
+  if (hits.length) {
+    return add("quit-accelerator-platform", "FAIL",
+      `退出加速键写死 CmdOrCtrl+Q，Windows 应为系统 Alt+F4（改用 rocktier_core::shortcuts::quit_accelerator）：${hits.join(", ")}`);
+  }
+  return add("quit-accelerator-platform", "PASS", "退出加速键已按平台分叉");
+}
+
 /* ---------- 小工具 ---------- */
 function walk(dir, depth = 0) {
   if (depth > 8) return [];
