@@ -125,7 +125,7 @@ pub fn ensure_diary_write_allowed(date: &str) -> Result<(), String> {
         return Ok(());
     }
     emit_expired();
-    Err("LICENSE_EXPIRED".to_string())
+    { rocktier_core::diagnostics::record_error("LICENSE_EXPIRED", "write blocked by licence gate"); Err("LICENSE_EXPIRED".to_string()) }
 }
 
 /// 不带日期的写闸门（导出保险箱等）。
@@ -134,7 +134,7 @@ pub fn ensure_write_allowed() -> Result<(), String> {
         return Ok(());
     }
     emit_expired();
-    Err("LICENSE_EXPIRED".to_string())
+    { rocktier_core::diagnostics::record_error("LICENSE_EXPIRED", "write blocked by licence gate"); Err("LICENSE_EXPIRED".to_string()) }
 }
 
 fn emit_expired() {

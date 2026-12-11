@@ -84,7 +84,7 @@ fn ensure_write_allowed() -> CmdResult<()> {
     if let Some(app) = APP_HANDLE.get() {
         let _ = tauri::Emitter::emit(app, "license-expired", ());
     }
-    Err("LICENSE_EXPIRED".to_string())
+    { rocktier_core::diagnostics::record_error("LICENSE_EXPIRED", "write blocked by licence gate"); Err("LICENSE_EXPIRED".to_string()) }
 }
 
 /// 已签名文档只允许「追加签名」，其它编辑一律拒绝。
