@@ -108,7 +108,7 @@ class ImageWidget extends WidgetType {
   }
 }
 
-const headingDeco = (level: number) => Decoration.line({ class: `cm-live-h${level}` });
+const headingDeco = (level: number) => Decoration.mark({ class: `cm-live-h${level}` });
 
 function buildDecorations(view: EditorView): DecorationSet {
   const text = view.state.doc.toString();
@@ -118,11 +118,13 @@ function buildDecorations(view: EditorView): DecorationSet {
 
   for (const t of computeLiveTokens(text, cursor)) {
     if (t.kind === "heading") {
-      push(t.from, t.from, headingDeco(t.level));
+      // 行级样式改用 mark：零长度 line 装饰与替换装饰同起点时会让
+      // RangeSetBuilder 报错，整组装饰失效（截图核验 2026-12-12）。
+      push(t.from, t.to, headingDeco(t.level));
       if (t.markTo > t.from) push(t.from, t.markTo, Decoration.replace({}));
     }
-    else if (t.kind === "blockquote") push(t.from, t.from, Decoration.line({ class: "cm-live-quote" }));
-    else if (t.kind === "rule") push(t.from, t.from, Decoration.line({ class: "cm-live-rule" }));
+    else if (t.kind === "blockquote") push(t.from, t.to, Decoration.mark({ class: "cm-live-quote" }));
+    else if (t.kind === "rule") push(t.from, t.to, Decoration.mark({ class: "cm-live-rule" }));
     else if (t.kind === "image") push(t.from, t.to, Decoration.replace({ widget: new ImageWidget(t.url, t.alt) }));
     else if (t.kind === "strong") {
       push(t.markFrom, t.markFrom + 2, Decoration.replace({}));
