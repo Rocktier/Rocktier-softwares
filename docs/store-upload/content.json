@@ -1,0 +1,79 @@
+{
+  "pdf": {
+    "name": "Rocktier PDF",
+    "description": "Some files matter too much to trust to a browser tab.\n\nA signed lease. A manuscript you bled over. A scanned letter from someone who is no longer here. Rocktier PDF opens them on your own machine and keeps them there - every byte, every edit, from the first page to the last. No upload, no account, no subscription quietly renewing itself.\n\nORGANISE WITHOUT FEAR\nDrag pages into the order you want. Rotate, delete, extract, merge any number of files into one. Every step can be undone, because changing your mind should never cost you the document.\n\nMARK IT UP\nHighlight, underline, strike through. Pin a note in the margin. Place your signature exactly where it belongs, stamp a page, number the rest. The marks are real PDF annotations, not a picture of your intent.\n\nFORMS, PASSWORDS, AND QUIET\nFill the fields a form asks for - text, checkboxes, radio buttons - and clear them again if you change your mind. Wrap a file in a password, or take one off when you have the key. Crop away a scanner's grey margins. Black out sensitive lines permanently, not with a shape that copy-paste can peel away.\n\nSMALLER WHEN YOU NEED IT\nCompress a copy at three quality levels and keep the pages readable. Extract the original images inside a document, or turn pages into PNGs - and a folder of images back into a PDF.\n\nIT STAYS YOURS\nRocktier PDF carries no network code at all. No telemetry, no analytics, no crash reports, no ads. Your files are read from disk, edited in memory, written back to disk. That is the whole journey.\n\nOne purchase. Yours for good. The interface speaks English and Simplified Chinese, and the whole app is smaller than a single photo.\n\nTry the full app free for a day. No card, no account.",
+    "whatsnew": "What's new in 1.3.7\n\n- A one-click Try Sample, so you can see the app before you commit: it opens a real document and lets you touch every tool.\n- Help menu diagnostics export: ask for help with facts, not guesses.\n- Dark-mode modal buttons keep their contrast - no more white on white.\n- Bundled Noto Sans SC for crisp Chinese text on Windows, and Windows window and shortcut handling aligned across the family.",
+    "shots": [
+      ["win-01-read.png", "Open a PDF and it simply appears - crisp pages, no spinner, no cloud."],
+      ["win-02-dark.png", "A dark room and a bright page. The document stays readable at midnight."],
+      ["win-03-compress.png", "Shrink a heavy file to a shareable size - and see exactly what changed."],
+      ["win-04-password.png", "Lock a document with a password only you know."]
+    ]
+  },
+  "write": {
+    "name": "Rocktier Write",
+    "description": "Some writing is not a note. It is a book - and a book deserves a room of its own.\n\nRocktier Write is built for the long thing: novels, memoirs, theses, the essay you keep circling back to. It lives entirely on your PC. No account, no cloud, no connection of any kind. The manuscript exists in exactly one place - the place you chose - and it stays there until you decide otherwise.\n\nA MANUSCRIPT IS IRREPLACEABLE\nThe moment a draft sits on someone else's server, its safety depends on their backups, their security, their privacy policy, and their company's future. Write refuses that trade. There is no server to breach, no account to leak, no third party to trust. Your words are plain .md files in folders you control - readable by any editor, today or twenty years from now, even if this app vanished tomorrow.\n\nCHAPTERS, NOT CHAOS\nEvery heading becomes a chapter with its own word count and goal. The sidebar shows the whole book at a glance. A session goal keeps you honest; a multi-document desk keeps several drafts open at once.\n\nFOCUS LIKE A LAMP\nFocus mode dims everything but the paragraph - or the single sentence - beneath your cursor. Typewriter scrolling keeps your eyes where the words are being made. When you look up, the world comes back.\n\nFROM FIRST LINE TO FINAL FILE\nWrite in clean Markdown with live preview. Export the format the publisher asked for - .docx, PDF, or plain text - rendered on your own machine. Import existing Word documents back into Markdown and keep going.\n\nSMALL, QUIET, YOURS\nAround 3 MB installed. No telemetry, no analytics, no updater phoning home. The package declares no network capability at all: it cannot reach the internet even if asked. Crash recovery keeps unsaved work, and line endings survive exactly as you typed them.\n\nOne purchase, eight interface languages, works offline forever.\n\nTry the full app free for a day. No card, no account.",
+    "whatsnew": "What's new in 1.5.7\n\n- Help menu export of anonymized diagnostics, so a support question starts with facts.\n- Bundled Noto Sans SC for crisp Chinese text on Windows.\n- Windows window and shortcut handling aligned across the family.",
+    "shots": [
+      ["win-01-focus.png", "Focus mode dims the world to one paragraph. The rest of the book can wait."],
+      ["win-03-weights.png", "Headings, rhythm, spacing - the page looks the way the finished book will."],
+      ["win-04-dark.png", "Late-night chapters. A dark page and nothing else asking for attention."],
+      ["win-02-chinese.png", "Novels in any language. Chinese type stays crisp at every size."]
+    ]
+  },
+  "cad-viewer": {
+    "name": "Rocktier CAD Viewer",
+    "description": "Some drawings arrive when there is no one to ask.\n\nA floor plan from a client. A site survey from a colleague who has gone home. Rocktier CAD Viewer opens DWG and DXF files in seconds - on your own machine, without AutoCAD, without a license server, without sending the drawing anywhere.\n\nSEE WHAT THE FILE ACTUALLY SAYS\nRoom names, wall dimensions, door swings - the drawing comes through intact, with every layer listed in the order it was drawn, each with its own visibility switch. Turn the furniture off. Leave the walls. Look at the thing you came to look at.\n\nBUILT FOR BIG FILES AND SMALL MOMENTS\nPan and zoom with the wheel, fit the drawing to the window, and read MULTILEADER notes and leader text the way the drafter intended. A Try Sample button opens a real drawing in one click, so you can see what the app can do before you own it.\n\nNO SUBSCRIPTION, NO SURPRISES\nOne price, once. No monthly fee, no account, no telemetry, no cloud. The viewer is a tool on your desk, not a service you rent.\n\nWHY IT IS SMALL\nNative rendering, no bundled CAD engine, no browser inside the app. It starts fast because there is almost nothing to start.\n\nOne purchase. Yours for good. Windows and macOS.\n\nTry the full app free for a day. No card, no account.",
+    "whatsnew": "What's new in 0.2.26\n\n- MULTILEADER geometry and leader-to-text rendering: the notes on your drawings now read the way they were written.\n- A one-click Try Sample on the empty state.\n- Help menu diagnostics export.\n- Bundled Noto Sans SC for crisp Chinese text, with Windows window and shortcut handling aligned.",
+    "shots": [
+      ["win-01-multileader.png", "MULTILEADER notes and leader text, rendered exactly as the drafter drew them."],
+      ["win-02-multileader-dark.png", "The same drawing after dark - dimensions stay legible on a dark sheet."],
+      ["win-03-large-dwg.png", "A large site plan, opened in seconds. No conversion step, no upload."],
+      ["win-05-try-sample.png", "Try Sample opens a real drawing in one click - see it before you buy it."]
+    ]
+  },
+  "ocr": {
+    "name": "Rocktier OCR",
+    "description": "Some knowledge arrives as paper.\n\nA contract from 1998. A receipt you need for taxes. A page torn from a book that is out of print. Rocktier OCR turns scanned pages and photos into searchable text - on your own machine, with nothing uploaded, nothing stored on a server, nothing to sign up for.\n\nFROM PIXELS TO WORDS\nDrop in a PDF, a PNG, a JPG. Each page is recognised, and pages that already carry text are skipped rather than overwritten. You see pages, recognised, skipped, lines - the work as it happens - and nothing is written to disk until you choose to export.\n\nEYES FOR TWO LANGUAGES\nEnglish and Chinese are read with care: word spacing is restored so a sentence looks like a sentence again, and Chinese is recognised the way it is actually written. A Try Sample button lets you watch a real scan come back as text in one click.\n\nQUIET BY DEFAULT\nThe recognition models travel inside the app. There is no API key, no quota, no monthly bill, no page leaving your computer. Whatever you scan stays between you and your machine.\n\nOne price, once, models included. Fully offline, forever.\n\nTry the full app free for a day. No card, no account.",
+    "whatsnew": "What's new in 1.0.9\n\n- English word spacing is restored more faithfully, so a recognised sentence reads like a sentence again.\n- The Windows \"show in Explorer\" wording now says exactly what it does.\n- A one-click Try Sample on the empty state.\n- Help menu diagnostics export, and bundled Noto Sans SC for crisp Chinese text.",
+    "shots": [
+      ["win-01-extract.png", "A scanned page becomes selectable text - every line accounted for."],
+      ["win-02-chinese.png", "Mixed Chinese and Latin pages come out clean, line by line."],
+      ["win-03-drop.png", "Drop a PDF, a PNG, or a JPG. Recognition starts on your machine."],
+      ["win-04-try-sample.png", "Try Sample: watch a real scan turn into searchable text, in one click."]
+    ]
+  },
+  "markdown": {
+    "name": "Rocktier Markdown",
+    "description": "A thought you wanted to keep should not need a project.\n\nRocktier Markdown opens .md files straight from Explorer - no workspace, no plugin, no account, no import step. Double-click a file and the typeset page is simply there, the way a document should be.\n\nTYPE ON ONE SIDE, READ ON THE OTHER\nLive preview renders as you write. Switch to split view when you want both, or to the source when you need to change something. The outline is read from the hashes themselves, so clicking a line takes your cursor there - nothing to maintain, nothing to fall out of sync.\n\nBUILT FOR LONG DOCUMENTS\nSearch with next and previous, replace one match or all of them. Jump anywhere from the outline. The page keeps its place while you scroll a two-hundred-page file.\n\nSAVES THAT DON'T LOSE WORK\nWrites go to a temporary file and are renamed into place, so an interrupted save cannot truncate a document. If a session is cut short, what you had is still there - not half-written.\n\nYOUR FILES STAY PLAIN\nNo hidden database, no format of our own. The left pane is the file itself: hashes, quote markers, the line breaks you typed. Export to PDF or HTML when you are done.\n\nOne purchase, no telemetry, no cloud, no subscription. English and Simplified Chinese.\n\nTry the full app free for a day. No card, no account.",
+    "whatsnew": "What's new in 1.0.34\n\n- An experimental Live view renders the page around your cursor as you type.\n- Small 640x480 windows keep their top spacing, and search no longer steals focus after the first keystroke.\n- Help menu diagnostics export.\n- Bundled Noto Sans SC for crisp Chinese text on Windows.",
+    "shots": [
+      ["win-01-preview.png", "The rendered page is what you see - switch to source only when you need to."],
+      ["win-02-split.png", "Split view: the text you type on one side, the document it becomes on the other."],
+      ["win-03-focus.png", "Nothing between you and the paragraph. The rest waits."],
+      ["win-04-live-render.png", "Live view renders headings, quotes and lists as you go."]
+    ]
+  },
+  "journal": {
+    "name": "Rocktier Journal",
+    "description": "Some days are only for you.\n\nRocktier Journal keeps each day on your own machine and encrypts it with AES-256-GCM before it touches the disk. No cloud, no account, no sync - nothing that could read your evenings except the key you hold.\n\nTHE ONLY DOOR IS YOUR PASSWORD\nNothing opens without it. What sits on the disk is ciphertext, and the lock screen is the only entrance. Forget the password and the pages stay sealed - that is not a bug; it is the promise.\n\nA PAGE, NOT A DATABASE\nOpen it and today is there, with a mood row if you want one. One toolbar, one page, nothing else in the way. Entries list newest first with their word count; click a line and you are back in that evening.\n\nSEARCH WITHOUT GIVING ANYTHING AWAY\nTitles and bodies are searched on your machine. Small vaults answer instantly; larger ones decrypt in memory as they go. Nothing leaves, nothing is indexed elsewhere.\n\nMAINTENANCE MODE, HONESTLY SAID\nJournal receives security and data-integrity fixes only. Existing vaults and backups keep working, and your words remain readable long after the app itself stops changing.\n\nOne purchase. Windows and macOS. A diary that belongs to one person: you.\n\nTry the full app free for a day. No card, no account.",
+    "whatsnew": "What's new in 0.2.26\n\n- Help menu diagnostics export.\n- Bundled Noto Sans SC for crisp Chinese text on Windows.\n- Windows window and shortcut handling aligned across the family.",
+    "shots": [
+      ["win-01-timeline.png", "Every day, newest first, with its word count - click once and you're back there."],
+      ["win-02-write.png", "One page, one mood row, nothing else in the way."],
+      ["win-03-calendar.png", "A calendar of your own days, kept entirely on your machine."],
+      ["win-04-locked.png", "Ciphertext on disk, a password at the door. Nothing opens without it."]
+    ]
+  },
+  "pic2webp": {
+    "name": "Rocktier Pic2WebP",
+    "description": "Your photos deserve to be lighter - not to travel.\n\nRocktier Pic2WebP turns JPGs and PNGs into smaller WebP files, in batches, on your own machine. No uploads, no queue on someone else's server, no account. Drop the folder in, watch the numbers fall, keep the pictures.\n\nSEE THE DIFFERENCE, NOT A PROMISE\nEvery card shows the old weight and the new one, and the badge and the line under the file name carry the same number. Minus sixty-six to seventy-seven percent, photo after photo - real files, measured, not a marketing figure.\n\nBATCHES, NOT ONE AT A TIME\nFive photos, five answers. Or five hundred. Set the quality once and let the whole folder run.\n\nSMALLER FILES, SAME EYES\nWebP keeps the detail your eyes actually notice while dropping what they don't. The result looks like your photo, only easier to send.\n\nOne purchase, once. No subscription, no telemetry, no cloud. A Try Sample button shows you a before-and-after in one click.\n\nTry the full app free for a day. No card, no account.",
+    "whatsnew": "What's new in 1.10.10\n\n- A one-click Try Sample, so you can watch a real before-and-after before you buy.\n- Help menu diagnostics export.\n- Bundled Noto Sans SC for crisp Chinese text on Windows.",
+    "shots": [
+      ["win-01-convert.png", "Five photos, five answers - old weight and new, on every card."],
+      ["win-02-drop.png", "Drop a folder. The batch runs on your machine, not on a server."],
+      ["win-04-try-sample.png", "Try Sample: see a real before-and-after in one click."],
+      ["win-03-chinese.png", "The same quiet interface in Chinese, with the same honest numbers."]
+    ]
+  }
+}
