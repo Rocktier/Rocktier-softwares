@@ -2,9 +2,17 @@ import { describe, expect, it } from "vitest";
 import { computeLiveTokens } from "../editor/livePreview";
 
 describe("computeLiveTokens", () => {
-  it("识别 ATX 标题层级", () => {
+  it("识别 ATX 标题层级，光标不在行内时隐藏标记", () => {
     const t = computeLiveTokens("## Hello\nbody", 20);
-    expect(t.some((x) => x.kind === "heading" && x.level === 2)).toBe(true);
+    const h = t.find((x) => x.kind === "heading");
+    expect(h?.level).toBe(2);
+    if (h?.kind === "heading") expect(h.markTo).toBe(h.from + 3);
+  });
+
+  it("光标在标题行时保留标记", () => {
+    const t = computeLiveTokens("## Hello", 4);
+    const h = t.find((x) => x.kind === "heading");
+    if (h?.kind === "heading") expect(h.markTo).toBe(h.from);
   });
 
   it("粗体：光标不在段内时给出隐藏标记与文本区间", () => {

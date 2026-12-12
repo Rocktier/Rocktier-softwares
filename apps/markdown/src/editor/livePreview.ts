@@ -7,7 +7,7 @@ import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, typ
 import { RangeSetBuilder } from "@codemirror/state";
 
 export type LiveToken =
-  | { kind: "heading"; from: number; to: number; level: number }
+  | { kind: "heading"; from: number; to: number; level: number; markTo: number }
   | { kind: "strong" | "em" | "code"; from: number; to: number; markFrom: number; markTo: number }
   | { kind: "link"; from: number; to: number; textFrom: number; textTo: number; urlFrom: number; urlTo: number }
   | { kind: "image"; from: number; to: number; alt: string; url: string }
@@ -37,7 +37,10 @@ export function computeLiveTokens(text: string, cursor: number): LiveToken[] {
   collect(HEADING, text, (m) => {
     const from = m.index;
     const to = from + m[0].length;
-    return { kind: "heading", from, to, level: m[1].length };
+    const level = m[1].length;
+    // 光标在本行时不隐藏标记，保证可编辑；离开后只留标题文字。
+    const markTo = cursor >= from && cursor <= to ? from : from + level + 1;
+    return { kind: "heading", from, to, level, markTo };
   }, out);
   collect(BLOCKQUOTE, text, (m) => {
     const from = m.index;
@@ -114,7 +117,10 @@ function buildDecorations(view: EditorView): DecorationSet {
   const push = (from: number, to: number, d: Decoration) => items.push({ from, to, d });
 
   for (const t of computeLiveTokens(text, cursor)) {
-    if (t.kind === "heading") push(t.from, t.from, headingDeco(t.level));
+    if (t.kind === "heading") {
+      push(t.from, t.from, headingDeco(t.level));
+      if (t.markTo > t.from) push(t.from, t.markTo, Decoration.replace({}));
+    }
     else if (t.kind === "blockquote") push(t.from, t.from, Decoration.line({ class: "cm-live-quote" }));
     else if (t.kind === "rule") push(t.from, t.from, Decoration.line({ class: "cm-live-rule" }));
     else if (t.kind === "image") push(t.from, t.to, Decoration.replace({ widget: new ImageWidget(t.url, t.alt) }));
@@ -137,7 +143,7 @@ function buildDecorations(view: EditorView): DecorationSet {
     }
   }
 
-  items.sort((a, b) => a.from - b.from || a.to - b.to);
+  items.sort((a, b) => a.from - b.from || (a.to === a.from ? 1 : 0) - (b.to === b.from ? 1 : 0) || a.to - b.to);
   const builder = new RangeSetBuilder<Decoration>();
   for (const it of items) builder.add(it.from, it.to, it.d);
   return builder.finish();
