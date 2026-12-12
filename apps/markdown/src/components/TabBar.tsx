@@ -20,7 +20,7 @@ export function TabBar({ tabs, activeId, onSelect, onClose, onNew }: Props) {
   if (tabs.length === 0) return null;
 
   return (
-    <div className="tabbar" role="tablist" aria-label={t("tab.list")}>
+    <div className="tabbar" role="tablist" aria-label={t("tab.list")} data-tauri-drag-region>
       <div className="tabbar-strip">
         {tabs.map((tab) => {
           const label = tabLabel(tab, t("doc.untitled"));
