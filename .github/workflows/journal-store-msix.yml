@@ -85,7 +85,7 @@ jobs:
           # 从真实包内读清单（不是只看生成物），核对身份与能力声明。
           pkg=$(find artifacts -name '*.msix' -not -name '*.msixbundle' | head -1)
           test -n "$pkg" || { echo "::error::no .msix (only bundle?)"; exit 1; }
-          tar -xOf "$pkg" AppxManifest.xml > artifacts/AppxManifest.xml
+          7z e -so "$pkg" AppxManifest.xml > artifacts/AppxManifest.xml
 
           grep -Fq 'Name="Rocktier.RocktierJournal"' artifacts/AppxManifest.xml || {
             echo "::error::Identity Name mismatch"; exit 1; }

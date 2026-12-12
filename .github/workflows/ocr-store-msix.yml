@@ -100,7 +100,7 @@ jobs:
           # 从真实包内读清单（不是只看生成物），核对身份与能力声明。
           pkg=$(find artifacts -name '*.msix' -not -name '*.msixbundle' | head -1)
           test -n "$pkg" || { echo "::error::no .msix (only bundle?)"; exit 1; }
-          tar -xOf "$pkg" AppxManifest.xml > artifacts/AppxManifest.xml
+          7z e -so "$pkg" AppxManifest.xml > artifacts/AppxManifest.xml
           grep -Fq 'Name="Rocktier.RocktierOCR"' artifacts/AppxManifest.xml || {
             echo "::error::Identity Name mismatch"; exit 1; }
           grep -Fq 'Capability Name="runFullTrust"' artifacts/AppxManifest.xml || {
@@ -125,7 +125,7 @@ jobs:
 
           # 从成品包内取宽磁贴复核，防止 build 阶段又把它换回占位图。
           wide=$(mktemp)
-          tar -xOf "$pkg" Assets/Wide310x150Logo.png > "$wide"
+          7z e -so "$pkg" Assets/Wide310x150Logo.png > "$wide"
           node apps/ocr/scripts/verify-wide-tile.mjs "$wide"
           rm -f "$wide"
 
