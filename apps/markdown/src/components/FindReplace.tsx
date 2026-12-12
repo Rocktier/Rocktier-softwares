@@ -339,7 +339,7 @@ export const FindReplace = memo(function FindReplace({
           type="text"
           value={searchTerm}
           onCompositionStart={() => { composingRef.current = true; }}
-          onCompositionEnd={(e) => { composingRef.current = false; onSearchChange(e); }}
+          onCompositionEnd={(e) => { composingRef.current = false; onSearchChange(e as unknown as Parameters<typeof onSearchChange>[0]); }}
           onChange={(e) => { if (!composingRef.current) onSearchChange(e); }}
           onKeyDown={onSearchKeyDown}
           placeholder={t("find.find")}
