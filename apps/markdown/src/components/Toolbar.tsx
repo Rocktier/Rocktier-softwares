@@ -50,7 +50,7 @@ export const Toolbar = memo(function Toolbar({
     ? filePath.replace(/[/\\][^/\\]+$/, "") || filePath
     : t("doc.noPath");
   return (
-    <header className="toolbar">
+    <header className="toolbar" data-tauri-drag-region="deep">
       <div className="toolbar-side">
         <button className="tbar-btn" onClick={onToggleSidebar} title={t("toolbar.toggleSidebar")} aria-label={t("toolbar.toggleSidebar")}>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
