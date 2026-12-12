@@ -47,6 +47,7 @@ export const FindReplace = memo(function FindReplace({
   disabled = false,
 }: Props) {
   const [searchTerm, setSearchTerm] = useState("");
+  const composingRef = useRef(false);
   const [replaceText, setReplaceText] = useState("");
   const [matchIndex, setMatchIndex] = useState(0);
   const [matchCount, setMatchCount] = useState(0);
@@ -337,7 +338,9 @@ export const FindReplace = memo(function FindReplace({
           ref={searchInputRef}
           type="text"
           value={searchTerm}
-          onChange={onSearchChange}
+          onCompositionStart={() => { composingRef.current = true; }}
+          onCompositionEnd={(e) => { composingRef.current = false; onSearchChange(e); }}
+          onChange={(e) => { if (!composingRef.current) onSearchChange(e); }}
           onKeyDown={onSearchKeyDown}
           placeholder={t("find.find")}
           spellCheck={false}

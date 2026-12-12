@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useRef, useState } from "react";
 import type { Heading } from "../services/markdown";
 import { t, fmtKeys, useUiLang } from "../i18n";
 
@@ -22,6 +22,7 @@ interface Props {
 export const Sidebar = memo(function Sidebar({ open, onOpen, onClose, headings, densities, onJumpTo, recent = [], onOpenRecent, currentPath }: Props) {
   const [collapsed, setCollapsed] = useState(false);
   const [filter, setFilter] = useState("");
+  const composingRef = useRef(false);
   useUiLang(); // 语言切换时重渲染
 
   /* 过滤时保住原下标：densities 与 headings 对齐，过滤后仍要取到正确那根 */
@@ -106,7 +107,9 @@ export const Sidebar = memo(function Sidebar({ open, onOpen, onClose, headings, 
                     placeholder={t("sidebar.filterHeadings")}
                     aria-label={t("sidebar.filterHeadings")}
                     value={filter}
-                    onChange={(e) => setFilter(e.target.value)}
+                    onCompositionStart={() => { composingRef.current = true; }}
+                    onCompositionEnd={(e) => { composingRef.current = false; setFilter(e.currentTarget.value); }}
+                    onChange={(e) => { if (!composingRef.current) setFilter(e.target.value); }}
                   />
                   <nav className="toc">
                     {filtered.map(({ h, i }) => (
