@@ -114,7 +114,12 @@ class ImageWidget extends WidgetType {
   }
 }
 
-const headingDeco = (level: number) => Decoration.mark({ class: `cm-live-h${level}` });
+const HEADING_SIZE = ["1.75em", "1.5em", "1.3em", "1.15em", "1.05em", "1em"];
+const headingDeco = (level: number) =>
+  Decoration.mark({
+    class: `cm-live-h${level}`,
+    attributes: { style: `font-size:${HEADING_SIZE[level - 1]};font-weight:650;line-height:1.35` },
+  });
 
 function buildDecorations(view: EditorView): DecorationSet {
   const text = view.state.doc.toString();
