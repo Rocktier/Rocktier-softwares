@@ -1,6 +1,6 @@
 {
   "name": "rocktier-markdown",
-  "version": "1.0.33",
+  "version": "1.0.34",
   "description": "Fast, elegant Markdown reader and editor — Rocktier family",
   "private": true,
   "type": "module",

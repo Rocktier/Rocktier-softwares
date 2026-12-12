@@ -3119,7 +3119,7 @@ dependencies = [
 
 [[package]]
 name = "pic2webp"
-version = "1.10.9"
+version = "1.10.10"
 dependencies = [
  "base64 0.22.1",
  "core-foundation 0.10.1",

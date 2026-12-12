@@ -3853,7 +3853,7 @@ version = "0.1.0"
 
 [[package]]
 name = "rocktier-ocr"
-version = "1.0.8"
+version = "1.0.9"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
