@@ -11,7 +11,7 @@ export type LiveToken =
   | { kind: "strong" | "em" | "code"; from: number; to: number; markFrom: number; markTo: number }
   | { kind: "link"; from: number; to: number; textFrom: number; textTo: number; urlFrom: number; urlTo: number }
   | { kind: "image"; from: number; to: number; alt: string; url: string }
-  | { kind: "blockquote"; from: number; to: number }
+  | { kind: "blockquote"; from: number; to: number; markTo: number }
   | { kind: "rule"; from: number; to: number };
 
 const HEADING = /^(#{1,6})\s+.*$/gm;
@@ -45,7 +45,8 @@ export function computeLiveTokens(text: string, cursor: number): LiveToken[] {
   collect(BLOCKQUOTE, text, (m) => {
     const from = m.index;
     const to = from + m[0].length;
-    return { kind: "blockquote", from, to };
+    const markTo = cursor >= from && cursor <= to ? from : from + (m[0].startsWith("> ") ? 2 : 1);
+    return { kind: "blockquote", from, to, markTo };
   }, out);
   collect(RULE, text, (m) => {
     const from = m.index;
@@ -115,6 +116,7 @@ class ImageWidget extends WidgetType {
 }
 
 const HEADING_SIZE = ["1.75em", "1.5em", "1.3em", "1.15em", "1.05em", "1em"];
+const styleDeco = (style: string) => Decoration.mark({ attributes: { style } });
 const headingDeco = (level: number) =>
   Decoration.mark({
     class: `cm-live-h${level}`,
@@ -137,24 +139,27 @@ function buildDecorations(view: EditorView): DecorationSet {
         push(t.from, t.to, headingDeco(t.level));
       }
     }
-    else if (t.kind === "blockquote") push(t.from, t.to, Decoration.mark({ class: "cm-live-quote" }));
+    else if (t.kind === "blockquote") {
+      if (t.markTo > t.from) push(t.from, t.markTo, Decoration.replace({}));
+      push(t.markTo, t.to, Decoration.mark({ class: "cm-live-quote", attributes: { style: "border-left:3px solid var(--border,#444);padding-left:10px;color:var(--text-secondary,#aaa)" } }));
+    }
     else if (t.kind === "rule") push(t.from, t.to, Decoration.mark({ class: "cm-live-rule" }));
     else if (t.kind === "image") push(t.from, t.to, Decoration.replace({ widget: new ImageWidget(t.url, t.alt) }));
     else if (t.kind === "strong") {
       push(t.markFrom, t.markFrom + 2, Decoration.replace({}));
-      push(t.markFrom + 2, t.to - 2, Decoration.mark({ class: "cm-live-strong" }));
+      push(t.markFrom + 2, t.to - 2, styleDeco("font-weight:700"));
       push(t.to - 2, t.to, Decoration.replace({}));
     } else if (t.kind === "em") {
       push(t.markFrom, t.markFrom + 1, Decoration.replace({}));
-      push(t.markFrom + 1, t.to - 1, Decoration.mark({ class: "cm-live-em" }));
+      push(t.markFrom + 1, t.to - 1, styleDeco("font-style:italic"));
       push(t.to - 1, t.to, Decoration.replace({}));
     } else if (t.kind === "code") {
       push(t.from, t.markFrom + 1, Decoration.replace({}));
-      push(t.markFrom + 1, t.to - 1, Decoration.mark({ class: "cm-live-code" }));
+      push(t.markFrom + 1, t.to - 1, styleDeco("font-family:var(--mono,monospace);background:rgba(127,127,127,.18);border-radius:3px;padding:0 3px"));
       push(t.to - 1, t.to, Decoration.replace({}));
     } else if (t.kind === "link") {
       push(t.from, t.textFrom, Decoration.replace({}));
-      push(t.textFrom, t.textTo, Decoration.mark({ class: "cm-live-link" }));
+      push(t.textFrom, t.textTo, styleDeco("color:var(--accent,#4a7dff);text-decoration:underline"));
       push(t.textTo, t.to, Decoration.replace({}));
     }
   }
