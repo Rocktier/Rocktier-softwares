@@ -47,7 +47,6 @@ export const FindReplace = memo(function FindReplace({
   disabled = false,
 }: Props) {
   const [searchTerm, setSearchTerm] = useState("");
-  const composingRef = useRef(false);
   const [replaceText, setReplaceText] = useState("");
   const [matchIndex, setMatchIndex] = useState(0);
   const [matchCount, setMatchCount] = useState(0);
@@ -118,14 +117,14 @@ export const FindReplace = memo(function FindReplace({
 
   // Select a match in the textarea and scroll into view
   const selectMatch = useCallback(
-    (matches: { index: number; length: number }[], idx: number) => {
+    (matches: { index: number; length: number }[], idx: number, focusEditor = true) => {
       const el = textareaRef.current;
       if (!el || matches.length === 0) return;
       const clamped = ((idx % matches.length) + matches.length) % matches.length;
       const start = matches[clamped].index;
       const end = start + matches[clamped].length;
 
-      el.focus();
+      if (focusEditor) el.focus();
       el.setSelectionRange(start, end);
 
       // Scroll into view: compute line number by counting \n before match
@@ -146,7 +145,7 @@ export const FindReplace = memo(function FindReplace({
       setMatchCount(matches.length);
       setMatchIndex(matches.length > 0 ? 1 : 0);
       if (matches.length > 0) {
-        selectMatch(matches, 0);
+        selectMatch(matches, 0, false);
       }
     },
     [computeMatches, selectMatch]
@@ -338,9 +337,7 @@ export const FindReplace = memo(function FindReplace({
           ref={searchInputRef}
           type="text"
           value={searchTerm}
-          onCompositionStart={() => { composingRef.current = true; }}
-          onCompositionEnd={(e) => { composingRef.current = false; onSearchChange(e as unknown as Parameters<typeof onSearchChange>[0]); }}
-          onChange={(e) => { if (!composingRef.current) onSearchChange(e); }}
+          onChange={onSearchChange}
           onKeyDown={onSearchKeyDown}
           placeholder={t("find.find")}
           spellCheck={false}
