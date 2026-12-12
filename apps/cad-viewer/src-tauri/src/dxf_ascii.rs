@@ -2142,15 +2142,59 @@ impl State {
         Ok((meta, geometry))
     }
 
-    /// Outlier-resistant model extent: the 0.5 %..99.5 % of sampled
-    /// coordinates.  A handful of stray vertices (a legend parked 300 000
-    /// units away, a coordinate blip) otherwise shrink the whole plan to a
-    /// speck.  Offered to the user as "fit content" — never applied silently.
+    /// 主体框：优先取最密集的网格单元（≥30% 采样顶点），
+    /// 让首屏对准图纸主体；均匀分布时回退到 0.5 %..99.5 % 百分位。
+    /// 真实工程图的远处图例/坐标毛刺会把全量 bbox 撑到几十公里，
+    /// 主体因此被缩成一个点（汉口公馆 DWG 实证）。
     fn core_box(&self) -> (f64, f64, f64, f64) {
         let model = &self.layouts[0];
         let full = (model.min_x, model.min_y, model.max_x, model.max_y);
         if self.samples.len() < 64 {
             return full;
+        }
+        let (fx0, fy0, fx1, fy1) = full;
+        let w = fx1 - fx0;
+        let h = fy1 - fy0;
+        if w > 0.0 && h > 0.0 {
+            const G: usize = 96;
+            let mut counts = vec![0u32; G * G];
+            for (x, y) in &self.samples {
+                let ix = (((*x as f64 - fx0) / w) * G as f64) as isize;
+                let iy = (((*y as f64 - fy0) / h) * G as f64) as isize;
+                if (0..G as isize).contains(&ix) && (0..G as isize).contains(&iy) {
+                    counts[ix as usize * G + iy as usize] += 1;
+                }
+            }
+            let (max_idx, max_count) = counts
+                .iter()
+                .enumerate()
+                .max_by_key(|(_, c)| **c)
+                .map(|(i, c)| (i, *c))
+                .unwrap_or((0, 0));
+            let total = self.samples.len() as f64;
+            if (max_count as f64) >= total * 0.30 {
+                let cx = max_idx / G;
+                let cy = max_idx % G;
+                let mut bx0 = f64::MAX;
+                let mut by0 = f64::MAX;
+                let mut bx1 = f64::MIN;
+                let mut by1 = f64::MIN;
+                for (x, y) in &self.samples {
+                    let ix = (((*x as f64 - fx0) / w) * G as f64) as isize;
+                    let iy = (((*y as f64 - fy0) / h) * G as f64) as isize;
+                    if ix == cx as isize && iy == cy as isize {
+                        bx0 = bx0.min(*x as f64);
+                        by0 = by0.min(*y as f64);
+                        bx1 = bx1.max(*x as f64);
+                        by1 = by1.max(*y as f64);
+                    }
+                }
+                if bx1 > bx0 && by1 > by0 {
+                    let pad_x = (bx1 - bx0) * 0.05;
+                    let pad_y = (by1 - by0) * 0.05;
+                    return (bx0 - pad_x, by0 - pad_y, bx1 + pad_x, by1 + pad_y);
+                }
+            }
         }
         let mut xs: Vec<f32> = self.samples.iter().map(|s| s.0).collect();
         let mut ys: Vec<f32> = self.samples.iter().map(|s| s.1).collect();
@@ -2161,17 +2205,8 @@ impl State {
             let i = (((v.len() - 1) as f64) * t).round().clamp(0.0, (v.len() - 1) as f64) as usize;
             v[i] as f64
         };
-        let (x0, y0, x1, y1) = (
-            q(&xs, 0.005),
-            q(&ys, 0.005),
-            q(&xs, 0.995),
-            q(&ys, 0.995),
-        );
-        if x1 > x0 && y1 > y0 {
-            (x0, y0, x1, y1)
-        } else {
-            full
-        }
+        let (x0, y0, x1, y1) = (q(&xs, 0.005), q(&ys, 0.005), q(&xs, 0.995), q(&ys, 0.995));
+        if x1 > x0 && y1 > y0 { (x0, y0, x1, y1) } else { full }
     }
 
     fn meta_for_layout(buf: &LayoutBuf, geometry: &mut Vec<u8>) -> LayoutMeta {
@@ -3415,6 +3450,24 @@ fn dist2(a: (f64, f64), b: (f64, f64)) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 主体框：一簇密集顶点 + 一个远处毛刺，core 必须框住主簇、排除毛刺。
+    #[test]
+    fn core_box_prefers_dense_cluster() {
+        let mut dxf = String::from("0\nSECTION\n2\nENTITIES\n");
+        dxf.push_str("0\nLWPOLYLINE\n8\n0\n90\n101\n70\n0\n");
+        for i in 0..101 {
+            let x = (i % 11) as f64 * 10.0;
+            let y = (i / 11) as f64 * 10.0;
+            dxf.push_str(&format!("10\n{x}\n20\n{y}\n"));
+        }
+        dxf.push_str("0\nLINE\n8\n0\n10\n1000000\n20\n1000000\n11\n1000100\n21\n1000100\n0\nENDSEC\n0\nEOF\n");
+        let (meta, _) = parse_and_build(&dxf, 0, false, 0).unwrap();
+        let lay = &meta.layouts[0];
+        assert!(lay.core_max_x < 2000.0, "core should exclude the far outlier, got {}", lay.core_max_x);
+        assert!(lay.core_min_x >= -100.0 && lay.core_max_x >= 90.0, "core should cover the cluster");
+    }
+
 
     /// MULTILEADER 最小切片：引线末端与文字位置必须产生可见线段。
     #[test]

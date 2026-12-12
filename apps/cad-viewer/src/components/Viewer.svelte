@@ -65,7 +65,8 @@
         cam.fitScale = tab.camera.fitScale;
         app.zoomPct = Math.min(99999, Math.max(1, Math.round((cam.scale / cam.fitScale) * 100)));
       } else {
-        fitRequested = "all";
+        // 首屏对准主体：core 现在是最密集单元框（远处图例/坐标毛刺不应把主体缩成点）。
+        fitRequested = "core";
       }
     }
     if (fitRequested) {
