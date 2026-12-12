@@ -1630,3 +1630,14 @@ button:active:not(:disabled),
   background: transparent;
 }
 .live-editor .cm-editor.cm-focused { outline: none; }
+
+/* macOS Overlay 标题栏（2026-12-12 回归）：toolbar/tabbar 空白区可拖窗，
+   交互控件单独排除，避免按钮被拖拽吞掉点击。 */
+.toolbar,
+.tabbar { -webkit-app-region: drag; }
+.toolbar button,
+.toolbar input,
+.toolbar .view-switch,
+.toolbar .lang-switch,
+.tabbar .tab,
+.tabbar button { -webkit-app-region: no-drag; }

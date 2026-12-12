@@ -101,6 +101,12 @@ class ImageWidget extends WidgetType {
     img.alt = this.alt;
     img.className = "cm-live-image";
     img.loading = "lazy";
+    img.onerror = () => {
+      const span = document.createElement("span");
+      span.className = "cm-live-image-missing";
+      span.textContent = `🖼 ${this.alt || this.url}`;
+      img.replaceWith(span);
+    };
     return img;
   }
   ignoreEvent() {
@@ -118,10 +124,13 @@ function buildDecorations(view: EditorView): DecorationSet {
 
   for (const t of computeLiveTokens(text, cursor)) {
     if (t.kind === "heading") {
-      // 行级样式改用 mark：零长度 line 装饰与替换装饰同起点时会让
-      // RangeSetBuilder 报错，整组装饰失效（截图核验 2026-12-12）。
-      push(t.from, t.to, headingDeco(t.level));
-      if (t.markTo > t.from) push(t.from, t.markTo, Decoration.replace({}));
+      // mark 与 replace 不能重叠：有隐藏标记时只给文字上样式，标记另行替换。
+      if (t.markTo > t.from) {
+        push(t.from, t.markTo, Decoration.replace({}));
+        push(t.markTo, t.to, headingDeco(t.level));
+      } else {
+        push(t.from, t.to, headingDeco(t.level));
+      }
     }
     else if (t.kind === "blockquote") push(t.from, t.to, Decoration.mark({ class: "cm-live-quote" }));
     else if (t.kind === "rule") push(t.from, t.to, Decoration.mark({ class: "cm-live-rule" }));
@@ -180,4 +189,5 @@ export const livePreviewTheme = EditorView.baseTheme({
   ".cm-live-quote": { borderLeft: "3px solid var(--border)", paddingLeft: "10px", color: "var(--text-secondary)" },
   ".cm-live-rule": { borderTop: "1px solid var(--border)" },
   ".cm-live-image": { maxWidth: "100%", borderRadius: "8px", display: "block", margin: "6px 0" },
+  ".cm-live-image-missing": { fontSize: "12px", opacity: "0.6" },
 });
