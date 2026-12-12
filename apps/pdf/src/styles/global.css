@@ -35,6 +35,7 @@ select {
 
 button {
   cursor: pointer;
+  background: transparent;
 }
 
 ::selection {

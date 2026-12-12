@@ -827,6 +827,44 @@
   border-top: 1px solid var(--border);
 }
 
+/* 兜底保障：未显式挂 .btn 的模态框按钮在 Windows WebView2 深色模式下不得回退为系统灰白底 + 白字 */
+.modal-footer button,
+.modal-body button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.modal-footer button:hover:not(:disabled),
+.modal-body button:hover:not(:disabled) {
+  background: var(--bg-card-hover);
+  border-color: var(--border-hover);
+}
+
+.modal-footer button.btn-primary,
+.modal-body button.btn-primary {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.modal-footer button.btn-primary:hover:not(:disabled),
+.modal-body button.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
 /* ── File list inside modals ──────────────────────────────────── */
 .file-row {
   display: flex;

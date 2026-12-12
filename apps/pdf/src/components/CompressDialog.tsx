@@ -83,10 +83,10 @@ export function CompressDialog({ defaultName, onClose, onRun }: CompressDialogPr
       onClose={requestClose}
       footer={
         <>
-          <button type="button" onClick={requestClose} disabled={busy}>
+          <button type="button" className="btn" onClick={requestClose} disabled={busy}>
             {t('compress.cancel')}
           </button>
-          <button type="button" onClick={() => void run()} disabled={busy || !output}>
+          <button type="button" className="btn btn-primary" onClick={() => void run()} disabled={busy || !output}>
             {busy ? t('compress.busy') : t('compress.run')}
           </button>
         </>

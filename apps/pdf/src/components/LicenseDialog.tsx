@@ -67,16 +67,16 @@ export function LicenseDialog({ info, onRefresh, onClose, revoked = false }: Lic
       onClose={onClose}
       footer={
         <>
-          <button type="button" onClick={onClose}>
+          <button type="button" className="btn" onClick={onClose}>
             {t('license.close')}
           </button>
           {!licensed && !isStore ? (
-            <button type="button" onClick={() => void openUrl(BUY_URL)}>
+            <button type="button" className="btn" onClick={() => void openUrl(BUY_URL)}>
               {t('license.buy')}
             </button>
           ) : null}
           {!licensed && !isStore && canActivate ? (
-            <button type="button" onClick={() => void submit()} disabled={busy || !code.trim()}>
+            <button type="button" className="btn btn-primary" onClick={() => void submit()} disabled={busy || !code.trim()}>
               {busy ? t('license.activating') : t('license.activate')}
             </button>
           ) : null}
