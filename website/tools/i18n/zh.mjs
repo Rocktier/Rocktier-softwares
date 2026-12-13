@@ -57,7 +57,7 @@ export default {
     "八款 Windows / macOS 桌面工具。文件不上传，一次买断，{p1} 起。",
   "hero.ctaGhost": "看看工具",
   "index.cta.title": "先试用，再决定买不买。",
-  "philosophy.title": "我们做到的六件事。",
+  "philosophy.title": "我们做到的三件事。",
 
   /* ── 导航 / 同意 ── */
   "nav.products": "产品",
@@ -618,6 +618,10 @@ export default {
   "vs-online-tools.h2.4": "试试离线的方式",
   "vs-online-tools.h1": "别再把文件上传到陌生的网页工具里。",
   "idx.priceNote": "美元计价 · 一次买断",
+  "idx.group.docs": "文档与 PDF",
+  "idx.group.images": "图像转换",
+  "idx.group.writing": "写作与日记",
+  "idx.group.cad": "工程图纸",
   "buy.one": "单个应用",
   "buy.family": "全家桶（8 款）",
   "buy.trial": "免费试用",
@@ -700,6 +704,8 @@ export default {
   "vs.faq4a": "会。更新包含在一次买断里，不会让你再付钱。",
   "vs.faq5q": "网页工具会把我的文件上传到服务器吗？",
   "vs.faq5a": "会——浏览器工具就是这么工作的：文件被上传，在它们的服务器上处理，再送回来。Rocktier 应用从不上传，文件在你的机器上处理。",
+  "vs.faqOss.q": "免费的开源桌面工具也一样吗？",
+  "vs.faqOss.a": "开源工具也能干活，但要你自己装运行环境、敲命令、配插件。Rocktier 装一次就能直接打开一个干净的界面。",
   "vs.speedBody": "数据中心算得快，但瓶颈不在算力，而在往返。一个 50 MB 的扫描件，网好时上传也要几秒，网差时要几分钟，处理完还得传回来。同一个文件在本地处理大约一秒，拖进去就开始。",
   "vs.speedVerdict": "对常见文件，本地在速度上赢——没有上传，也没有排队。",
   "vs.ctaLead": "不用账号，不做追踪。Rocktier PDF 可以免费试 7 天，不用信用卡。",
@@ -807,16 +813,10 @@ export default {
   "reel.journal.4": "在密文里搜",
   "reel.journal.4b": "标题和正文一起搜，全在你自己的机器上。库小是瞬时的；库大了，就边搜边在内存里解。",
   "promise.1b": "打开、处理、保存都在你的电脑上完成。不上传、不排队，也不经过任何服务器。",
-  "promise.2": "无需账号，无遥测",
-  "promise.2b": "不用注册登录，后台也不会偷偷联网。只有你主动点「激活」或「检查更新」时才会发一次请求。",
-  "promise.3": "一次买断",
-  "promise.3b": "单款 {p1}–{p2}，八款全家桶 {p3}。不订阅、不续费，后续更新直接包含。",
-  "promise.4": "打开就能用",
-  "promise.4b": "没有欢迎向导，没有云端仪表盘。拖入文件就能开工，空态还内置一键示例。",
+  "promise.3": "一次买断，三台设备",
+  "promise.3b": "单款 {p1}–{p2}，八款全家桶 {p3}。不订阅、不续费，一张码可在自己的 3 台设备上激活。",
   "promise.5": "通用格式不锁死",
   "promise.5b": "Markdown 任意编辑器可开，PDF 任意阅读器可看，WebP/AVIF 全网通用。你的文件不会被锁死在某个私有库里。",
-  "promise.6": "激活码归你",
-  "promise.6b": "同一个激活码同时支持 Windows 与 macOS（最多 3 台设备）。换新电脑时可直接自行换绑。",
   /* 控件名称。这 6 个键不挂在元素文本上（它们填的是 aria-label），
      所以抽取器看不到、也不会进英文基线；名单见 tools/i18n/js-only-keys.mjs，
      由 gen-site-i18n.mjs 合进 i18n/zh.json，运行时由 js/i18n.js 的

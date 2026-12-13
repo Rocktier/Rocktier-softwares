@@ -62,7 +62,7 @@
       <span class="brand-word">Rock<span>tier</span><i></i></span>
     </a>
     <nav class="links" aria-label="Primary">
-      <a href="/" data-i18n="nav.products">Products</a>
+      <a href="#products" data-i18n="nav.products">Products</a>
       <a href="/pricing" data-i18n="nav.pricing">Pricing</a>
       <a href="/vs-online-tools" data-i18n="nav.why">Why offline</a>
       <a href="/about" data-i18n="nav.about">About</a>
@@ -82,7 +82,7 @@
     </div>
   </div>
   <nav class="menu-panel" id="menuPanel" aria-label="Mobile">
-    <a href="/" data-i18n="nav.products">Products</a>
+    <a href="#products" data-i18n="nav.products">Products</a>
     <a href="/pricing" data-i18n="nav.pricing">Pricing</a>
     <a href="/download" data-i18n="nav.download">Download</a>
     <a href="/vs-online-tools" data-i18n="nav.why">Why offline</a>
@@ -115,11 +115,12 @@
     <div class="wrap">
       <div class="sec-head">
         <h2 class="sec-title" data-i18n="products.title">Eight tools, all on your own machine.</h2>
-        <p class="idx-note" data-i18n="idx.priceNote">Prices in USD · one-time purchase purchase</p>
+        <p class="idx-note" data-i18n="idx.priceNote">Prices in USD · one-time purchase</p>
       </div>
       <ul class="idx" role="list">
+        <li class="idx-group" role="presentation"><h3 data-i18n="idx.group.docs">Documents and PDF</h3></li>
         <li class="idx-row">
-          <img class="idx-thumb" src="/assets/showcase/home-pdf.webp" width="112" height="70" alt="" loading="lazy">
+          <img class="idx-thumb" src="/assets/showcase/home-pdf.webp" width="112" height="70" alt="A report open in Rocktier PDF, with a summary and an outcome box" loading="lazy">
           <div class="idx-main">
             <a class="idx-name" href="/pdf">Rocktier <span>PDF</span></a>
             <p class="idx-desc" data-i18n="products.pdf">Read, search, merge, encrypt, compress and sign PDFs, offline.</p>
@@ -127,27 +128,13 @@
           <span class="idx-price">$9.99</span>
           <span class="idx-plat" data-i18n="idx.platform">Win · macOS</span>
           <span class="card-dl idx-dl" role="group" data-dl aria-label="Download Rocktier PDF">
-            <a class="btn dl" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="pdf" data-platform="win" title="Download for Windows" data-i18n="dl.win">Windows</a>
-            <a class="btn dl ghost" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="pdf" data-platform="mac" title="Download for macOS" data-i18n="dl.mac">macOS</a>
-            <a class="dl-intel" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="pdf" hidden data-i18n="dl.macIntel">Intel Mac (x86_64)</a>
+            <a class="btn dl" href="/download#pdf" data-gh="Rocktier/Rocktier-softwares" data-slug="pdf" data-platform="win" title="Download for Windows" data-i18n="dl.win">Windows</a>
+            <a class="btn dl ghost" href="/download#pdf" data-gh="Rocktier/Rocktier-softwares" data-slug="pdf" data-platform="mac" title="Download for macOS" data-i18n="dl.mac">macOS</a>
+            <a class="dl-intel" href="/download#pdf" data-gh="Rocktier/Rocktier-softwares" data-slug="pdf" hidden data-i18n="dl.macIntel">Intel Mac (x86_64)</a>
           </span>
         </li>
         <li class="idx-row">
-          <img class="idx-thumb" src="/assets/showcase/home-webp.webp" width="112" height="70" alt="" loading="lazy">
-          <div class="idx-main">
-            <a class="idx-name" href="/pic2webp">Rocktier <span>Pic2WebP</span></a>
-            <p class="idx-desc" data-i18n="products.webp">Convert JPG, PNG and AVIF images to WebP, one file or a whole folder.</p>
-          </div>
-          <span class="idx-price">$4.99</span>
-          <span class="idx-plat" data-i18n="idx.platform">Win · macOS</span>
-          <span class="card-dl idx-dl" role="group" data-dl aria-label="Download Rocktier Pic2WebP">
-            <a class="btn dl" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="pic2webp" data-platform="win" title="Download for Windows" data-i18n="dl.win">Windows</a>
-            <a class="btn dl ghost" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="pic2webp" data-platform="mac" title="Download for macOS" data-i18n="dl.mac">macOS</a>
-            <a class="dl-intel" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="pic2webp" hidden data-i18n="dl.macIntel">Intel Mac (x86_64)</a>
-          </span>
-        </li>
-        <li class="idx-row">
-          <img class="idx-thumb" src="/assets/showcase/home-md.webp" width="112" height="70" alt="" loading="lazy">
+          <img class="idx-thumb" src="/assets/showcase/home-md.webp" width="112" height="70" alt="A Markdown document with a live preview in Rocktier Markdown" loading="lazy">
           <div class="idx-main">
             <a class="idx-name" href="/markdown">Rocktier <span>Markdown</span></a>
             <p class="idx-desc" data-i18n="products.markdown">Write in plain .md files, preview as you type, export when you need to.</p>
@@ -155,13 +142,13 @@
           <span class="idx-price">$6.99</span>
           <span class="idx-plat" data-i18n="idx.platform">Win · macOS</span>
           <span class="card-dl idx-dl" role="group" data-dl aria-label="Download Rocktier Markdown">
-            <a class="btn dl" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="markdown" data-platform="win" title="Download for Windows" data-i18n="dl.win">Windows</a>
-            <a class="btn dl ghost" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="markdown" data-platform="mac" title="Download for macOS" data-i18n="dl.mac">macOS</a>
-            <a class="dl-intel" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="markdown" hidden data-i18n="dl.macIntel">Intel Mac (x86_64)</a>
+            <a class="btn dl" href="/download#markdown" data-gh="Rocktier/Rocktier-softwares" data-slug="markdown" data-platform="win" title="Download for Windows" data-i18n="dl.win">Windows</a>
+            <a class="btn dl ghost" href="/download#markdown" data-gh="Rocktier/Rocktier-softwares" data-slug="markdown" data-platform="mac" title="Download for macOS" data-i18n="dl.mac">macOS</a>
+            <a class="dl-intel" href="/download#markdown" data-gh="Rocktier/Rocktier-softwares" data-slug="markdown" hidden data-i18n="dl.macIntel">Intel Mac (x86_64)</a>
           </span>
         </li>
         <li class="idx-row">
-          <img class="idx-thumb" src="/assets/showcase/home-ocr.webp" width="112" height="70" alt="" loading="lazy">
+          <img class="idx-thumb" src="/assets/showcase/home-ocr.webp" width="112" height="70" alt="A scanned page turned into searchable text in Rocktier OCR" loading="lazy">
           <div class="idx-main">
             <a class="idx-name" href="/ocr">Rocktier <span>OCR</span></a>
             <p class="idx-desc" data-i18n="products.ocr">Make scanned PDFs and images searchable, on your own machine.</p>
@@ -170,55 +157,13 @@
           <span class="idx-price">$14.99</span>
           <span class="idx-plat" data-i18n="idx.platform">Win · macOS</span>
           <span class="card-dl idx-dl" role="group" data-dl aria-label="Download Rocktier OCR">
-            <a class="btn dl" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="ocr" data-platform="win" title="Download for Windows" data-i18n="dl.win">Windows</a>
-            <a class="btn dl ghost" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="ocr" data-platform="mac" title="Download for macOS" data-i18n="dl.mac">macOS</a>
-            <a class="dl-intel" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="ocr" hidden data-i18n="dl.macIntel">Intel Mac (x86_64)</a>
+            <a class="btn dl" href="/download#ocr" data-gh="Rocktier/Rocktier-softwares" data-slug="ocr" data-platform="win" title="Download for Windows" data-i18n="dl.win">Windows</a>
+            <a class="btn dl ghost" href="/download#ocr" data-gh="Rocktier/Rocktier-softwares" data-slug="ocr" data-platform="mac" title="Download for macOS" data-i18n="dl.mac">macOS</a>
+            <a class="dl-intel" href="/download#ocr" data-gh="Rocktier/Rocktier-softwares" data-slug="ocr" hidden data-i18n="dl.macIntel">Intel Mac (x86_64)</a>
           </span>
         </li>
         <li class="idx-row">
-          <img class="idx-thumb" src="/assets/showcase/home-cad.webp" width="112" height="70" alt="" loading="lazy">
-          <div class="idx-main">
-            <a class="idx-name" href="/cad-viewer">Rocktier <span>CAD Viewer</span></a>
-            <p class="idx-desc" data-i18n="products.cadViewer">Open DWG and DXF drawings in seconds, with no AutoCAD installed.</p>
-          </div>
-          <span class="idx-price">$14.99</span>
-          <span class="idx-plat" data-i18n="idx.platform">Win · macOS</span>
-          <span class="card-dl idx-dl" role="group" data-dl aria-label="Download Rocktier CAD Viewer">
-            <a class="btn dl" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="cad-viewer" data-platform="win" title="Download for Windows" data-i18n="dl.win">Windows</a>
-            <a class="btn dl ghost" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="cad-viewer" data-platform="mac" title="Download for macOS" data-i18n="dl.mac">macOS</a>
-            <a class="dl-intel" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="cad-viewer" hidden data-i18n="dl.macIntel">Intel Mac (x86_64)</a>
-          </span>
-        </li>
-        <li class="idx-row">
-          <img class="idx-thumb" src="/assets/showcase/home-write.webp" width="112" height="70" alt="" loading="lazy">
-          <div class="idx-main">
-            <a class="idx-name" href="/write">Rocktier <span>Write</span></a>
-            <p class="idx-desc" data-i18n="products.write">Distraction-free long-form writing. Offline.</p>
-          </div>
-          <span class="idx-price">$12.99</span>
-          <span class="idx-plat" data-i18n="idx.platform">Win · macOS</span>
-          <span class="card-dl idx-dl" role="group" data-dl aria-label="Download Rocktier Write">
-            <a class="btn dl" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="write" data-platform="win" title="Download for Windows" data-i18n="dl.win">Windows</a>
-            <a class="btn dl ghost" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="write" data-platform="mac" title="Download for macOS" data-i18n="dl.mac">macOS</a>
-            <a class="dl-intel" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="write" hidden data-i18n="dl.macIntel">Intel Mac (x86_64)</a>
-          </span>
-        </li>
-        <li class="idx-row">
-          <img class="idx-thumb" src="/assets/showcase/home-jr.webp" width="112" height="70" alt="" loading="lazy">
-          <div class="idx-main">
-            <a class="idx-name" href="/journal">Rocktier <span>Journal</span></a>
-            <p class="idx-desc" data-i18n="products.journal">An encrypted diary with mood tracking and photo attachments. Private by default.</p>
-          </div>
-          <span class="idx-price">$9.99</span>
-          <span class="idx-plat" data-i18n="idx.platform">Win · macOS</span>
-          <span class="card-dl idx-dl" role="group" data-dl aria-label="Download Rocktier Journal">
-            <a class="btn dl" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="journal" data-platform="win" title="Download for Windows" data-i18n="dl.win">Windows</a>
-            <a class="btn dl ghost" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="journal" data-platform="mac" title="Download for macOS" data-i18n="dl.mac">macOS</a>
-            <a class="dl-intel" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="journal" hidden data-i18n="dl.macIntel">Intel Mac (x86_64)</a>
-          </span>
-        </li>
-        <li class="idx-row">
-          <img class="idx-thumb" src="/assets/showcase/home-cmp.webp" width="112" height="70" alt="" loading="lazy">
+          <img class="idx-thumb" src="/assets/showcase/home-cmp.webp" width="112" height="70" alt="A document being compressed to a target size in Rocktier Compressor" loading="lazy">
           <div class="idx-main">
             <a class="idx-name" href="/compressor">Rocktier <span>Compressor</span></a>
             <p class="idx-desc" data-i18n="products.compressor">Shrink PDFs, images and Office files to a target size, and never lie about it.</p>
@@ -226,9 +171,68 @@
           <span class="idx-price">$9.99</span>
           <span class="idx-plat" data-i18n="idx.platform">Win · macOS</span>
           <span class="card-dl idx-dl" role="group" data-dl aria-label="Download Rocktier Compressor">
-            <a class="btn dl" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="compressor" data-platform="win" title="Download for Windows" data-i18n="dl.win">Windows</a>
-            <a class="btn dl ghost" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="compressor" data-platform="mac" title="Download for macOS" data-i18n="dl.mac">macOS</a>
-            <a class="dl-intel" href="https://github.com/Rocktier/Rocktier-softwares/releases" data-gh="Rocktier/Rocktier-softwares" data-slug="compressor" hidden data-i18n="dl.macIntel">Intel Mac (x86_64)</a>
+            <a class="btn dl" href="/download#compressor" data-gh="Rocktier/Rocktier-softwares" data-slug="compressor" data-platform="win" title="Download for Windows" data-i18n="dl.win">Windows</a>
+            <a class="btn dl ghost" href="/download#compressor" data-gh="Rocktier/Rocktier-softwares" data-slug="compressor" data-platform="mac" title="Download for macOS" data-i18n="dl.mac">macOS</a>
+            <a class="dl-intel" href="/download#compressor" data-gh="Rocktier/Rocktier-softwares" data-slug="compressor" hidden data-i18n="dl.macIntel">Intel Mac (x86_64)</a>
+          </span>
+        </li>
+        <li class="idx-group" role="presentation"><h3 data-i18n="idx.group.images">Image conversion</h3></li>
+        <li class="idx-row">
+          <img class="idx-thumb" src="/assets/showcase/home-webp.webp" width="112" height="70" alt="A photo being converted to WebP in Rocktier Pic2WebP" loading="lazy">
+          <div class="idx-main">
+            <a class="idx-name" href="/pic2webp">Rocktier <span>Pic2WebP</span></a>
+            <p class="idx-desc" data-i18n="products.webp">Convert JPG, PNG and AVIF images to WebP, one file or a whole folder.</p>
+          </div>
+          <span class="idx-price">$4.99</span>
+          <span class="idx-plat" data-i18n="idx.platform">Win · macOS</span>
+          <span class="card-dl idx-dl" role="group" data-dl aria-label="Download Rocktier Pic2WebP">
+            <a class="btn dl" href="/download#pic2webp" data-gh="Rocktier/Rocktier-softwares" data-slug="pic2webp" data-platform="win" title="Download for Windows" data-i18n="dl.win">Windows</a>
+            <a class="btn dl ghost" href="/download#pic2webp" data-gh="Rocktier/Rocktier-softwares" data-slug="pic2webp" data-platform="mac" title="Download for macOS" data-i18n="dl.mac">macOS</a>
+            <a class="dl-intel" href="/download#pic2webp" data-gh="Rocktier/Rocktier-softwares" data-slug="pic2webp" hidden data-i18n="dl.macIntel">Intel Mac (x86_64)</a>
+          </span>
+        </li>
+        <li class="idx-group" role="presentation"><h3 data-i18n="idx.group.writing">Writing and notes</h3></li>
+        <li class="idx-row">
+          <img class="idx-thumb" src="/assets/showcase/home-write.webp" width="112" height="70" alt="A chapter of a manuscript open in Rocktier Write" loading="lazy">
+          <div class="idx-main">
+            <a class="idx-name" href="/write">Rocktier <span>Write</span></a>
+            <p class="idx-desc" data-i18n="products.write">Distraction-free long-form writing. Offline.</p>
+          </div>
+          <span class="idx-price">$12.99</span>
+          <span class="idx-plat" data-i18n="idx.platform">Win · macOS</span>
+          <span class="card-dl idx-dl" role="group" data-dl aria-label="Download Rocktier Write">
+            <a class="btn dl" href="/download#write" data-gh="Rocktier/Rocktier-softwares" data-slug="write" data-platform="win" title="Download for Windows" data-i18n="dl.win">Windows</a>
+            <a class="btn dl ghost" href="/download#write" data-gh="Rocktier/Rocktier-softwares" data-slug="write" data-platform="mac" title="Download for macOS" data-i18n="dl.mac">macOS</a>
+            <a class="dl-intel" href="/download#write" data-gh="Rocktier/Rocktier-softwares" data-slug="write" hidden data-i18n="dl.macIntel">Intel Mac (x86_64)</a>
+          </span>
+        </li>
+        <li class="idx-row">
+          <img class="idx-thumb" src="/assets/showcase/home-jr.webp" width="112" height="70" alt="A private journal entry open in Rocktier Journal" loading="lazy">
+          <div class="idx-main">
+            <a class="idx-name" href="/journal">Rocktier <span>Journal</span></a>
+            <p class="idx-desc" data-i18n="products.journal">An encrypted diary with mood tracking and photo attachments. Private by default.</p>
+          </div>
+          <span class="idx-price">$9.99</span>
+          <span class="idx-plat" data-i18n="idx.platform">Win · macOS</span>
+          <span class="card-dl idx-dl" role="group" data-dl aria-label="Download Rocktier Journal">
+            <a class="btn dl" href="/download#journal" data-gh="Rocktier/Rocktier-softwares" data-slug="journal" data-platform="win" title="Download for Windows" data-i18n="dl.win">Windows</a>
+            <a class="btn dl ghost" href="/download#journal" data-gh="Rocktier/Rocktier-softwares" data-slug="journal" data-platform="mac" title="Download for macOS" data-i18n="dl.mac">macOS</a>
+            <a class="dl-intel" href="/download#journal" data-gh="Rocktier/Rocktier-softwares" data-slug="journal" hidden data-i18n="dl.macIntel">Intel Mac (x86_64)</a>
+          </span>
+        </li>
+        <li class="idx-group" role="presentation"><h3 data-i18n="idx.group.cad">Engineering drawings</h3></li>
+        <li class="idx-row">
+          <img class="idx-thumb" src="/assets/showcase/home-cad.webp" width="112" height="70" alt="A floor plan with dimensions open in Rocktier CAD Viewer" loading="lazy">
+          <div class="idx-main">
+            <a class="idx-name" href="/cad-viewer">Rocktier <span>CAD Viewer</span></a>
+            <p class="idx-desc" data-i18n="products.cadViewer">Open DWG and DXF drawings in seconds, with no AutoCAD installed.</p>
+          </div>
+          <span class="idx-price">$14.99</span>
+          <span class="idx-plat" data-i18n="idx.platform">Win · macOS</span>
+          <span class="card-dl idx-dl" role="group" data-dl aria-label="Download Rocktier CAD Viewer">
+            <a class="btn dl" href="/download#cad-viewer" data-gh="Rocktier/Rocktier-softwares" data-slug="cad-viewer" data-platform="win" title="Download for Windows" data-i18n="dl.win">Windows</a>
+            <a class="btn dl ghost" href="/download#cad-viewer" data-gh="Rocktier/Rocktier-softwares" data-slug="cad-viewer" data-platform="mac" title="Download for macOS" data-i18n="dl.mac">macOS</a>
+            <a class="dl-intel" href="/download#cad-viewer" data-gh="Rocktier/Rocktier-softwares" data-slug="cad-viewer" hidden data-i18n="dl.macIntel">Intel Mac (x86_64)</a>
           </span>
         </li>
       </ul>
@@ -238,7 +242,7 @@
   <section class="section" id="philosophy">
     <div class="wrap">
       <div class="sec-head">
-        <h2 class="sec-title" data-i18n="philosophy.title">Six promises, kept.</h2>
+        <h2 class="sec-title" data-i18n="philosophy.title">Three promises, kept.</h2>
       </div>
       <div class="rows">
         <div class="row">
@@ -246,24 +250,12 @@
           <p data-i18n="promise.1b">Every file is opened, changed and saved on your machine. No upload step, no queue, no server in the middle.</p>
         </div>
         <div class="row">
-          <h3 data-i18n="promise.2">No account, no telemetry</h3>
-          <p data-i18n="promise.2b">Nothing to sign up for, nothing phoning home. The only outbound request is one you start yourself: a licence check, or a search for updates.</p>
-        </div>
-        <div class="row">
-          <h3 data-i18n="promise.3">One payment</h3>
-          <p data-i18n="promise.3b">Between $4.99 and $14.99 for a single app, $29.99 for all eight. No subscription, no renewal, updates included.</p>
-        </div>
-        <div class="row">
-          <h3 data-i18n="promise.4">Fast is a feature</h3>
-          <p data-i18n="promise.4b">No account screen and no dashboard to load first. The window appears with the file already open.</p>
+          <h3 data-i18n="promise.3">One payment, three devices</h3>
+          <p data-i18n="promise.3b">Between $4.99 and $14.99 for a single app, $29.99 for all eight. One code covers three devices, with no subscription or renewal.</p>
         </div>
         <div class="row">
           <h3 data-i18n="promise.5">Files you can leave with</h3>
           <p data-i18n="promise.5b">Markdown any editor opens, PDFs any reader opens, WebP any browser shows. Nothing is locked in a database only we can read.</p>
-        </div>
-        <div class="row">
-          <h3 data-i18n="promise.6">A licence you keep</h3>
-          <p data-i18n="promise.6b">One code covers Windows and macOS, and you can move it to a new machine yourself when the old one dies.</p>
         </div>
       </div>
     </div>
@@ -283,6 +275,7 @@
         <div class="prices">
           <div class="pr"><span data-i18n="buy.one">One app</span><b data-i18n="buy.oneValue">$4.99 to $14.99</b></div>
           <div class="pr"><span data-i18n="buy.family">The whole family</span><b>$29.99</b></div>
+          <p class="pr-save" data-i18n="pr.familySave">Eight apps bought separately: $84.92. The family saves you $54.93 (65% off).</p>
           <div class="pr"><span data-i18n="buy.trial">Free trial</span><b data-i18n="buy.trialValue">7 days</b></div>
         </div>
       </div>
