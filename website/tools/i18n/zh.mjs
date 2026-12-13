@@ -32,32 +32,32 @@
 
 export default {
   /* ── 关于 ── */
-  "about.title": "Rock . Tier. 两个词，一个想法。",
-  "about.sub": "每个 Rocktier 工具名字的来历，以及它站在什么立场上。",
+  "about.title": "Rock 与 Tier：做一套顺手耐用的本地工具。",
+  "about.sub": "名字的来历，以及我们为什么坚持不做云端订阅。",
   "about.rock.title": "Rock",
   "about.rock.body":
-    "「Rock」是那块石头：硬，快，推不倒。经久耐用，值得信赖——天塌下来，它撑得住。",
+    "Rock（稳）：软件装在自己电脑里，不靠云端服务器活着，也不会某天突然改版涨价或关停服务。",
   "about.tier.title": "Tier",
   "about.tier.body":
-    "「Tier」是一层层往上垒。石头垒石头，就成了山；每出一款工具，这家就长高一层。",
-  "about.meaning.title": "稳固耐用，逐层累加。",
-  "about.meaning.a": "工具始终要快。快，是我们尊重你时间的方式。",
-  "about.meaning.b": "信任是基岩。你的数据从不离开你的设备。",
-  "about.meaning.c": "每款工具只做一件事，八款共用同一套快捷键与窗口结构。",
+    "Tier（层层叠加）：每款工具只专注把一件日常小事做好；八款共用相近的快捷键和界面逻辑，合起来就是一套称手的桌面工具箱。",
+  "about.meaning.title": "三条原则",
+  "about.meaning.a": "快是对你时间的尊重。点开就干活，没有花哨加载页。",
+  "about.meaning.b": "文件永远留在本机，我们看不到、也存不了你的任何内容。",
+  "about.meaning.c": "不靠订阅绑架老用户，花一次钱就安心用下去。",
   "about.cta.title": "和我们一起开始。",
   "about.cta.button": "获取更新",
   "about.cta":
-    "八款应用全部可直接下载：PDF、Pic2WebP、Markdown、OCR、CAD Viewer、Write、Journal 和 Compressor。有问题？写信给我们，48 小时内回复。",
+    "八款软件均可免费试用 7 天。遇到任何问题欢迎发邮件，我们通常在 48 小时内回复。",
   "about.studio":
-    "Rocktier 出自武汉一间小软件工作室——汉阳罗克网络科技工作室。自己设计，自己写，自己支持。",
+    "Rocktier 由位于武汉的小团队——武汉汉阳罗克网络科技工作室——自己设计、自己写代码、自己做售后支持。",
 
   /* ── 首页 ── */
-  "hero.title": "磨砺见真金。",
+  "hero.title": "小工具，只在本机运行。",
   "hero.sub":
-    "八款小工具，安安静静住在你的 Windows 和 macOS 里。活儿在自己机器上干，文件不出门，一次 {p1} 起。",
+    "八款 Windows / macOS 桌面工具。文件不上传，一次买断，{p1} 起。",
   "hero.ctaGhost": "看看工具",
-  "index.cta.title": "先试用，再付钱。",
-  "philosophy.title": "六个承诺，条条做到。",
+  "index.cta.title": "先试用，再决定买不买。",
+  "philosophy.title": "我们做到的六件事。",
 
   /* ── 导航 / 同意 ── */
   "nav.products": "产品",
@@ -71,17 +71,17 @@ export default {
   /* ── CTA ── */
   "cta.buy": "看看包含哪些内容",
   "cta.sub":
-    "直接下载都带 7 天试用。单个授权 {p1} 起，全家桶 {p2}。付一次，都永久归你。",
+    "直接下载即含 7 天完整试用，无需绑卡。单款 {p1} 起，全家桶 {p2}，买一次一直用。",
 
   /* ── 产品合集 ── */
-  "products.title": "八款工具，一台机器，什么都不外发。",
-  "products.pdf": "离线阅读、搜索、合并、加密、压缩与签名 PDF。",
-  "products.compressor": "把 PDF、图片与 Office 文件压到目标大小，而且不吹牛。",
-  "products.journal": "加密日记，带心情记录与照片附件。默认保护隐私。",
-  "products.markdown": "用纯 .md 文件写作，边写边预览，需要时导出。",
-  "products.ocr": "扫描件和图片，在你自己的机器上变成可搜索的。",
-  "products.webp": "把 JPG、PNG、AVIF 转为 WebP，单个文件或整个文件夹。",
-  "products.write": "不受干扰的长文写作。离线。",
+  "products.title": "八款工具，都在你自己电脑里。",
+  "products.pdf": "本机处理 PDF：阅读、搜索、合并、涂黑、压缩、签名。",
+  "products.compressor": "按目标体积批量压缩 PDF、图片和 Office 文件，先预览再保存。",
+  "products.journal": "本地 AES-256-GCM 加密日记本，数据只留本机。",
+  "products.markdown": "双击直接打开 .md，四视图排版预览，随时导出。",
+  "products.ocr": "把扫描件和图片直接变成可搜、可对照校对的文字。（macOS 仅提供 Apple Silicon 版）",
+  "products.webp": "批量把 JPG/PNG/HEIC 转成 WebP 或 AVIF，全在本机完成。",
+  "products.write": "专注写长文，支持富文本与源码，全程离线。",
   "products.liveStatus": "已上架",
 
   /* ── 下载 ── */
@@ -95,14 +95,14 @@ export default {
   "dl.trialWR": "7 天试用，之后 {p1}",
   "dl.trialCP": "7 天试用，之后 {p1}",
   "dl.checksums": "校验和与发布说明在 GitHub 发布页。",
-  "dl.smartscreen": "Windows：未做商业代码签名。首次运行遇“SmartScreen”拦截时点“更多信息 → 仍要运行”，并可在“/verify”核对 SHA-256。",
-  "dlp.title": "所有应用，一处下载。",
+  "dl.smartscreen": "Windows 安装包未购买商业代码签名。如系统提示「Windows 已保护你的电脑」，点「更多信息」→「仍要运行」即可，也可在 /verify 核对 SHA-256。",
+  "dlp.title": "八款应用，一处下载。",
   "dlp.sub":
-    "Windows 与 macOS 原生应用。完全在你机器上离线运行，不用账号，也不收集任何东西。",
-  "dlp.updateNote": "新：每款应用都内置了「检查更新」，就在帮助菜单里。只有你点它，才联网。",
-  "dlp.note": "不用注册，也没有账号。单个应用 {p1} 起，全家桶 {p2}，一次买断。",
+    "Windows 与 macOS 原生客户端。在本机离线运行，无需账号，不收集任何数据。",
+  "dlp.updateNote": "每款应用的「帮助」菜单里均内置「检查更新」与「导出诊断报告（脱敏）」。不点不联网，排查问题不传隐私。",
+  "dlp.note": "无需注册，无需账号。单款一次买断从 {p1} 起，八款全家桶 {p2}。",
   "dlp.firstRunNote":
-    "首次启动一般直接可用。macOS 包已用苹果开发者证书签名并通过 Apple 公证，双击即可打开；若系统仍提示「无法验证开发者」，右键点按应用选「打开」一次即可。Windows 包尚未做代码签名，首次运行会弹 SmartScreen，选「更多信息」，再选「仍要运行」。下面的 SHA-256 列表，可以逐个校验文件。",
+    "Windows 安装包未购买商业代码签名。如系统提示「Windows 已保护你的电脑」，点「更多信息」→「仍要运行」即可，也可在 /verify 核对 SHA-256。macOS 包已做 Developer ID 签名并经 Apple 公证；若系统拦截，右键 App 选「打开」即可。",
 
   /* ── 授权码（购买后回跳页）── */
   "lic.title": "这是你的激活码。",
@@ -116,9 +116,9 @@ export default {
   "dev.note": "一个码，最多用在 3 台电脑上。重装过系统、换了机器？在这里解绑旧的那台。",
 
   /* ── CAD Viewer ── */
-  "cad.title": "看图纸，而不是看订阅。",
+  "cad.title": "看 DWG 图纸，不必买昂贵订阅。",
   "cad.sub":
-    "Rocktier CAD Viewer 在 Windows 与 macOS 上几秒内打开 DWG 与 DXF。不用 AutoCAD，没有许可服务器，也不碰云端——一次 {p1}。",
+    "在 Windows 与 macOS 上快速打开 DWG 与 DXF，支持图层开关、距离面积测量与导出 PNG/PDF。一次 {p1}。",
   "cad.ctaPrice": "一次性 {p1}",
   "cad.dl.title": "下载适合你平台的 CAD Viewer。",
   "cad.f.title": "一个懂工程师习惯的看图工具。",
@@ -129,7 +129,7 @@ export default {
   "cad.f2.b":
     "渲染走你自己机器上的 WebGL，平移大图也不卡着等重绘。",
   "cad.f3.t": "测量与查看",
-  "cad.f3.b": "在画布上量尺寸、显隐图层，模型空间和图纸空间随时切换。",
+  "cad.f3.b": "在画布上量尺寸、显隐图层，模型空间和图纸空间随时切换；引线与 MULTILEADER 标注一并还原。",
   "cad.f4.t": "默认保护隐私",
   "cad.f4.b": "图纸就在你的设备上处理。不上传，没有「云端看图」——除了你，没人能看到你的图。",
   "cad.q1.t": "能打开哪些文件版本？",
@@ -142,24 +142,24 @@ export default {
   "cad-viewer.p.line": "单个应用一次性 {p1}，全家桶 {p2}。没有订阅。",
 
   /* ── Compressor ── */
-  "cp.title": "压缩 PDF、图片和 Office 文件。",
+  "cp.title": "批量压缩 PDF、图片和 Office 文件。",
   "cp.sub":
-    "Rocktier Compressor 在你自己的机器上批量把 PDF、Office 文件和图片压到目标大小。",
+    "在本机按目标体积批量压小文件（含 1 / 2 / 5 / 10 / 25 MB 预设），可自主选择移除或保留 EXIF/ICC 元数据。",
   "cp.ctaDl": "下载",
   "cp.ctaGhost": "看看功能",
   "cp.dl.title": "下载适合你平台的 Rocktier Compressor。",
   "cp.dl.sub": "从 GitHub 发布页直接下载。压缩在你的机器上跑，不上传任何东西。",
-  "cp.f.title": "那些吃硬盘的格式，一次搞定。",
-  "cp.f1.t": "PDF、Office 与图片",
+  "cp.f.title": "占空间的常见格式，一批压完。",
+  "cp.f1.t": "PDF、Office 与图片通吃",
   "cp.f1.b":
-    "PDF、Office、图片丢进去，一批压完。不用为每种格式换工具。",
-  "cp.f2.t": "质量预设",
+    "不用切多个网页工具，拖进来一批全压。",
+  "cp.f2.t": "预设 + 目标体积",
   "cp.f2.b":
-    "选一个档位就行，不用对着一堆参数。从肉眼无差到极限省空间，每批只做一次决定。",
-  "cp.f3.t": "先查磁盘空间",
-  "cp.f3.b": "压缩前先估算这批能腾出多少空间，动手前心里有数。",
-  "cp.f4.t": "默认离线",
-  "cp.f4.b": "压缩全在本地跑。不上传，不用账号，也不用排队等别人。",
+    "选平衡/极限档或直接钉死 2 MB 等目标大小，先压出预览再保存。",
+  "cp.f3.t": "隐私元数据开关",
+  "cp.f3.b": "默认移除 EXIF/GPS 位置隐私，如需保留会二次弹窗确认。",
+  "cp.f4.t": "全程本机",
+  "cp.f4.b": "不上传任何合同、证件或客户原图。",
   "cp.q.title": "你问的，都答在这。",
   "cp.q1.t": "能压缩哪些文件类型？",
   "cp.q1.a": "PDF、Office 文档和图片，批量大小不限。",
@@ -171,9 +171,9 @@ export default {
   "cp.q4.a": "不需要。压缩完全在本地离线完成。",
 
   /* ── Markdown ── */
-  "md.title": "双击 .md，直接就开。",
+  "md.title": "双击 .md，直接打开。",
   "md.sub":
-    "双击 .md 就能看稿。不用建工程，不用装插件，不用账号，笔记仍是你设备里的普通 .md 文件。",
+    "打开就是排版好的成稿。不用建工程、不用装插件、无需账号，笔记永远是硬盘里的普通 .md 文件。",
   "md.ctaPrice": "一次性 {p1}",
   "md.dl.title": "下载适合你平台的 Rocktier Markdown。",
   "md.dl.sub":
@@ -198,38 +198,38 @@ export default {
   "md.q3.a": "不是。一次性购买，含后续更新，不用续费。",
   "md.q4.a":
     "写、读、导出都不需要，飞机上、火车上、林间小屋里照样用。需要联网的只有激活许可证，和点「检查更新」拉取最新版本号；应用绝不会自己去做。每一次请求都列在隐私政策页。",
-  "md.open.title": "一个文件，三步，不折腾。",
+  "md.open.title": "一个文件，三步搞定，不折腾。",
   "md.open.sub": "Rocktier Markdown 在 macOS 和 Windows 上登记了八种 Markdown 扩展名。双击其中任意一个，看到的就是排好版的文档。",
   "md.open.s1t": "装一次就好",
   "md.open.s1b": "打开安装包，把应用拖进应用程序文件夹。它会把自己登记成 Markdown 文件的编辑器。",
-  "md.open.s2t": "双击文件",
-  "md.open.s2b": "在访达、资源管理器，或从程序坞里双击。也可以把文件拖进已经开着的窗口。没有工作区，没有导入步骤。",
-  "md.open.s3t": "先看，想改再改",
-  "md.open.s3b": "打开先看到排好版的页面。需要动笔时，再切到分屏或源码视图。",
+  "md.open.s2t": "双击就看",
+  "md.open.s2b": "在访达或资源管理器双击 .md 直接打开，无需新建库或导入。",
+  "md.open.s3t": "四种视图任选",
+  "md.open.s3b": "支持仅源码、分屏预览、仅预览与实验性 CM6 行内实时渲染视图。",
   "md.read.title": "再读一点",
-  "markdown.family.cadDesc": "几秒内打开 DWG 与 DXF 文件，无需 AutoCAD。",
+  "markdown.family.cadDesc": "不用装 AutoCAD，本机直接看 DWG / DXF、开关图层与测量。",
 
   /* ── Journal ── */
-  "jr.title": "私密日记。加密。离线。只属于你。",
+  "jr.title": "私密日记。加密。只留本机。",
   "jr.sub":
-    "Rocktier Journal 把你的一天留在自己机器上，落盘之前先用 AES-256-GCM 加密。没有云端，没有账号。",
+    "日记写入磁盘前使用 AES-256-GCM 加密，密钥由个人口令派生。没有云端同步，也不需要账号。",
   "jr.maintenance":
-    "维护模式：Rocktier Journal 只修安全与数据完整性问题，已有保险箱与备份继续可用，不再新增功能。",
+    "当前处于维护模式：仅更新安全与数据稳定性修复，已有保险箱与本地备份正常可用。",
   "jr.dl.title": "下载适合你平台的 Rocktier Journal。",
   "jr.dl.sub": "从 GitHub 发布页直接下载。写作、搜索与导出全在你的机器上完成。",
   "jr.f.title": "一天一页，锁好保存。",
   "jr.f1.t": "落盘前就加密",
   "jr.f1.b":
-    "每条记录都用 AES-256-GCM 封好，密钥从你的口令经 PBKDF2 算出。落到磁盘上的，只有密文。",
-  "jr.f2.t": "一天一页，带心情",
+    "AES-256-GCM 加密 + PBKDF2 密钥派生，支持恢复码兜底。",
+  "jr.f2.t": "每天一页记心情",
   "jr.f2.b":
-    "一天一条，习惯才守得住。给每天标个心情，几周几个月下来，规律自己就显出来了。",
+    "支持心情标签与 Markdown 排版，方便长期记录。",
   "jr.f3.t": "会慢慢填满的日历",
   "jr.f3.b":
     "热力图标出你写过哪些日子，时间线按顺序带你翻旧记录。",
-  "jr.f4.t": "可搜索，也好备份",
+  "jr.f4.t": "日历、时间线与搜索",
   "jr.f4.b":
-    "全文搜索能找到你只记得一半的那一天；备份导出会生成加密 ZIP，你想存哪儿都行。",
+    "本机秒搜历史日记，随时打包加密 ZIP 备份。",
   "jr.q1.t": "我的日记存在哪里？",
   "jr.q1.a":
     "在你机器上这个应用的数据文件夹里，AES-256-GCM 加密。没有云端副本，不同步。",
@@ -242,12 +242,12 @@ export default {
   "jr.q4.a": "不需要。写作、搜索与导出全在你的机器上离线运行。",
 
   /* ── 家族区块（各产品页共用同一段；键名取最先出现的产品页）── */
-  "family.title": "再加七款工具，同样的承诺。",
-  "ocr.family.mdDesc": "干净、可携带的写作工具，随处导出。",
-  "ocr.family.cadDesc": "几秒内打开 DWG 与 DXF 图纸，无需安装 AutoCAD。",
-  "family.webpDesc": "图片转 WebP。体积更小，画质不变，离线完成。",
-  "family.writeDesc": "不受干扰的长文写作，完全离线。",
-  "family.compressorDesc": "离线把 PDF、Office 文件和图片压到指定大小。",
+  "family.title": "另外七款工具，同样的承诺。",
+  "ocr.family.mdDesc": "双击直接打开 .md，四视图排版预览。",
+  "ocr.family.cadDesc": "不用 AutoCAD，本机看 DWG / DXF、开关图层与测量。",
+  "family.webpDesc": "批量把图片转成 WebP / AVIF，体积更小、画质保住。",
+  "family.writeDesc": "专注写长文，支持三视图与打字机模式。",
+  "family.compressorDesc": "按目标体积批量压小 PDF、图片与 Office 文件。",
 
   /* ── 产品页定价区块（8 页共用这 3 条）── */
   "co.p.title": "一次付费，永久拥有。",
@@ -256,7 +256,7 @@ export default {
 
   /* ── 支付 ── */
   "p.consent":
-    "我同意 Rocktier 在付款后立即交付软件；在适用的情况下，交付一旦开始，我即丧失撤回权。",
+    "我同意付款后立即交付数字内容；在适用法律允许范围内，交付开始后订单无法撤销。",
   "p.consentHint": "请先勾选上面的方框再付款。",
   "p.paypal": "用 PayPal 购买",
 
@@ -264,11 +264,11 @@ export default {
   "pic2webp.p.line": "单个应用一次性 {p1}，全家桶 {p2}。没有订阅。",
 
   /* ── PDF ── */
-  "pd.title": "你的 PDF 从不离开你的机器。",
+  "pd.title": "PDF，只留在你电脑里处理。",
   "pd.sub":
-    "在 Windows 与 macOS 上离线合并、拆分、涂黑、压缩与签名 PDF。不上传，不用账号，不做追踪。",
+    "在 Windows 与 macOS 上离线合并、拆分、涂黑、压缩与数字签名。不上传、无需账号、不做追踪。",
   "cp.ctaPrice": "一次性 {p1}",
-  "pd.f.title": "PDF 需要的一切，它不需要的一样不沾。",
+  "pd.f.title": "常用功能齐备，绝不塞满杂项。",
   "pd.f1.t": "重排页面",
   "pd.f1.b": "合并与拆分文档、任意方向旋转、删除或提取页面，每一步都能撤销。",
   "pd.f2.t": "导出为 Markdown",
@@ -277,16 +277,16 @@ export default {
   "pd.f3.b": "把敏感文字永久抹掉，而不是盖一个形状——后者复制粘贴就能撤销。",
   "pd.f4.t": "盖章与填表",
   "pd.f4.b": "加页码和可视印章，或直接填写已有表单的字段，不必打印再扫描。",
-  "pd.f5.t": "压缩",
-  "pd.f5.b": "把图片多的文件压到能发得出去的体积，同时保持页面清晰可读。",
-  "pd.f6.t": "保护",
-  "pd.f6.b": "用密码加密，或者在需要时再把密码去掉。",
+  "pd.f5.t": "本机压缩",
+  "pd.f5.b": "内置 qpdf 三档压缩，体积变小同时保住文字与表格清晰度。",
+  "pd.f6.t": "密码保护",
+  "pd.f6.b": "设密码加密，需要时可一键解密另存。",
   "pd.f7.t": "数字签名",
   "pd.f7.b":
-    "用你自己管理的 PKCS#7 证书给 PDF 签名，别人发来的文件也能验签。私钥留在本机的安全存储里；签名随应用一起交付，不用装第二款产品，也不用多付一分钱。",
-  "pd.sign.t": "从 Rocktier Sign 过来的？",
+    "使用本地 PKCS#7 证书签名或验签，支持自由选择落点页，私钥不离本机。",
+  "pd.sign.t": "从旧版 Rocktier Sign 迁移？",
   "pd.sign.b":
-    "Rocktier Sign 不再单独提供下载。接棒的是 Rocktier PDF 1.1.0：首次启动会自动把你的证书与授权复制过来，连存在 Rocktier Sign 安全存储条目下的私钥也一并复制，原条目保留。你的 SG 回执继续有效，照样解锁完整功能，什么都不用再买。如果系统拦下了这一步，东西也不会丢：证书还在，应用会请你重新导入一次私钥。",
+    "Rocktier Sign 已并入 Rocktier PDF（1.1.0 起）。首次启动会自动迁移原有证书与授权（含私钥），旧 SG 激活回执继续有效，无需重复购买。",
   "pd.dl.title": "下载适合你平台的 Rocktier PDF。",
   "pd.dl.sub": "直接下载。不用账号，不做追踪，不发遥测。",
   "pd.dl.note":
@@ -302,24 +302,24 @@ export default {
   "pd.q4.t": "在 Intel Mac 上能用吗？",
   "pd.q4.a":
     "macOS 版面向 Apple Silicon。Intel Mac 请用本页的 Intel（x86_64）下载，它指向发布页最新的 x64 DMG。",
-  "pd.cardMd": "干净、可随处导出的 Markdown 编辑器。",
-  "pd.cardWebp": "图片转 WebP。体积更小，画质不变，离线完成。",
-  "pd.cardCad": "几秒内打开 DWG 与 DXF 图纸，无需安装 AutoCAD。",
-  "pd.cardOcr": "扫描件和图片，在你自己的机器上变成可搜索的。",
-  "pd.cardWrite": "不受干扰的长文写作，完全离线。",
+  "pd.cardMd": "双击直接打开 .md，四视图排版预览。",
+  "pd.cardWebp": "批量把图片转成 WebP / AVIF，体积更小、画质保住。",
+  "pd.cardCad": "不用 AutoCAD，本机看 DWG / DXF、开关图层与测量。",
+  "pd.cardOcr": "扫描件与图片转可搜文字，支持图文对照定位。",
+  "pd.cardWrite": "专注写长文，支持三视图与打字机模式。",
   "pd.cardJournal": "日记只留在你的设备上。",
-  "pd.cardCompressor": "离线把 PDF、Office 文件和图片压到指定大小。",
+  "pd.cardCompressor": "按目标体积批量压小 PDF、图片与 Office 文件。",
 
   /* ── OCR ── */
-  "ocr.title": "你已经扫了。现在可以搜了。",
+  "ocr.title": "扫描件和截图，现在能搜能改了。",
   "ocr.sub":
-    "扫描版 PDF 在本机变成可搜索文件，不上传。支持 Windows 与 macOS；7 天免费试用，一次 {p1}。",
+    "把扫描版 PDF 与图片在本机识别成可搜文字，支持图文对照点击定位与导出 DOCX/PDF。{p1} 买断。",
   "ocr.dl.title": "下载适合你平台的 Rocktier OCR。",
   "ocr.dl.note": "7 天免费试用 · 一次性 {p1} · 模型就内置在应用里，完全离线。",
   "ocr.f.title": "扫描件还是那张脸，字回来了。",
   "ocr.f1.t": "可搜索的 PDF",
   "ocr.f1.b":
-    "扫描件、照片，都能加一层看不见的文字。样子跟原来一模一样，任何 PDF 阅读器里 Ctrl+F 都能搜。",
+    "扫描件、照片，都能加一层看不见的文字。点一下校对行，左侧原图自动蓝框定位；任何 PDF 阅读器里 Ctrl+F 都能搜。",
   "ocr.f2.t": "三种输出方式",
   "ocr.f2.b": "可搜索的 PDF、逐页纯文本，或者整篇直接进剪贴板。识别只要付一次钱。",
   "ocr.f3.t": "图片也收",
@@ -329,7 +329,7 @@ export default {
     "识别就在你的机器上跑。不上传，不用账号，不发遥测——你的合同和票据，连这块硬盘都不出。",
   "ocr.q1.t": "能读哪些文档？",
   "ocr.q1.a":
-    "扫描 PDF、照片、截图都行，中英文都能认。本来就是数字文字的页面，原样保留。",
+    "扫描 PDF、照片、截图都行，中英文都能认；本来就是数字文字的页面原样保留，不覆盖。",
   "ocr.q2.t": "我的文档会离开我的设备吗？",
   "ocr.q2.a": "永远不会。识别全在本地：不上传，没有云端组件，模型就内置在应用里。",
   "ocr.q3.t": "导出的 PDF 还像我的扫描件吗？",
@@ -338,23 +338,23 @@ export default {
   "ocr.q4.a": "不是。一次性购买，含 7 天免费试用和后续更新，不用续费。",
 
   /* ── Pic2WebP ── */
-  "webp.title": "要 WebP，不用开网页。",
+  "webp.title": "批量转 WebP 与 AVIF，不用传图上云。",
   "webp.sub":
-    "JPG、PNG 在本机批量转成更小的 WebP，一张图都不上传。一次 {p1}，没有订阅。",
+    "JPG、PNG、HEIC、GIF 本机一键批量转成 WebP 或 AVIF，支持无损与等比缩放。一次 {p1}，无订阅。",
   "webp.ctaPrice": "一次性 {p1}",
   "webp.dl.title": "下载适合你平台的 Rocktier Pic2WebP。",
   "webp.dl.sub": "直接下载。不用账号，不做追踪。",
-  "webp.f.title": "文件更小，眼睛不变。",
+  "webp.f.title": "体积变小，画质保住。",
   "webp.f1.t": "批量转换",
-  "webp.f1.b": "丢进一个文件夹，子文件夹一起转。一遍转完，还会告诉你整批瘦了多少。",
-  "webp.f2.t": "质量你说了算",
-  "webp.f2.b": "一个滑块，10 到 100。照片的话，75 到 85 最到位。批量再长，中途也能取消。",
-  "webp.f3.t": "留在你的设备上",
-  "webp.f3.b": "不上传，不用账号，没有云端排队。你的图片哪儿也不去，就在你机器里。",
-  "webp.f4.t": "任意来源，现代输出",
-  "webp.f4.b": "JPG、PNG、AVIF 进去，干净的 WebP 出来。单个文件转失败，只重试它一个，不用重来整批。",
+  "webp.f1.b": "直接拖进图片或文件夹，连同子目录一并处理，结束后统计总节省空间。",
+  "webp.f2.t": "支持 WebP 与 AVIF",
+  "webp.f2.b": "内置 4 档质量预设；支持缩放宽高，AVIF 不支持无损时自动清晰提示。",
+  "webp.f3.t": "失败单张重试",
+  "webp.f3.b": "哪张出错就单独重跑那一张，不用整批推倒重来。",
+  "webp.f4.t": "完全离线",
+  "webp.f4.b": "断网照样跑，不传照片、没有云端排队与张数上限。",
   "webp.q1.t": "能转换哪些格式？",
-  "webp.q1.a": "JPG、PNG、GIF 等等。输出统一是 WebP，所有现代浏览器和大多数图片工具都支持。",
+  "webp.q1.a": "JPG、PNG、HEIC、GIF 等，输出 WebP 或 AVIF；AVIF 不支持无损时会明确提示。",
   "webp.q2.t": "会上传我的图片吗？",
   "webp.q2.a": "永远不会。转换全在你的设备上做，应用断网也能用。",
   "webp.q3.a": "不是。一次性购买 {p1}，含后续更新，不用续费。",
@@ -363,9 +363,9 @@ export default {
     "这应用故意只做单向：目标就是产出适合网页的格式。放心，转换会生成新文件，绝不覆盖原图——原图还是建议留着。",
 
   /* ── Write ── */
-  "wr.title": "长文，不被打扰。",
+  "wr.title": "专注写长文，不被打扰。",
   "wr.sub":
-    "Rocktier Write 是给 Windows 和 macOS 的无干扰编辑器，适合手稿与长文档——所有内容都留在你的机器上。7 天免费试用，一次 {p1}。",
+    "面向长篇文稿的离线写作工具，支持富文本、源码、预览三种视图与打字机模式。7 天试用，一次 {p1}。",
   "wr.ctaPrice": "一次性 {p1}",
   "wr.dl.title": "下载适合你平台的 Rocktier Write。",
   "wr.dl.sub":
@@ -403,7 +403,7 @@ export default {
   "pr.singleF3": "永久归你",
   "pr.singleCta": "选一款应用",
   "pr.familyChip": "最划算",
-  "pr.familyNote": "全部应用，一次付清",
+  "pr.familyNote": "全部应用，一次买断",
   "pr.familyF1": "一份授权覆盖全部 Rocktier 应用",
   "pr.familyF3": "以后出的新应用也算在内",
   "pr.familyCta": "买全家桶",
@@ -616,11 +616,11 @@ export default {
   "vs-online-tools.h2.1": "在线 PDF 工具的真正代价是什么？",
   "vs-online-tools.h2.3": "换用之前人们常问的问题",
   "vs-online-tools.h2.4": "试试离线的方式",
-  "vs-online-tools.h1": "你的文件，值得比上传表单更好的去处。",
-  "idx.priceNote": "美元计价 · 一次付清",
+  "vs-online-tools.h1": "别再把文件上传到陌生的网页工具里。",
+  "idx.priceNote": "美元计价 · 一次买断",
   "buy.one": "单个应用",
-  "buy.family": "全家桶",
-  "buy.trial": "试用",
+  "buy.family": "全家桶（8 款）",
+  "buy.trial": "免费试用",
   "buy.oneValue": "{p1} 至 {p2}",
   "idx.platform": "Windows · macOS",
 
@@ -629,14 +629,14 @@ export default {
   "nav.changelog": "更新日志",
   "nav.licences": "授权",
   "dl.details": "详情",
-  "dl.haveLicence": "已经买过了？在这里取回授权与激活码。",
+  "dl.haveLicence": "已经买过了？点击这里取回授权与激活码。",
   "pr.familyRow": "全部应用（家庭授权）",
   "pr.refP1": "如果 Rocktier 应用不适合你，可以申请退款。",
   "pr.refLink": "退款政策",
   "pr.refP2": "里写明了时限和申请方式。",
   "pr.askP1": "发邮件到",
   "pr.askP2": "，我们通常会在 48 小时内回复。",
-  "dl.shaTitle": "我们发出的每个安装包，都有 SHA-256。",
+  "dl.shaTitle": "每个安装包的 SHA-256",
   "dl.shaNote1": "下面每个摘要都来自 GitHub 为该发布资产公布的值。如果你下载的文件对不上，就不要运行。命令：",
   "dl.shaNote2": "（Windows），",
   "dl.shaNote3": "（macOS）。",
@@ -756,9 +756,9 @@ export default {
   "404.browse": "看看产品",
 
   /* 2026-11-19 首页去截图 + 产品页细节卷轴。 */
-  "philosophy.p1": "稳如磐石的快",
-  "philosophy.p2": "默认保护隐私",
-  "philosophy.p3": "为经久耐用而生",
+  "philosophy.p1": "打开即用、不拖泥带水",
+  "philosophy.p2": "默认不碰你的数据",
+  "philosophy.p3": "一次买断、长期维护",
   "reel.title": "细节，不是效果图。",
   "reel.sub": "这里的每一张图都来自正式发布版。聚光灯把窗口其余部分柔和压暗，界面上不叠加任何东西。",
   "reel.pause": "暂停",
@@ -806,17 +806,17 @@ export default {
   "reel.journal.3b": "新的在上，带「那年今日」回顾与字数统计。点一行，就回到那个晚上。",
   "reel.journal.4": "在密文里搜",
   "reel.journal.4b": "标题和正文一起搜，全在你自己的机器上。库小是瞬时的；库大了，就边搜边在内存里解。",
-  "promise.1b": "每个文件都在你自己的机器上打开、修改、保存。没有上传，没有排队，中间没有服务器。",
-  "promise.2": "不用账号，不上报",
-  "promise.2b": "不用注册，也没有东西偷偷联网。唯一的对外请求是你自己发起的：查授权，或者查更新。",
+  "promise.1b": "打开、处理、保存都在你的电脑上完成。不上传、不排队，也不经过任何服务器。",
+  "promise.2": "无需账号，无遥测",
+  "promise.2b": "不用注册登录，后台也不会偷偷联网。只有你主动点「激活」或「检查更新」时才会发一次请求。",
   "promise.3": "一次买断",
-  "promise.3b": "单个应用 {p1} 到 {p2}，八个全要 {p3}。不订阅，不续费，更新算在里面。",
-  "promise.4": "快是设计出来的",
-  "promise.4b": "没有登录页，也没有要先加载的仪表盘。窗口一出来，文件已经打开了。",
-  "promise.5": "文件随时能带走",
-  "promise.5b": "任何编辑器都能开的 Markdown、任何阅读器都能开的 PDF、任何浏览器都能显示的 WebP。没有东西锁在只有我们能读的库里。",
-  "promise.6": "授权是你的",
-  "promise.6b": "一个码管 Windows 和 macOS，旧机器坏了，新机器你自己就能换绑。",
+  "promise.3b": "单款 {p1}–{p2}，八款全家桶 {p3}。不订阅、不续费，后续更新直接包含。",
+  "promise.4": "打开就能用",
+  "promise.4b": "没有欢迎向导，没有云端仪表盘。拖入文件就能开工，空态还内置一键示例。",
+  "promise.5": "通用格式不锁死",
+  "promise.5b": "Markdown 任意编辑器可开，PDF 任意阅读器可看，WebP/AVIF 全网通用。你的文件不会被锁死在某个私有库里。",
+  "promise.6": "激活码归你",
+  "promise.6b": "同一个激活码同时支持 Windows 与 macOS（最多 3 台设备）。换新电脑时可直接自行换绑。",
   /* 控件名称。这 6 个键不挂在元素文本上（它们填的是 aria-label），
      所以抽取器看不到、也不会进英文基线；名单见 tools/i18n/js-only-keys.mjs，
      由 gen-site-i18n.mjs 合进 i18n/zh.json，运行时由 js/i18n.js 的
@@ -968,4 +968,28 @@ export default {
     "先别运行，写信给我们。摘要对不上、或者签名来自一个不该出现的团队，说明你手里这份不是我们发布的那份——这种情况我们希望当天就收到消息。",
   "verify.back": "回到下载页 →",
   "dlp.verifyLink": "自己核对摘要、签名与联网承诺 →",
+  "promise.1": "默认离线",
+  "webtools.compare": "更喜欢离线软件，而不是网页上传？对比 Rocktier 与网页工具。",
+  "facts.price": "价格",
+  "facts.priceValue": "一次买断",
+  "facts.platforms": "平台",
+  "facts.platformValue": "Windows 与 macOS",
+  "facts.trial": "试用",
+  "facts.trialValue": "7 天完整试用",
+  "facts.offline": "离线",
+  "facts.offlineValue": "文件不离开本机",
+  "facts.license": "授权",
+  "facts.licenseValue": "买一次，含后续更新",
+  "md.facts.ext": "扩展名",
+  "md.facts.skip": "不用装",
+  "md.facts.skipValue": "不用代码编辑器、笔记库、插件、账号，也不用上传。",
+  "webp.seo.h2": "离线转换 WebP，照片不用离开你的电脑。",
+  "webp.seo.p1": "网页转换工具要先把每张照片传到别人的服务器，才给你 WebP。Pic2WebP 是<strong>本机离线转换器</strong>：拖进一个文件夹，断着网也能转完。",
+  "webp.seo.p2": "这在几种场合特别要紧：",
+  "webp.seo.li1": "<strong>家里的照片库。</strong>十几年的家人照片，不该为了省几 MB 先去别人的队列里排一遍。",
+  "webp.seo.li2": "<strong>客户与产品图。</strong>签了保密或未到发布期的素材，先在本地转好，再对外发。",
+  "webp.seo.li3": "<strong>网站批量优化。</strong>整个目录树递归转成 WebP，质量预设和目标体积都能设，转完直接传到主机。",
+  "webp.seo.li4": "<strong>网速慢或按流量计费。</strong>为了「省带宽」先上传几个 GB，方向就反了；本机转换一分钱不花。",
+  "webp.seo.p3": "WebP 现代浏览器和图片工具都认，同样画质下体积能小 25%–50%。本机转换是最快、也最私密的做法。",
+  "webp.seo.p4": "支持 <strong>macOS 与 Windows</strong>。一次买断，含后续更新。"
 };

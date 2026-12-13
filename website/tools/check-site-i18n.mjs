@@ -55,6 +55,8 @@ const ALLOWED_FOREIGN = [
   /* 2026-10-18 网站披露 P0 新增：SmartScreen 是 Windows 功能名、
      SHA 属 SHA-256 校验和标准、Bug 为技术术语（句首大写形态）。 */
   "SmartScreen", "SHA", "Bug",
+  /* 2026-12-13 官网文案校准新增：图片元数据字段、CAD 标注实体、图片格式与站内路由。 */
+  "EXIF", "ICC", "GPS", "HEIC", "MULTILEADER", "verify", "qpdf",
   /* 2026-10-31 对比页补齐后新增：竞品名、合规法名、镜像格式与来源域名。 */
   "iLovePDF", "ilovepdf", "Smallpdf", "HIPAA", "DMG", "Premium", "pricing",
   /* 2026-11-14 首页功能清单新增：成串的办公与图片格式名。
