@@ -234,6 +234,8 @@ struct State {
     /// Strided reserve of coordinates, for the robust "core" extents.
     samples: Vec<(f32, f32)>,
     sample_seen: u64,
+    /// *ACTIVE VPORT box (TABLES pre-scan): restores the author's viewport.
+    vport_box: Option<(f64, f64, f64, f64)>,
     /// Count of recognised-but-unsupported entity types (HATCH / DIMENSION /
     /// unresolved INSERT).  Bubbles through to the UI.
     skipped: u64,
