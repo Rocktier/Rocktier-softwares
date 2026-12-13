@@ -92,3 +92,35 @@
   - 保存：`button[name=save_button]` 真实鼠标点击，成功跳回 overview。
 - **素材与文案真源**：截图 `apps/<slug>/store-assets/win-*.png`（content.json 每款用 4 张；CAD/Journal/PDF 另有第 5 张未用）；海报 `poster.png`（Compressor 缺，且其商店产品为 PDF Squeeze 不可更新）；磁贴 `store-tile-300.png`；caption/description/whatsnew 在 `docs/store-upload/content.json`；截图顺序以 `shots` 数组为准（p2w = 01,02,04,03；write = 01,03,04,02）。
 - **CSV 现状**：仅 `cad-listing.csv` / `md-listing.csv` / `p2w-listing.csv` 有 en-us 内容；pdf/journal/ocr/write 导入前先从 overview「导出列表」取模板再改，避免空列清掉 features；导入不会清已上传图片。
+
+---
+
+## 2026-12-13 晚间 · 收尾完成（全部任务闭环）
+
+### 最终逐款状态
+
+| 产品 | Product ID | 当前状态 |
+|---|---|---|
+| Rocktier PDF | 9PMLFQS2V9T8 | 已发布（Submission 4） |
+| Rocktier Journal | 9MTDHZZ2ZPRG | 已发布（Submission 3） |
+| Rocktier Markdown | 9PGT4TS07GX0 | 已发布（Submission 4） |
+| Rocktier CAD Viewer | 9NBZS9SGWQ9R | Submission 6 已提交，「更新正在等待发布」 |
+| Rocktier Pic2WebP | 9NT2TGLXRHFQ | Submission 5 已提交 |
+| Rocktier OCR | 9PPGSGXT9L4C | Submission 5 已提交（包 1.0.9.0、4 图全英文带 caption、试用 1 天） |
+| Rocktier Write | 9MZKFBX396RW | Submission 4 已提交（包 1.5.7.0、3 条 feature、试用 1 天） |
+| Rocktier PDF Squeeze | 9NRL39JZHHCB | 跳过（构建身份 `Rocktier.RocktierCompressor` 与商店产品不匹配） |
+
+### 「Store 一览 未完成 / 提交按钮禁用」根因（已解决）
+
+- 症状：OCR/Write 的 listing 页面所有必填内容（Description、4 截图、captions、logo、poster、keywords）经 CSV 导出核对全部齐全，但 overview 仍显示「软件包中支持的语言：未完成」，提交按钮带 `disabled` + `disable-submit` class，真实点击静默无效。
+- 诊断方法：页面注入 XHR 监听（patch `XMLHttpRequest.prototype.open/send`），从 overview 触发 `/product/api/{pid}/submissions/{sid}/validate` 请求，读取返回 JSON：
+  `hasValidationErrors:true` → `resource:"Listing"` → `error:"ShortTitleTooLong"`，`fieldValue` 即污染文本。
+- 根因：此前用「所有空白 `input[type=text]` 逐个填充」的方式写入产品功能时，实际命中了 `#feature-0`、`#shortTitle`（短标题，限长约 50 字符）、`#voiceTitle`（语音标题）三个字段；feature 文案 60 字符写进短标题 → 校验失败 → listing 整页判「未完成」→ 提交被禁用。
+- 修复：清空 `#shortTitle` / `#voiceTitle`（native setter + input/change + blur）→ 保存（`button[name=save_button]` 真实点击）→ overview「软件包中支持的语言」立刻变「已更新」、提交按钮恢复可用。
+- 教训：**多字段批量写入前必须确认每个 input 的 id**；`#feature-N` 只由「添加其他项目」按钮逐行新增。补充字段的短标题/语音标题对桌面应用可选，保持空即可。
+
+### 复用要点（补充）
+
+- 校验 API 是排查「内容齐全但状态未完成」的最快手段：在 overview 上 patch XHR 后刷新/切页即可捕获 `validate` 响应，比逐页对比 CSV 更快定位。
+- 修改短标题/语音标题后无需重传图片，保存即触发重新校验；状态徽标与提交按钮同步刷新（约几秒）。
+- 本轮临时目录 `C:/Users/Dang/ego/store-update-20261213/` 与 `Downloads/listingData-*.csv` 已清理。
