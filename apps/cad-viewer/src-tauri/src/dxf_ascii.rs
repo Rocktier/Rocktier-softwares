@@ -2168,7 +2168,8 @@ impl State {
                     inside += 1;
                 }
             }
-            if inside >= 8 && inside as f64 >= self.samples.len() as f64 * 0.05 {
+            // 只有作者视口确实覆盖大部分实体时才采用；局部放大视口交回聚类。
+            if inside >= 8 && inside as f64 >= self.samples.len() as f64 * 0.60 {
                 return (vx0, vy0, vx1, vy1);
             }
         }
