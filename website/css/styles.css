@@ -677,6 +677,7 @@ h1.sec-title{margin:0 0 var(--s4);max-width:var(--col);text-wrap:balance;line-br
 .grid .card h3{margin:0 0 .3rem}
 /* whole card clickable, download buttons stay interactive */
 .card{position:relative}
+.card[id]{scroll-margin-top:84px}
 .card > .stretch{position:absolute;inset:0;border-radius:inherit;z-index:1}
 .card .card-dl{position:relative;z-index:2}
 /* product UI screenshot */
