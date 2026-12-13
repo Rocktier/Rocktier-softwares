@@ -345,7 +345,8 @@ impl State {
             // Reservoir sample for the outlier-resistant "core" extents: the
             // 1-in-16 stride keeps this bounded on huge drawings.  Model space
             // only — a sheet frame is not an outlier.
-            if self.cur_layout == 0 {
+            // 只采样顶层图元：块展开后的实例会按出现次数稀释主体密度。
+            if self.cur_layout == 0 && self.xf_depth == 0 {
                 self.sample_seen += 1;
                 if self.sample_seen.is_multiple_of(16) && self.samples.len() < 400_000 {
                     self.samples.push((x as f32, y as f32));
