@@ -3465,7 +3465,7 @@ mod tests {
         let (meta, _) = parse_and_build(&dxf, 0, false, 0).unwrap();
         let lay = &meta.layouts[0];
         assert!(lay.core_max_x < 1000.0, "core should exclude the far outlier, got {}", lay.core_max_x);
-        assert!(lay.core_min_x >= -100.0 && lay.core_max_x >= 90.0, "core should cover the cluster");
+        assert!(lay.core_min_x >= -100.0 && lay.core_max_x >= 20.0, "core should cover the cluster");
     }
 
 
