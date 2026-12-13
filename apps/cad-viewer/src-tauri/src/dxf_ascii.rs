@@ -3455,16 +3455,16 @@ mod tests {
     #[test]
     fn core_box_prefers_dense_cluster() {
         let mut dxf = String::from("0\nSECTION\n2\nENTITIES\n");
-        dxf.push_str("0\nLWPOLYLINE\n8\n0\n90\n101\n70\n0\n");
-        for i in 0..101 {
-            let x = (i % 11) as f64 * 10.0;
-            let y = (i / 11) as f64 * 10.0;
+        dxf.push_str("0\nLWPOLYLINE\n8\n0\n90\n600\n70\n0\n");
+        for i in 0..600 {
+            let x = (i % 30) as f64;
+            let y = (i / 30) as f64;
             dxf.push_str(&format!("10\n{x}\n20\n{y}\n"));
         }
         dxf.push_str("0\nLINE\n8\n0\n10\n1000000\n20\n1000000\n11\n1000100\n21\n1000100\n0\nENDSEC\n0\nEOF\n");
         let (meta, _) = parse_and_build(&dxf, 0, false, 0).unwrap();
         let lay = &meta.layouts[0];
-        assert!(lay.core_max_x < 2000.0, "core should exclude the far outlier, got {}", lay.core_max_x);
+        assert!(lay.core_max_x < 1000.0, "core should exclude the far outlier, got {}", lay.core_max_x);
         assert!(lay.core_min_x >= -100.0 && lay.core_max_x >= 90.0, "core should cover the cluster");
     }
 
