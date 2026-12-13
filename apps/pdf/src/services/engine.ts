@@ -313,6 +313,16 @@ export async function activate(code: string): Promise<LicenseInfo> {
   return storeReceipt(payload.receipt);
 }
 
+/* MAS：内购（StoreKit 2）。只有 App Store 构建会真的弹出系统购买面板；
+   其它渠道调用会得到 STORE_BUILD_REQUIRED 错误。 */
+export async function masPurchase(): Promise<LicenseInfo> {
+  return invoke<LicenseInfo>('mas_purchase');
+}
+
+export async function masRestore(): Promise<LicenseInfo> {
+  return invoke<LicenseInfo>('mas_restore');
+}
+
 /** Fires when a write was refused because the trial ran out and nothing is activated. */
 export function onLicenseExpired(handler: () => void): Promise<() => void> {
   return listen('license-expired', () => handler());

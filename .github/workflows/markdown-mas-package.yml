@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   markdown-pack:
-    name: Build store-channel universal .app
+    name: Build MAS-channel universal .app
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -52,12 +52,12 @@ jobs:
 
       # 出包前先验渠道接线：这一步红就不该继续产包。商店包一旦带自研付费墙，
       # 审核必然 3.1.1 / 2.1 双杀，返工一轮是两三天。
-      - name: Verify store-channel wiring (static)
+      - name: Verify MAS-channel wiring (static)
         run: node apps/markdown/scripts/verify-mas-channel.mjs
 
       # BUILD_NUM 进 CFBundleVersion。ASC 要求同一 version 下 build 号严格递增，
       # 用 run_number 天然满足；重跑也一样增长，不会撞号。
-      - name: Build store-channel .app
+      - name: Build MAS-channel .app
         env:
           BUILD_NUM: ${{ github.run_number }}
         run: bash apps/markdown/scripts/build-appstore.sh pack
@@ -65,7 +65,7 @@ jobs:
       - name: Upload .app artifact
         uses: actions/upload-artifact@v4
         with:
-          name: md-mas-store-app
+          name: markdown-mas-app
           path: apps/markdown/build/appstore/*.app.zip
           if-no-files-found: error
           retention-days: 14

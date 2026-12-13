@@ -1,0 +1,17 @@
+[package]
+name = "rocktier-storekit"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77"
+description = "Mac App Store 内购（StoreKit 2）的 Rust 侧封装，仅 macOS 编译 Swift shim"
+build = "build.rs"
+
+[lib]
+name = "rocktier_storekit"
+path = "src/lib.rs"
+
+# Swift shim 只在 MAS 构建里编译并链接（build-appstore.sh pack 传 --features mas）。
+# 直发轨与微软商店轨完全不碰 Swift，macOS 10.13 的老系统不受影响。
+[features]
+default = []
+storekit = []

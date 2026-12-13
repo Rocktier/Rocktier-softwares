@@ -50,10 +50,13 @@ export const StatusBar = memo(function StatusBar({
   const saveState: "saved" | "draft" | "unsaved" | null =
     !modified && savedAt ? "saved" : modified && draftAt ? "draft" : modified ? "unsaved" : null;
 
-  /* 只在直链版且尚未买断时提示 —— 商店版由商店收款，这里再提一句"试用/购买"既多余，
-     又容易在审核眼里变成"引导外部购买"。已激活时同样不占状态栏（入口在帮助菜单）。 */
+  /* 直链版与 MAS 版在尚未买断时提示（MAS 是 3 天应用内试用，需要入口购买）；
+     微软商店版由商店收款，这里再提一句"试用/购买"既多余，又容易在审核眼里变成
+     "引导外部购买"。已激活时同样不占状态栏（入口在帮助菜单）。 */
   const showLicenseChip =
-    !!license && license.channel === "direct" && license.status !== "licensed";
+    !!license &&
+    (license.channel === "direct" || license.channel === "mas") &&
+    license.status !== "licensed";
 
   return (
     // 2026-10-30 家族统一（06-write 设计稿）：状态栏说人话 —— 未保存时红点 +

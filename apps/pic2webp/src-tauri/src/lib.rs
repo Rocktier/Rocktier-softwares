@@ -57,8 +57,12 @@ fn now_secs() -> i64 {
 /// 一个取不到的目录不该变成一次锁死。
 fn current_license() -> crate::license::Status {
     let Some(dir) = LICENSE_DIR.get() else {
-        return crate::license::Status::Trialing { days_left: crate::license::TRIAL_DAYS };
+        return crate::license::Status::Trialing { days_left: crate::license::trial_days() };
     };
+    // MAS：内购解锁优先于试用计时。缓存由 setup 预热、购买/恢复后刷新。
+    if crate::license::channel() == "mas" && crate::license::mas_unlocked() {
+        return crate::license::Status::Licensed { product: "MAS".to_string() };
+    }
     let now = now_secs();
 /* 试用起点双写（AppData + 副存储）并按机器指纹判定，
        见 trial.rs 的模块说明。app_key 用 bundle identifier ——
@@ -70,8 +74,13 @@ fn current_license() -> crate::license::Status {
         &crate::trial::machine_fingerprint(),
     );
     // 只认本单品与全家桶的回执：别人的回执即使验签通过，也不是本应用的授权。
-    let receipt = crate::license::read_valid_receipt(dir, crate::license::PUBLIC_KEY_B64)
-        .filter(crate::license::accepts);
+    // MAS 不读回执：该渠道的授权只来自 StoreKit。
+    let receipt = if crate::license::channel() == "mas" {
+        None
+    } else {
+        crate::license::read_valid_receipt(dir, crate::license::PUBLIC_KEY_B64)
+            .filter(crate::license::accepts)
+    };
     crate::license::status_from(Some(started), receipt.as_ref(), now)
 }
 
@@ -219,6 +228,36 @@ async fn store_receipt(signed: String) -> Result<LicenseInfo, String> {
     }
 
     crate::license::save_receipt(dir, trimmed)?;
+    Ok(license_info())
+}
+
+/// MAS：发起内购（系统购买面板）。错误码供前端区分取消 / 等待批准 / 失败。
+#[tauri::command]
+async fn mas_purchase() -> Result<LicenseInfo, String> {
+    let pid = crate::license::MAS_PRODUCT_ID;
+    let outcome = tauri::async_runtime::spawn_blocking(move || rocktier_storekit::purchase(pid))
+        .await
+        .map_err(|e| e.to_string())??;
+    match outcome {
+        rocktier_storekit::PurchaseOutcome::Purchased => {
+            let pid = crate::license::MAS_PRODUCT_ID;
+            let _ =
+                tauri::async_runtime::spawn_blocking(move || rocktier_storekit::refresh(pid)).await;
+            Ok(license_info())
+        }
+        rocktier_storekit::PurchaseOutcome::Cancelled => Err("PURCHASE_CANCELLED".to_string()),
+        rocktier_storekit::PurchaseOutcome::Pending => Err("PURCHASE_PENDING".to_string()),
+    }
+}
+
+/// MAS：恢复购买（换机 / 重装后重新同步 entitlements）。
+#[tauri::command]
+async fn mas_restore() -> Result<LicenseInfo, String> {
+    tauri::async_runtime::spawn_blocking(rocktier_storekit::restore)
+        .await
+        .map_err(|e| e.to_string())??;
+    let pid = crate::license::MAS_PRODUCT_ID;
+    let _ = tauri::async_runtime::spawn_blocking(move || rocktier_storekit::refresh(pid)).await;
     Ok(license_info())
 }
 
@@ -1850,6 +1889,7 @@ pub fn run() {
             if let Ok(dir) = app.path().app_data_dir() {
                 let _ = LICENSE_DIR.set(dir);
             }
+            crate::license::warm_mas_cache();
             let _ = APP_HANDLE.set(app.handle().clone());
             // 兜底（2026-12-02 Windows 实测）：窗口尺寸恢复 / WebView2 初始化异常时
             // 会得到 160x28 这种远小于 minWidth(640)/minHeight(440) 的窗口 —— 渲染区
@@ -1904,7 +1944,7 @@ pub fn run() {
             open_url,
             open_dir,
             report_machine_fingerprint,
-            license_status, store_receipt, clear_receipt,
+            license_status, store_receipt, clear_receipt, mas_purchase, mas_restore,
             store_default_output_dir,
             share::share_items,
         ])

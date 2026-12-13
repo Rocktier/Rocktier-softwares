@@ -31,10 +31,13 @@ export const StatusBar = memo(function StatusBar({
 }: Props) {
   useUiLang(); // 语言切换时重渲染（复审 F9）
 
-  /* 只在直链版且尚未买断时提示 —— 商店版由商店收款，这里再提一句"试买"既多余，
-     又容易在审核眼里变成"引导外部购买"。已激活时同样不占状态栏（入口在帮助菜单）。 */
+  /* 直链版与 MAS 版在未买断时提示（前者是试用剩余，后者点击可内购解锁）；
+     微软商店版由商店收款，这里再提一句"试买"既多余，又容易在审核眼里变成
+     "引导外部购买"。已激活时同样不占状态栏（入口在帮助菜单）。 */
   const showLicenseChip =
-    !!license && license.channel === "direct" && license.status !== "licensed";
+    !!license &&
+    (license.channel === "direct" || license.channel === "mas") &&
+    license.status !== "licensed";
 
   /* 三种真实状态，按优先级取一个：
      · 有未保存改动 → 未保存

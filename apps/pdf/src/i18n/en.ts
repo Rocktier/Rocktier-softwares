@@ -300,6 +300,14 @@ export const en = {
     licensedNote: 'This copy is activated. No further checks, and no network access.',
     storeNote:
       'This copy came from the Microsoft Store, so the Store handles the license for it.',
+    masNote:
+      'This copy came from the App Store. One-time purchase, no subscription; every Mac signed in with your Apple account unlocks saving and exporting.',
+    restore: 'Restore purchase',
+    purchasing: 'Opening the App Store…',
+    purchasePending:
+      'Waiting for approval. Reopen this window after it is approved to unlock automatically.',
+    purchaseFailed:
+      'The purchase did not complete. Please try again, or use “Restore purchase”.',
     notConfigured:
       'This build cannot activate a code yet — it carries no verification key. Please write to hello@rocktier.com.',
     codeLabel: 'Activation code',

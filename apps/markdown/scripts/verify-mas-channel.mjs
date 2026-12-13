@@ -6,14 +6,17 @@
  *   node scripts/verify-mas-channel.mjs --selftest   判据自身的正反对照
  *
  * 为什么需要它：
- *   「store 渠道无付费墙 + 无联网入口」这件事由五个文件共同决定，缺一份都不会
- *   在编译期报错，只会静默产出一个带自研试用墙、带检查更新菜单的商店包，
- *   到 ASC 审核才炸（3.1.1）。只数文件是否存在说明不了内容对不对，所以逐项
- *   读内容断言。
+ *   「MAS 渠道 = 3 天试用 + StoreKit 内购解锁、无站外购买入口」这件事由多个文件
+ *   共同决定，缺一份都不会在编译期报错，只会静默产出错误渠道的包，到 ASC 审核
+ *   才炸（3.1.1）。只数文件是否存在说明不了内容对不对，所以逐项读内容断言。
+ *
+ * 2026-12-13 渠道变更：MAS 轨由「store（无付费墙）」改为「mas（应用内试用 +
+ *   内购解锁）」。因此 network.client 从「不得出现」反转为「必须出现」，
+ *   断言与 selftest 对照同步反转。
  *
  * 证据边界：本脚本是**静态**判据，只证明「源码与配置写对了」。它不证明
  *   CI 真的编出 universal .app、不证明描述文件身份三项注入成功、更不证明
- *   运行时零请求。那三件事分别要 CI run、build-appstore.sh sign 与抓包实测。
+ *   运行时内购可用。那三件事分别要 CI run、build-appstore.sh sign 与真机购买。
  *
  * 判据本身也要正反对照（findings D-108 / D-115）：--selftest 会在 /tmp 造一份
  *   只坏一处的副本，断言对应那一项判红、其余仍绿。判据写错时会在这里先红。
@@ -34,6 +37,8 @@ const FILES = [
   "src-tauri/src/lib.rs",
   "src-tauri/src/license.rs",
   "src/components/StatusBar.tsx",
+  "src/components/LicenseDialog.tsx",
+  "src/services/license.ts",
   "src-tauri/Info.plist",
 ];
 
@@ -57,8 +62,13 @@ function check(root) {
   const sh = read(root, "scripts/build-appstore.sh");
   add(
     "channel-env",
-    /export ROCKTIER_CHANNEL=store/.test(sh),
-    "打包脚本无条件把渠道设死为 store（漏设会产出带墙的直发包）",
+    /export ROCKTIER_CHANNEL=mas/.test(sh),
+    "打包脚本无条件把渠道设死为 mas（漏设会产出错误的商店包）",
+  );
+  add(
+    "mas-wiring",
+    /--features mas/.test(sh) && /export MACOSX_DEPLOYMENT_TARGET=12\.0/.test(sh),
+    "打包脚本启用 mas feature（链接 StoreKit shim）并把部署目标钉在 macOS 12",
   );
 
   let conf = null;
@@ -67,22 +77,21 @@ function check(root) {
     "appstore-conf",
     !!conf && Array.isArray(conf?.bundle?.targets) && conf.bundle.targets.includes("app") &&
       conf?.bundle?.macOS?.hardenedRuntime === false &&
+      conf?.bundle?.macOS?.minimumSystemVersion === "12.0" &&
       conf?.bundle?.macOS?.entitlements === "Entitlements.appstore.plist" &&
       conf?.bundle?.category === "Productivity",
-    "MAS 配置：只产 .app / 关 hardenedRuntime / 指向沙箱 entitlements / 效率分类",
+    "MAS 配置：只产 .app / 关 hardenedRuntime / 最低 macOS 12 / 沙箱 entitlements / 效率分类",
   );
 
   const ent = read(root, "src-tauri/Entitlements.appstore.plist");
-  /* 2026-11-24 起这项判据**反转**：原断言「有 network.client」，现在断言「没有」。
-     理由见 plist 里那段注释 —— 商店版三条出站路径的触发点全部不存在，
-     留着能力只会让 App Privacy 描述变宽、且无法用抓包自证零请求。
-     删掉之后沙盒内核直接拒 socket，零请求从设计意图变成可验证事实。 */
+  /* 2026-12-13 起这项判据**逆转**：MAS 改用 StoreKit 内购解锁，必须给
+     network.client，否则购买与恢复购买全都失败。理由见 plist 里的注释。 */
   add(
     "sandbox",
     /<key>com\.apple\.security\.app-sandbox<\/key>\s*<true\/>/.test(ent) &&
       /com\.apple\.security\.files\.user-selected\.read-write/.test(ent) &&
-      !/com\.apple\.security\.network\.client/.test(ent),
-    "沙箱 entitlements：app-sandbox + 用户选中文件可读写 + 不给 network.client（刻意断网）",
+      /<key>com\.apple\.security\.network\.client<\/key>\s*<true\/>/.test(ent),
+    "沙箱 entitlements：app-sandbox + 用户选中文件可读写 + 给 network.client（StoreKit 需要）",
   );
 
   /* 第二道网：沙盒不给 socket，WebView 层也不许开出站。两道都缺一道就等于没断。 */
@@ -110,21 +119,46 @@ function check(root) {
       /^\s*None\s*$/m.test(elsePart) &&
       /\bupdate_i\b/.test(help[0]) &&
       /\blicense_i\b/.test(help[0]),
-    "Help 菜单分渠道：store 版整个不出现，direct 版四项齐全（与 Pic2WebP / OCR 同形）",
+    "Help 菜单分渠道：mas / store 版整个不出现，direct 版四项齐全（无站外更新入口）",
   );
 
   const lic = read(root, "src-tauri/src/license.rs");
   add(
     "enforced",
-    /ENFORCE && channel\(\) == "direct"/.test(lic),
-    "写操作拦截只在 direct 渠道启用（store 版无自研付费墙）",
+    /"direct" => !PUBLIC_KEY_B64\.trim\(\)\.is_empty\(\)/.test(lic) &&
+      /"mas" => rocktier_storekit::AVAILABLE/.test(lic),
+    "写操作拦截：direct 需公钥、mas 需 StoreKit shim；store 渠道无付费墙",
+  );
+  add(
+    "mas-product",
+    /MAS_PRODUCT_ID: &str = "com\.rocktier\.markdown\.unlock"/.test(lic) &&
+      /MAS_TRIAL_DAYS: i64 = 3/.test(lic),
+    "MAS 商品 ID 与 3 天试用常数（改 ID 必须同步 ASC 注册）",
+  );
+
+  add(
+    "mas-commands",
+    /async fn mas_purchase\(\)/.test(lib) &&
+      /async fn mas_restore\(\)/.test(lib) &&
+      /mas_purchase,\s*\n\s*mas_restore,/.test(lib) &&
+      /warm_mas_cache\(\)/.test(lib),
+    "内购 / 恢复命令已注册，且启动时预热 StoreKit 授权缓存",
   );
 
   const sb = read(root, "src/components/StatusBar.tsx");
   add(
     "license-chip",
-    /license\.channel === "direct"/.test(sb),
-    "试用 / 过期胶囊只在 direct 渠道显示",
+    /license\.channel === "direct" \|\| license\.channel === "mas"/.test(sb),
+    "试用 / 过期胶囊只在 direct + mas 渠道显示（store 版不出现）",
+  );
+
+  const dlg = read(root, "src/components/LicenseDialog.tsx");
+  add(
+    "mas-dialog",
+    /import \{[^}]*masPurchase[^}]*masRestore[^}]*\}/.test(dlg) &&
+      /!isMas/.test(dlg) &&
+      /!isMas \? \(/.test(dlg),
+    "许可弹窗：MAS 分支有购买 / 恢复按钮，且不出现站外购买入口与激活码",
   );
 
   const info = read(root, "src-tauri/Info.plist");
@@ -141,20 +175,24 @@ function check(root) {
 /* 每条判据都要有「修复前应红」的对照：一次只破坏一处，且只允许那一处红。 */
 const CASES = [
   { id: "workflow", file: "../../.github/workflows/markdown-mas-package.yml", from: "build-appstore.sh pack", to: "npm run build" },
-  { id: "channel-env", file: "scripts/build-appstore.sh", from: "export ROCKTIER_CHANNEL=store", to: "export ROCKTIER_CHANNEL=direct" },
+  { id: "channel-env", file: "scripts/build-appstore.sh", from: "export ROCKTIER_CHANNEL=mas", to: "export ROCKTIER_CHANNEL=direct" },
+  { id: "mas-wiring", file: "scripts/build-appstore.sh", from: "--features mas", to: "--features nomad" },
   { id: "appstore-conf", file: "src-tauri/tauri.appstore.conf.json", from: '"hardenedRuntime": false', to: '"hardenedRuntime": true' },
   { id: "sandbox", file: "src-tauri/Entitlements.appstore.plist", from: "com.apple.security.app-sandbox", to: "com.apple.security.cs.allow-jit" },
-  /* 反转后的判据要能抓住「有人把 network.client 加回来」这种回退，所以对照是插入。 */
-  { id: "sandbox", file: "src-tauri/Entitlements.appstore.plist", from: "    <key>com.apple.security.print</key>", to: "    <key>com.apple.security.network.client</key>\n    <true/>\n    <key>com.apple.security.print</key>" },
+  /* 反转后的判据要能抓住「有人把 network.client 删掉」这种回退，所以对照是删除。 */
+  { id: "sandbox", file: "src-tauri/Entitlements.appstore.plist", from: "    <key>com.apple.security.network.client</key>\n    <true/>\n", to: "" },
   { id: "store-csp", file: "src-tauri/tauri.appstore.conf.json", from: "connect-src 'self' ipc: http://ipc.localhost;", to: "connect-src 'self' ipc: https://rocktier.com;" },
   {
     id: "help-menu",
     file: "src-tauri/src/lib.rs",
-    from: '        Some(Submenu::with_items(app, m.help, true, &[&update_i, &license_i, &site_i, &mail_i])?)\n    } else {\n        None\n    };',
-    to: '        Some(Submenu::with_items(app, m.help, true, &[&update_i, &license_i, &site_i, &mail_i])?)\n    } else {\n        Some(Submenu::with_items(app, m.help, true, &[&site_i, &mail_i])?)\n    };',
+    from: '        Some(Submenu::with_items(app, m.help, true, &[&update_i, &license_i, &site_i, &mail_i, &diag_i])?)\n    } else {\n        None\n    };',
+    to: '        Some(Submenu::with_items(app, m.help, true, &[&update_i, &license_i, &site_i, &mail_i, &diag_i])?)\n    } else {\n        Some(Submenu::with_items(app, m.help, true, &[&site_i, &mail_i])?)\n    };',
   },
-  { id: "enforced", file: "src-tauri/src/license.rs", from: 'ENFORCE && channel() == "direct"', to: "ENFORCE" },
-  { id: "license-chip", file: "src/components/StatusBar.tsx", from: 'license.channel === "direct"', to: "true" },
+  { id: "enforced", file: "src-tauri/src/license.rs", from: '"mas" => rocktier_storekit::AVAILABLE', to: '"mas" => true' },
+  { id: "mas-product", file: "src-tauri/src/license.rs", from: "MAS_TRIAL_DAYS: i64 = 3", to: "MAS_TRIAL_DAYS: i64 = 7" },
+  { id: "mas-commands", file: "src-tauri/src/lib.rs", from: "mas_restore,", to: "" },
+  { id: "license-chip", file: "src/components/StatusBar.tsx", from: 'license.channel === "direct" || license.channel === "mas"', to: 'license.channel === "direct"' },
+  { id: "mas-dialog", file: "src/components/LicenseDialog.tsx", from: "import { activate, BUY_URL, masPurchase, masRestore, type LicenseInfo }", to: "import { activate, BUY_URL, type LicenseInfo }" },
   { id: "export-compliance", file: "src-tauri/Info.plist", from: "ITSAppUsesNonExemptEncryption", to: "ITSAppUsesExemptEncryption" },
 ];
 

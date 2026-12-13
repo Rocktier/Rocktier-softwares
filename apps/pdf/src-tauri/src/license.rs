@@ -23,6 +23,26 @@ use std::path::{Path, PathBuf};
 
 /// 试用天数。与 `terms.html` 对公众承诺的 7 天一致（改动须同步条款）。
 pub const TRIAL_DAYS: i64 = 7;
+/// Mac App Store 轨的试用天数。ASC 商店侧做不了「免费试用」，
+/// 因此改由应用内计时：免费下载后全功能 3 天，到期后锁写操作、引导内购解锁。
+pub const MAS_TRIAL_DAYS: i64 = 3;
+
+/// 本应用在 App Store Connect 里注册的非消耗型商品 ID（与官网同价）。
+/// 改这里必须同步 ASC 的商品注册，否则购买面板会报“商品不存在”。
+pub const MAS_PRODUCT_ID: &str = "com.rocktier.pdf.unlock";
+
+/// MAS 授权缓存里是否已解锁。只读缓存，不发起查询 —— 查询在
+/// `warm_mas_cache`（启动）与购买/恢复之后进行，避免每个写命令都跨语言阻塞。
+pub fn mas_unlocked() -> bool {
+    rocktier_storekit::cached_unlocked().unwrap_or(false)
+}
+
+/// 启动时预热 MAS 授权缓存。直发 / 微软商店渠道不做任何事。
+pub fn warm_mas_cache() {
+    if channel() == "mas" && rocktier_storekit::AVAILABLE {
+        let _ = rocktier_storekit::refresh(MAS_PRODUCT_ID);
+    }
+}
 
 /// 是否真的拦截写操作（本模块的总开关）。
 ///
@@ -43,23 +63,39 @@ pub const ENFORCE: bool = true;
 /// 用函数而不是 `const`：Rust 不允许在常量里对 `str` 做匹配（`cannot match on str
 /// in constants`），而 `option_env!` 的取值本就不必在编译期完成比较。
 pub fn channel() -> &'static str {
-    if option_env!("ROCKTIER_CHANNEL") == Some("store") {
-        "store"
-    } else {
-        "direct"
+    match option_env!("ROCKTIER_CHANNEL") {
+        Some("store") => "store",
+        Some("mas") => "mas",
+        _ => "direct",
     }
 }
 
-/// 是否真的启用试用拦截。三个条件同时满足才启用：
+/// 本渠道的试用天数。MAS 走 3 天（应用内计时 + 内购解锁），其余走 7 天。
+pub fn trial_days() -> i64 {
+    if channel() == "mas" {
+        MAS_TRIAL_DAYS
+    } else {
+        TRIAL_DAYS
+    }
+}
+
+/// 是否真的启用试用拦截。按渠道分别判定：
 ///
 /// 1. `ENFORCE` —— 总开关；
-/// 2. 渠道是 `direct` —— 商店版由商店收款，不能带付费墙；
-/// 3. **公钥已配置** —— 未配置时**没有人能激活**，此时开启拦截等于把每一位用户
-///    在 7 天后锁死且无法解锁。这是最坏的一种失误，所以单独设一道防线。
+/// 2. `direct` —— 公钥必须已配置（未配置则无人能激活，开启拦截等于永久锁死）；
+/// 3. `mas` —— 必须真的链接了 StoreKit shim（`--features mas`）。缺 shim 时
+///    用户到期后既看不到付费墙也买不了，等于锁死，所以失败安全地放行。
 ///
 /// 任一不满足都放行：方向刻意选**失败安全**（宁可不拦，不可锁人）。
 pub fn enforced() -> bool {
-    ENFORCE && channel() == "direct" && !PUBLIC_KEY_B64.trim().is_empty()
+    if !ENFORCE {
+        return false;
+    }
+    match channel() {
+        "direct" => !PUBLIC_KEY_B64.trim().is_empty(),
+        "mas" => rocktier_storekit::AVAILABLE,
+        _ => false,
+    }
 }
 
 /// 服务端签名公钥（Ed25519，base64）。与 `rocktier.com` 环境变量 `LICENSE_PUBLIC_KEY`
@@ -150,8 +186,9 @@ pub fn status_from(started_at: Option<i64>, receipt: Option<&Receipt>, now: i64)
     match started_at {
         Some(start) => {
             let used = elapsed_days(start, now);
-            if used < TRIAL_DAYS {
-                Status::Trialing { days_left: (TRIAL_DAYS - used).max(0) }
+            let days = trial_days();
+            if used < days {
+                Status::Trialing { days_left: (days - used).max(0) }
             } else {
                 Status::Expired
             }
@@ -368,6 +405,14 @@ mod tests {
         // 商店版同理：付费由商店代收，应用里不得出现付费墙。
         if channel() == "store" {
             assert!(!enforced(), "商店版不得启用自研试用拦截（微软政策 10.8.2 / 10.8.4）");
+        }
+        // MAS 轨的闸门完全依赖 StoreKit shim：没有 shim 就没有解锁途径。
+        if channel() == "mas" {
+            assert_eq!(
+                enforced(),
+                rocktier_storekit::AVAILABLE,
+                "MAS 轨只在链接了 StoreKit shim 时才允许拦截"
+            );
         }
     }
 

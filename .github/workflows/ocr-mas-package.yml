@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   ocr-pack:
-    name: Build store-channel .app (arm64)
+    name: Build MAS-channel .app (arm64)
     # macos-latest（arm64）容量紧张且出现过运行中被回收的情况，改用 Intel 池
     runs-on: macos-15-intel
     steps:
@@ -65,7 +65,7 @@ jobs:
 
       # BUILD_NUM 进 CFBundleVersion。ASC 要求同一 version 下 build 号严格递增，
       # 用 run_number 天然满足；重跑也一样增长，不会撞号。
-      - name: Build store-channel .app
+      - name: Build MAS-channel .app
         env:
           BUILD_NUM: ${{ github.event.inputs.build_num || github.run_number }}
         run: bash apps/ocr/scripts/build-appstore.sh pack
@@ -73,7 +73,7 @@ jobs:
       - name: Upload .app artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ocr-mas-store-app
+          name: ocr-mas-app
           path: apps/ocr/build/appstore/*.app.zip
           if-no-files-found: error
           retention-days: 14

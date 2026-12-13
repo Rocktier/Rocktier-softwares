@@ -15,6 +15,8 @@ tauri-build = { version = "2", features = [] }
 # 家族共享 crate（试用地基 / 机器指纹）。8 款原先各抄一份 520 行，
 # 2026-12-04 抽为 crates/rocktier-core：编译期只有一份，改一处即全家族生效。
 rocktier-core = { path = "../../../crates/rocktier-core" }
+# Mac App Store 内购（StoreKit 2）。仅 mas feature 打开时才编 Swift shim。
+rocktier-storekit = { path = "../../../crates/rocktier-storekit" }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 # 2026-11-29：钉在 2.4.x 而不是 "2"。2.5.0 要求 tauri >= 2.12，会让整张
@@ -44,6 +46,10 @@ docx-rs = "0.4"
 # 授权回执的解析与 Ed25519 离线验签（license.rs，FAMILY-LICENSE.md §2）
 base64 = "0.22"
 ed25519-dalek = "2"
+
+[features]
+# MAS 出包：build-appstore.sh pack 启用，链接 StoreKit shim 并开启 3 天试用闸门。
+mas = ["rocktier-storekit/storekit"]
 
 [profile.release]
 opt-level = 2

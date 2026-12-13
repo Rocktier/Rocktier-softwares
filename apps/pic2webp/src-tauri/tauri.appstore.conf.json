@@ -1,12 +1,20 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "bundle": {
-    "targets": ["app"],
+    "targets": [
+      "app"
+    ],
     "category": "Photography",
     "createUpdaterArtifacts": false,
     "macOS": {
       "hardenedRuntime": false,
-      "entitlements": "Entitlements.appstore.plist"
+      "entitlements": "Entitlements.appstore.plist",
+      "minimumSystemVersion": "12.0"
+    }
+  },
+  "app": {
+    "security": {
+      "csp": "default-src 'self' asset:; script-src 'self' asset:; style-src 'self' asset: 'unsafe-inline'; img-src 'self' asset: data:; connect-src 'self' ipc: http://ipc.localhost"
     }
   }
 }

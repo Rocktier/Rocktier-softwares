@@ -2,7 +2,7 @@
 # Rocktier OCR —— Mac App Store 打包（两段式）
 #
 #   用法:
-#     bash scripts/build-appstore.sh pack                 # 编 store 渠道 universal .app（CI 或本机有 Rust 时）
+#     bash scripts/build-appstore.sh pack                 # 编 mas 渠道 arm64 .app（CI 或本机有 Rust 时）
 #     bash scripts/build-appstore.sh pack --build-num 812 # 指定 CFBundleVersion
 #     bash scripts/build-appstore.sh sign --zip <路径>    # 本机：嵌描述文件 + 签名 + 出 .pkg
 #     bash scripts/build-appstore.sh sign --app <路径>
@@ -17,10 +17,10 @@
 # 为什么拆成 pack / sign 两段
 # ─────────────────────────────────────────────────────────────────────
 # 1) 渠道是**编译期常量**：src-tauri/src/license.rs 里
-#      option_env!("ROCKTIER_CHANNEL") == Some("store")
-#    决定是否启用自研付费墙。直发渠道编出来的 .app 无法靠重签变成商店渠道版，
-#    二进制里已经写死了 —— 必须重新编译。带付费墙的包进 App Store 会被审核指南
-#    3.1.1（In-App Purchase）直接拒。
+#      option_env!("ROCKTIER_CHANNEL") == Some("mas")
+#    决定启用 MAS 的 3 天试用 + StoreKit 内购解锁；直发 / 微软商店渠道的 .app
+#    无法靠重签变成 MAS 渠道版，二进制里已经写死了 —— 必须重新编译。
+#    MAS 包不许出现站外购买入口（Apple 3.1.1），解锁只能走系统内购。
 #
 # 2) 本机没有 Rust 工具链（家族准则 §14 铁律 #7）：编译放 CI，签名留本机。
 #    这样私钥永远不出本机，CI 也不需要任何证书 secrets —— 与直发轨的
@@ -38,10 +38,6 @@
 # · 不要加 --timestamp：MAS 签名不需要可信时间戳，而本机点该参数会去连 Apple
 #   时间戳服务，网络不通时会整条命令挂死（实测被 SIGTERM 掐掉，还留下 .cstemp
 #   残骸让下一次 --verify 报「a sealed resource is missing」）。
-#
-# OCR 特有：bundle.resources 里带 libpdfium.dylib（进 Contents/Resources），
-# sign 段的 dylib 循环会把它一并按 Apple Distribution 重签；ONNX 模型是纯数据
-# 文件，不需要签名。
 
 set -euo pipefail
 
@@ -71,7 +67,8 @@ say() { echo "   $*"; }
 # 所以这里一律不带后缀，扩展名对后续 plist/codesign 都无所谓。
 #
 # 也**不能**写成 `f=$(tmpfile ...)`：命令替换会开子 shell，TMP_PATHS+= 的修改
-# 传不回父 shell，trap 就清不掉临时文件。统一用 TMP_LAST 回传。
+# 传不回父 shell，trap 就清不掉临时文件（实测 /tmp 里堆了 rocktier-ocr-mas-app-*）。
+# 统一用 TMP_LAST 回传。
 TMP_LAST=""
 tmpfile() {
     TMP_LAST=$(mktemp "$1")
@@ -91,19 +88,22 @@ plist_str() {
 }
 
 # ─────────────────────────────────────────────────────────────────────
-# pack：编 store 渠道 universal（arm64 + x86_64）.app
+# pack：编 MAS 渠道 arm64 .app（ORT rc.15 无 x86_64 mac 预编译，OCR 只能出单架构）
 # ─────────────────────────────────────────────────────────────────────
 cmd_pack() {
     local build_num="$1"
 
-    # 无条件设死：本脚本唯一合理的渠道就是 store。
-    # 这样「CI 忘了传环境变量」不会静默产出一个带付费墙的包（家族准则：不靠发布纪律）。
-    export ROCKTIER_CHANNEL=store
+    # 无条件设死：本脚本唯一合理的渠道就是 mas（Mac App Store）。
+    # mas 与微软商店轨的 store 不同：它带「3 天应用内试用 + StoreKit 内购解锁」，
+    # 依 Apple 3.1.1 只能走系统内购，不能出现站外购买入口。
+    export ROCKTIER_CHANNEL=mas
+    # StoreKit 2 需要 macOS 12；与 tauri.appstore.conf.json 的 minimumSystemVersion 同步。
+    export MACOSX_DEPLOYMENT_TARGET=12.0
 
     command -v npx >/dev/null 2>&1 || die "缺 npx（需要 Node.js）"
 
     echo "=============================================="
-    echo "  MAS pack：store 渠道 universal .app"
+    echo "  MAS pack：mas 渠道 arm64 .app"
     echo "=============================================="
     say "产品:     ${APP_NAME}"
     say "版本:     ${VERSION}（build ${build_num}）"
@@ -123,11 +123,19 @@ cmd_pack() {
       fs.writeFileSync(process.env.MAS_TMP_CONF, JSON.stringify(conf, null, 2) + "\n");
     '
 
+    # ROCKTIER_CHANNEL 是 option_env! 的编译期常量：cargo 只按源码内容判断要不要
+    # 重编，环境变量变了它不知道。target 里若留着上一次 direct / store 渠道的产物，
+    # 本次「MAS 包」会原样复用它 —— 包能传能审，但里面没有 StoreKit 解锁
+    # （MSIX 工作流吃过同一个亏，见 store-msix.yml 第 6 行）。touch 一下强制重编
+    # 本 crate，依赖的编译缓存照旧，只多几十秒。
+    touch src-tauri/src/lib.rs src-tauri/src/main.rs
+
     echo ""
-    echo "📦 Tauri build（arm64，只产 .app）..."
+    echo "📦 Tauri build（arm64，mas feature，只产 .app）..."
     npm run tauri -- build \
         --config "$tmp_conf" \
         --target aarch64-apple-darwin \
+        --features mas \
         --bundles app
 
     local bundle_dir="src-tauri/target/aarch64-apple-darwin/release/bundle/macos"
@@ -135,18 +143,14 @@ cmd_pack() {
     app=$(find "$bundle_dir" -maxdepth 1 -name '*.app' -print -quit 2>/dev/null)
     [ -n "$app" ] || die "构建后找不到 .app（${bundle_dir}）"
 
-    # 架构断言：arm64 必须有。x86_64 缺是**预期行为**（ort-sys rc.15 没有
-    # x86_64 预编译 ONNX Runtime，universal 必然失败），与直发轨一致。
+    # OCR 单架构（arm64）：ORT rc.15 没有 x86_64 mac 预编译，universal 必然失败。
+    # 商店轨与直发轨一致出 arm64，Intel Mac 不在支持范围（ASC 允许 arm64-only）。
     local bin archs
     bin=$(find "$app/Contents/MacOS" -maxdepth 1 -type f -perm -111 -print -quit)
     [ -n "$bin" ] || die "找不到可执行文件"
     archs=$(lipo -archs "$bin" 2>/dev/null || echo "")
     say "架构: ${archs}"
     case "$archs" in *arm64*) ;; *) die ".app 缺 arm64 架构（lipo -archs 输出：${archs}）" ;; esac
-    case "$archs" in
-        *x86_64*) say "注意: 含 x86_64（意外，但放行）" ;;
-        *) say "注意: 仅 arm64 —— ort-sys rc.15 无 x86_64 预编译，属预期" ;;
-    esac
 
     # CFBundleVersion 复核：注入没生效的话 ASC 会因为 build 号重复拒收
     local got_build
@@ -155,7 +159,7 @@ cmd_pack() {
         || die "CFBundleVersion 注入失败（期望 ${build_num}，实际 ${got_build:-空}）"
 
     mkdir -p "$OUT_DIR"
-    local zip="$OUT_DIR/${BUNDLE_ID}-store-${VERSION}-${build_num}.app.zip"
+    local zip="$OUT_DIR/${BUNDLE_ID}-mas-${VERSION}-${build_num}.app.zip"
     rm -f "$zip"
     ditto -c -k --keepParent "$app" "$zip"
     [ -s "$zip" ] || die "zip 为空：${zip}"
@@ -212,31 +216,23 @@ cmd_sign() {
     [ -n "$bin_id" ] || die "读不到 .app 的 CFBundleIdentifier"
 
     # ── 架构 ────────────────────────────────────────────────────
-    # OCR 特例：ort-sys rc.15 无 x86_64 预编译 ONNX Runtime，商店轨与直发轨
-    # 一致出 arm64 单架构。hostArchitectures 会写 arm64，Intel Mac 装不上 ——
-    # 这是当前上游约束下的已知取舍，不是事故。
+    # OCR 只出 arm64（ORT 无 x86_64 mac 预编译）。productbuild 会写
+    # hostArchitectures="arm64"，Intel Mac 装不上 —— 这是既定取舍，不是漏配。
     local bin_file archs
     bin_file=$(find "$app/Contents/MacOS" -maxdepth 1 -type f -perm -111 -print -quit)
     [ -n "$bin_file" ] || die "找不到可执行文件"
     archs=$(lipo -archs "$bin_file" 2>/dev/null || echo "")
     say "架构:     ${archs:-未知}"
     case "$archs" in
-        *arm64*x86_64*|*x86_64*arm64*) say "注意: universal（意外，但放行）" ;;
-        *arm64*) say "注意: 仅 arm64 —— ort-sys rc.15 无 x86_64 预编译，属预期" ;;
-        *)
-            if [ "$ALLOW_NONSTORE" = "1" ]; then
-                echo "⚠️  非 arm64 .app（${archs}）已按 --allow-nonstore 放行 —— 该包不可提交 ASC"
-            else
-                die ".app 缺 arm64 架构（实际：${archs:-未知}）。OCR 商店包至少要含 arm64。"
-            fi
-            ;;
+        *arm64*) ;;
+        *) die ".app 不是 arm64（实际：${archs:-未知}）。OCR 商店包只出 arm64，请用 scripts/build-appstore.sh pack 产出的 zip。" ;;
     esac
 
     # ── 分类（缺失不致命，ASC 页面上仍可手选，但两处不一致会被审核问）──
     local app_cat
     app_cat=$(plist_str "$app/Contents/Info.plist" LSApplicationCategoryType)
     if [ -z "$app_cat" ]; then
-        say "分类:     未设置（ASC 里 Primary Category 请手选「生产力」）"
+        say "分类:     未设置（ASC 里 Primary Category 请手选「效率」）"
     else
         say "分类:     ${app_cat}"
     fi
@@ -391,7 +387,7 @@ cmd_sign() {
     echo ""
     echo "下一步（都要人工做）:"
     echo "  1) Transporter.app 上传 —— CLT 16.4 已移除 xcrun altool，别再用 --upload-app"
-    echo "  2) ASC 的 Primary Category 选「生产力」（对应 tauri.appstore.conf.json 的 Productivity）"
+    echo "  2) ASC 的 Primary Category 选「效率」（对应 tauri.appstore.conf.json 的 Productivity）"
     echo "  3) 付费应用协议（Paid Applications）必须已生效，否则构建卡在「等待协议」"
     echo "  4) 在 ASC 里确认构建版本到达后，绑定到版本页再提交审核"
 }
@@ -439,13 +435,13 @@ case "$cmd" in
     sign)
         if [ -n "$ZIP_PATH" ]; then
             [ -f "$ZIP_PATH" ] || die "找不到 zip：${ZIP_PATH}"
-            # 渠道守卫：CI 产物名带 -store-，直发包重签进商店会被 3.1.1 拒
+            # 渠道守卫：CI 产物名带 -mas-，直发 / store 包重签进 MAS 会被 3.1.1 拒
             case "$(basename "$ZIP_PATH")" in
-                *-store-*) ;;
+                *-mas-*) ;;
                 *)
                     if [ "$ALLOW_NONSTORE" != "1" ]; then
-                        die "这个 zip 不是 store 渠道产物（文件名缺 -store-）：$(basename "$ZIP_PATH")
-   直发渠道的 .app 带自研付费墙，进 App Store 会被审核指南 3.1.1 拒。
+                        die "这个 zip 不是 mas 渠道产物（文件名缺 -mas-）：$(basename "$ZIP_PATH")
+   直发 / 微软商店渠道的 .app 没有 StoreKit 解锁，进 App Store 会被审核指南 3.1.1 拒。
    确认无误可加 --allow-nonstore 强制继续（仅用于联调签名链路）。"
                     fi
                     echo "⚠️  已按 --allow-nonstore 放行：签名后的包**不可提交 ASC**（内容仍是直发渠道）"
@@ -457,7 +453,7 @@ case "$cmd" in
             APP_PATH=$(find "$extract_dir" -maxdepth 1 -name '*.app' -print -quit 2>/dev/null || true)
         fi
         [ -n "$APP_PATH" ] && [ -d "$APP_PATH" ] \
-            || die "需要 --zip <store 产物 zip> 或 --app <已有 .app 路径>"
+            || die "需要 --zip <mas 产物 zip> 或 --app <已有 .app 路径>"
         cmd_sign "$APP_PATH" "$PROFILE_PATH"
         ;;
     -h|--help|help) usage 0 ;;

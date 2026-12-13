@@ -507,6 +507,7 @@ fn main() {
             // —— 宁可少拦一次，也不能因为一个目录取不到把用户锁在外面。
             if let Ok(dir) = app.path().app_data_dir() {
                 commands::init_license_dir(dir);
+                crate::license::warm_mas_cache();
             }
             // Sign 并入 PDF：把老用户的回执 / 证书 / 私钥复制过来。
             // 只跑一次（标记文件），只复制、只读旧目录 —— 见 sign.rs 的 migrate_*。
@@ -569,6 +570,8 @@ fn main() {
             commands::report_machine_fingerprint,
             commands::store_receipt,
             commands::clear_receipt,
+            commands::mas_purchase,
+            commands::mas_restore,
             // 数字签名：签名页 / 证书页 / 验证页（T7 按这些名字调用）。
             commands::sign_capabilities,
             commands::list_certs,

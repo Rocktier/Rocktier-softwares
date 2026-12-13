@@ -56,8 +56,12 @@ fn now_secs() -> i64 {
 /// 一个取不到的目录不该变成一次锁死。
 fn current_license() -> license::Status {
     let Some(dir) = LICENSE_DIR.get() else {
-        return license::Status::Trialing { days_left: license::TRIAL_DAYS };
+        return license::Status::Trialing { days_left: license::trial_days() };
     };
+    // MAS：内购解锁优先于试用计时。缓存由 setup 预热、购买/恢复后刷新。
+    if license::channel() == "mas" && license::mas_unlocked() {
+        return license::Status::Licensed { product: "MAS".to_string() };
+    }
     let now = now_secs();
     /* 试用起点双写（AppData + 副存储）并按机器指纹判定，
        见 trial.rs 的模块说明。app_key 用 bundle identifier ——
@@ -69,7 +73,12 @@ fn current_license() -> license::Status {
         &trial::machine_fingerprint(),
     );
     // 只认本单品与全家桶的回执：别人的回执即使验签通过，也不是本应用的授权。
-    let receipt = license::read_valid_receipt(dir, license::PUBLIC_KEY_B64).filter(license::accepts);
+    // MAS 不读回执：该渠道的授权只来自 StoreKit。
+    let receipt = if license::channel() == "mas" {
+        None
+    } else {
+        license::read_valid_receipt(dir, license::PUBLIC_KEY_B64).filter(license::accepts)
+    };
     license::status_from(Some(started), receipt.as_ref(), now)
 }
 
@@ -188,6 +197,36 @@ async fn store_receipt(signed: String) -> Result<LicenseInfo, String> {
     Ok(license_info())
 }
 
+/// MAS：发起内购（系统购买面板）。错误码供前端区分取消 / 等待批准 / 失败。
+#[tauri::command]
+async fn mas_purchase() -> Result<LicenseInfo, String> {
+    let pid = license::MAS_PRODUCT_ID;
+    let outcome = tauri::async_runtime::spawn_blocking(move || rocktier_storekit::purchase(pid))
+        .await
+        .map_err(|e| e.to_string())??;
+    match outcome {
+        rocktier_storekit::PurchaseOutcome::Purchased => {
+            let pid = license::MAS_PRODUCT_ID;
+            let _ =
+                tauri::async_runtime::spawn_blocking(move || rocktier_storekit::refresh(pid)).await;
+            Ok(license_info())
+        }
+        rocktier_storekit::PurchaseOutcome::Cancelled => Err("PURCHASE_CANCELLED".to_string()),
+        rocktier_storekit::PurchaseOutcome::Pending => Err("PURCHASE_PENDING".to_string()),
+    }
+}
+
+/// MAS：恢复购买（换机 / 重装后重新同步 entitlements）。
+#[tauri::command]
+async fn mas_restore() -> Result<LicenseInfo, String> {
+    tauri::async_runtime::spawn_blocking(rocktier_storekit::restore)
+        .await
+        .map_err(|e| e.to_string())??;
+    let pid = license::MAS_PRODUCT_ID;
+    let _ = tauri::async_runtime::spawn_blocking(move || rocktier_storekit::refresh(pid)).await;
+    Ok(license_info())
+}
+
 /* ── 文件关联（双击 / 「打开方式」）：冷启动两段（tao#1235）──
    与 MD/Write/Sign/PDF 同款：Windows/Linux 冷启动路径在 argv，macOS 经
    RunEvent::Opened；两者都先镜像到 InitialFile，前端挂载后查 initial_file、
@@ -267,6 +306,7 @@ fn main() {
             if let Ok(dir) = app.path().app_data_dir() {
                 let _ = LICENSE_DIR.set(dir);
             }
+            license::warm_mas_cache();
             let _ = APP_HANDLE.set(app.handle().clone());
             // 双击关联文件冷启动（Windows/Linux）：argv 里的路径先缓冲起来。
             app.manage(InitialFile(Mutex::new(file_from_args())));
@@ -304,6 +344,8 @@ fn main() {
             commands::report_machine_fingerprint,
             store_receipt,
             clear_receipt,
+            mas_purchase,
+            mas_restore,
             share::share_items,
         ])
         // 家族菜单规范：自定义项 → 前端 menu-action 事件（复用现有动作链，

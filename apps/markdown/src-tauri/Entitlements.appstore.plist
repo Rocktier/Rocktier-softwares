@@ -57,23 +57,23 @@
     <true/>
 
     <!--
-      出站网络：**刻意不给**（2026-11-24 决定，此前是保留）。
+      出站网络：**必须给**（2026-12-13 起，此前刻意关闭）。
 
-      直发版访问 rocktier.com / api.github.com（激活、吊销复检、版本查询），商店版
-      这三条路径的触发点均已不存在：
-        · Help 菜单整块不出现（lib.rs 的 store 分支返回 None），「检查更新」及其上
-          挂的吊销复检没有入口（revalidateLicence 只在点击检查更新时被调用）；
-        · 激活入口由 LicenseDialog 的 isStore 挡掉；
-        · 商店包无自研付费墙（license.rs 的 ENFORCE 只对 direct 生效）。
-      剩下能开链接的地方走系统浏览器（NSWorkspace），不经过本进程的 socket。
+      原因：MAS 轨改为「免费下载 + 3 天应用内试用 + StoreKit 内购解锁」。
+      StoreKit 2 的购买面板与 `Transaction.currentEntitlements` 校验需要
+      network.client，否则购买会直接失败、恢复购买也拿不到 entitlements。
 
-      为什么删而不是留：留着，App Privacy 就得按「可能联网」描述，也没法用抓包
-      自证清白，审核员看到一项用不上的能力只会多问一轮。删掉，沙盒内核会直接拒
-      任何 socket ——「零请求」从设计意图变成可验证事实，抓包为空是必然而不是运气。
+      直发版那三条出站路径（激活、吊销复检、版本查询）在 mas 轨仍然不存在：
+        · Help 菜单整块不出现（lib.rs 的 mas 分支返回 None）；
+        · 激活界面在 mas 渠道换成购买 / 恢复按钮，不发任何请求；
+        · StoreKit 的请求由系统框架发出，应用不直接访问 rocktier.com。
+      因此 App Privacy 仍按「不收集数据」申报。
 
-      哪天商店版真需要联网（例如接 StoreKit 校验），再加回来，并同步改本注释、
-      tauri.appstore.conf.json 的 connect-src、以及 verify-mas-channel.mjs 的
-      sandbox 判据（那条判据现在断言的是「不得出现」）。
+      改动须知：本项与 verify-mas-channel.mjs 的 sandbox 判据（现断言
+      「必须出现」）、build-appstore.sh 的 mas 渠道、tauri.appstore.conf.json
+      是同一套契约，改一处必须同步其余。
     -->
+    <key>com.apple.security.network.client</key>
+    <true/>
 </dict>
 </plist>

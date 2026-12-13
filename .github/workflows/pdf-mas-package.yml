@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   pdf-pack:
-    name: Build store-channel universal .app
+    name: Build MAS-channel universal .app
     # macos-latest（arm64）容量紧张且出现过运行中被回收的情况，改用 Intel 池
     runs-on: macos-15-intel
     steps:
@@ -89,7 +89,7 @@ jobs:
         working-directory: apps/pdf
         run: npm install
 
-      - name: Build store-channel .app
+      - name: Build MAS-channel .app
         env:
           BUILD_NUM: ${{ github.run_number }}
         # run_number 首次为 1，会撞历史被拒 build（PDF 1.2.2(6)、Write 1.4.19(1)）；
@@ -101,7 +101,7 @@ jobs:
       - name: Upload .app artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mas-store-app
+          name: pdf-mas-app
           path: apps/pdf/build/appstore/*.app.zip
           if-no-files-found: error
           retention-days: 14

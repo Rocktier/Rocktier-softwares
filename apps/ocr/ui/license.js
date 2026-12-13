@@ -62,7 +62,7 @@ async function refreshLicenseStatus() {
 function updatePill() {
   const pill = document.getElementById("license-pill");
   if (!pill) return;
-  const show = licenseInfo && licenseInfo.channel === "direct" && licenseInfo.status !== "licensed";
+  const show = licenseInfo && (licenseInfo.channel === "direct" || licenseInfo.channel === "mas") && licenseInfo.status !== "licensed";
   pill.hidden = !show;
   if (!show) return;
   const L = t('license');
@@ -104,6 +104,29 @@ async function activateLicense(code) {
   }
   // 验签与落盘在 Rust：前端拿到的只是一段待验的字符串。
   return window.__TAURI__.core.invoke("store_receipt", { signed: payload.receipt });
+}
+
+// ── MAS：内购（StoreKit 2，应用内 3 天试用到期后解锁）──
+let masError = null; // "pending" | "failed" | null
+let masBusy = false;
+
+async function runMas(command) {
+  if (masBusy) return;
+  masBusy = true;
+  masError = null;
+  renderLicenseDialog();
+  try {
+    licenseInfo = await window.__TAURI__.core.invoke(command);
+  } catch (e) {
+    const msg = String(e);
+    // 用户主动取消是常态，不提示；等待批准与失败才需要说明。
+    if (msg.includes("PURCHASE_PENDING")) masError = "pending";
+    else if (!msg.includes("PURCHASE_CANCELLED")) masError = "failed";
+  } finally {
+    masBusy = false;
+    renderLicenseDialog();
+    updatePill();
+  }
 }
 
 // ── 对话框（createElement 实现：遮罩 + 面板 + 输入框 + 按钮）──
@@ -203,6 +226,7 @@ function renderLicenseDialog() {
 
   const licensed = licenseInfo.status === "licensed";
   const isStore = licenseInfo.channel === "store";
+  const isMas = licenseInfo.channel === "mas";
   // 没有公钥就没人激活得了。如实说明，而不是让付过钱的用户看到"激活码未被接受"。
   const canActivate = licenseInfo.activationConfigured !== false;
   const statusLine = () =>
@@ -214,6 +238,26 @@ function renderLicenseDialog() {
     const note = document.createElement("small");
     note.textContent = L.licensedNote;
     body.appendChild(note);
+  } else if (isMas) {
+    status.textContent = statusLine();
+    body.appendChild(status);
+    // MAS：购买与恢复都交给系统内购面板，不出现激活码与站外购买入口。
+    const note = document.createElement("small");
+    note.textContent = L.masNote;
+    body.appendChild(note);
+    if (masError) {
+      const err = document.createElement("p");
+      err.className = "license-error";
+      err.textContent = masError === "pending" ? L.purchasePending : L.purchaseFailed;
+      body.appendChild(err);
+    }
+    const restoreBtn = makeLicenseButton("", L.restore, () => runMas("mas_restore"));
+    const purchaseBtn = makeLicenseButton("primary", masBusy ? L.purchasing : L.buy, () => runMas("mas_purchase"));
+    restoreBtn.disabled = masBusy;
+    purchaseBtn.disabled = masBusy;
+    footer.appendChild(makeLicenseButton("", L.close, closeLicenseDialog));
+    footer.appendChild(restoreBtn);
+    footer.appendChild(purchaseBtn);
   } else if (!canActivate) {
     status.textContent = statusLine();
     body.appendChild(status);

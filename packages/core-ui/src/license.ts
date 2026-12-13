@@ -17,8 +17,8 @@ export interface LicenseInfo {
   /** `FL` 表示全家桶；单品是各自的代码。 */
   product: string | null;
   enforcing: boolean;
-  /** `direct` 为官网直发，`store` 为微软商店 / App Store。 */
-  channel: "direct" | "store";
+  /** `direct` 为官网直发，`store` 为微软商店，`mas` 为 Mac App Store。 */
+  channel: "direct" | "store" | "mas";
   /** false 表示这个构建没有验签公钥 —— 任何回执都验不过，不该显示激活框。 */
   activationConfigured: boolean;
   /** 仅 licensed 时有值：回执里的交易号（吊销复检凭据）。 */
@@ -94,6 +94,8 @@ export const ACTIVATE_ERROR_KEYS: Record<ActivateErrorCode, string> = {
 export interface LicenseFlags {
   /** 商店版：付费与授权都由商店负责，界面不得出现站外购买或激活码入口。 */
   isStore: boolean;
+  /** Mac App Store：付费走 StoreKit 内购，界面出现购买 / 恢复按钮，不出现激活码。 */
+  isMas: boolean;
   licensed: boolean;
   /** `activationConfigured` 缺省时按 true 处理（老版本后端没有这个字段）。 */
   canActivate: boolean;
@@ -102,6 +104,7 @@ export interface LicenseFlags {
 export function licenseFlags(info: LicenseInfo | null): LicenseFlags {
   return {
     isStore: info?.channel === "store",
+    isMas: info?.channel === "mas",
     licensed: info?.status === "licensed",
     canActivate: info?.activationConfigured !== false,
   };

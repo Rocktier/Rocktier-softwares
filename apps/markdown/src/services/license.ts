@@ -104,6 +104,16 @@ export function onLicenseExpired(handler: () => void): Promise<() => void> {
   return listen("license-expired", () => handler());
 }
 
+/* MAS：内购（StoreKit 2）。只有 App Store 构建会真的弹出系统购买面板；
+   其它渠道调用会得到 STORE_BUILD_REQUIRED 错误。 */
+export async function masPurchase(): Promise<LicenseInfo> {
+  return invoke<LicenseInfo>("mas_purchase");
+}
+
+export async function masRestore(): Promise<LicenseInfo> {
+  return invoke<LicenseInfo>("mas_restore");
+}
+
 /**
  * 写命令被授权闸门拦下的统一判据：Rust 的 ensure_write_allowed 返回的错误码固定为
  * LICENSE_EXPIRED。各调用点的 catch 用它分流「弹激活对话框」还是「普通失败 toast」。

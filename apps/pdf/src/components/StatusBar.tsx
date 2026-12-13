@@ -34,8 +34,12 @@ export function StatusBar({
 
   /* 只在直链版且尚未买断时提示 —— 商店版由商店收款，这里再提一句"试用/购买"既多余，
      又容易在审核眼里变成"引导外部购买"。 */
+  // 直链版与 MAS 版在尚未买断时提示（MAS 是 3 天应用内试用，需要入口购买）；
+  // 微软商店版由商店收款，不出现试用/购买入口。
   const showLicenseChip =
-    !!license && license.channel === 'direct' && license.status !== 'licensed';
+    !!license &&
+    (license.channel === 'direct' || license.channel === 'mas') &&
+    license.status !== 'licensed';
 
   // Rust 把错误拍平为英文原文返回；这里做一层映射，转成当前语言的措辞。
   // 查不到映射时回退原文 —— 规范要求失败时展示底层真实错误文本，不隐藏细节。

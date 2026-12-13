@@ -11,6 +11,7 @@
     "createUpdaterArtifacts": false,
     "macOS": {
       "hardenedRuntime": false,
+      "minimumSystemVersion": "12.0",
       "entitlements": "Entitlements.appstore.plist"
     }
   }

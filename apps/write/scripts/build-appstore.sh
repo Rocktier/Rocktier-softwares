@@ -2,7 +2,7 @@
 # Rocktier Write —— Mac App Store 打包（两段式）
 #
 #   用法:
-#     bash scripts/build-appstore.sh pack                 # 编 store 渠道 universal .app（CI 或本机有 Rust 时）
+#     bash scripts/build-appstore.sh pack                 # 编 mas 渠道 universal .app（CI 或本机有 Rust 时）
 #     bash scripts/build-appstore.sh pack --build-num 812 # 指定 CFBundleVersion
 #     bash scripts/build-appstore.sh sign --zip <路径>    # 本机：嵌描述文件 + 签名 + 出 .pkg
 #     bash scripts/build-appstore.sh sign --app <路径>
@@ -17,10 +17,10 @@
 # 为什么拆成 pack / sign 两段
 # ─────────────────────────────────────────────────────────────────────
 # 1) 渠道是**编译期常量**：src-tauri/src/license.rs 里
-#      option_env!("ROCKTIER_CHANNEL") == Some("store")
-#    决定是否启用自研付费墙。直发渠道编出来的 .app 无法靠重签变成商店渠道版，
-#    二进制里已经写死了 —— 必须重新编译。带付费墙的包进 App Store 会被审核指南
-#    3.1.1（In-App Purchase）直接拒。
+#      option_env!("ROCKTIER_CHANNEL") == Some("mas")
+#    决定启用 MAS 的 3 天试用 + StoreKit 内购解锁；直发 / 微软商店渠道的 .app
+#    无法靠重签变成 MAS 渠道版，二进制里已经写死了 —— 必须重新编译。
+#    MAS 包不许出现站外购买入口（Apple 3.1.1），解锁只能走系统内购。
 #
 # 2) 本机没有 Rust 工具链（家族准则 §14 铁律 #7）：编译放 CI，签名留本机。
 #    这样私钥永远不出本机，CI 也不需要任何证书 secrets —— 与直发轨的
@@ -67,7 +67,8 @@ say() { echo "   $*"; }
 # 所以这里一律不带后缀，扩展名对后续 plist/codesign 都无所谓。
 #
 # 也**不能**写成 `f=$(tmpfile ...)`：命令替换会开子 shell，TMP_PATHS+= 的修改
-# 传不回父 shell，trap 就清不掉临时文件。统一用 TMP_LAST 回传。
+# 传不回父 shell，trap 就清不掉临时文件（实测 /tmp 里堆了 rocktier-write-mas-app-*）。
+# 统一用 TMP_LAST 回传。
 TMP_LAST=""
 tmpfile() {
     TMP_LAST=$(mktemp "$1")
@@ -87,19 +88,22 @@ plist_str() {
 }
 
 # ─────────────────────────────────────────────────────────────────────
-# pack：编 store 渠道 universal（arm64 + x86_64）.app
+# pack：编 MAS 渠道 universal（arm64 + x86_64）.app
 # ─────────────────────────────────────────────────────────────────────
 cmd_pack() {
     local build_num="$1"
 
-    # 无条件设死：本脚本唯一合理的渠道就是 store。
-    # 这样「CI 忘了传环境变量」不会静默产出一个带付费墙的包（家族准则：不靠发布纪律）。
-    export ROCKTIER_CHANNEL=store
+    # 无条件设死：本脚本唯一合理的渠道就是 mas（Mac App Store）。
+    # mas 与微软商店轨的 store 不同：它带「3 天应用内试用 + StoreKit 内购解锁」，
+    # 依 Apple 3.1.1 只能走系统内购，不能出现站外购买入口。
+    export ROCKTIER_CHANNEL=mas
+    # StoreKit 2 需要 macOS 12；与 tauri.appstore.conf.json 的 minimumSystemVersion 同步。
+    export MACOSX_DEPLOYMENT_TARGET=12.0
 
     command -v npx >/dev/null 2>&1 || die "缺 npx（需要 Node.js）"
 
     echo "=============================================="
-    echo "  MAS pack：store 渠道 universal .app"
+    echo "  MAS pack：mas 渠道 universal .app"
     echo "=============================================="
     say "产品:     ${APP_NAME}"
     say "版本:     ${VERSION}（build ${build_num}）"
@@ -119,11 +123,19 @@ cmd_pack() {
       fs.writeFileSync(process.env.MAS_TMP_CONF, JSON.stringify(conf, null, 2) + "\n");
     '
 
+    # ROCKTIER_CHANNEL 是 option_env! 的编译期常量：cargo 只按源码内容判断要不要
+    # 重编，环境变量变了它不知道。target 里若留着上一次 direct / store 渠道的产物，
+    # 本次「MAS 包」会原样复用它 —— 包能传能审，但里面没有 StoreKit 解锁
+    # （MSIX 工作流吃过同一个亏，见 store-msix.yml 第 6 行）。touch 一下强制重编
+    # 本 crate，依赖的编译缓存照旧，只多几十秒。
+    touch src-tauri/src/lib.rs src-tauri/src/main.rs
+
     echo ""
-    echo "📦 Tauri build（universal，只产 .app）..."
+    echo "📦 Tauri build（universal，mas feature，只产 .app）..."
     npm run tauri -- build \
         --config "$tmp_conf" \
         --target universal-apple-darwin \
+        --features mas \
         --bundles app
 
     local bundle_dir="src-tauri/target/universal-apple-darwin/release/bundle/macos"
@@ -147,7 +159,7 @@ cmd_pack() {
         || die "CFBundleVersion 注入失败（期望 ${build_num}，实际 ${got_build:-空}）"
 
     mkdir -p "$OUT_DIR"
-    local zip="$OUT_DIR/${BUNDLE_ID}-store-${VERSION}-${build_num}.app.zip"
+    local zip="$OUT_DIR/${BUNDLE_ID}-mas-${VERSION}-${build_num}.app.zip"
     rm -f "$zip"
     ditto -c -k --keepParent "$app" "$zip"
     [ -s "$zip" ] || die "zip 为空：${zip}"
@@ -228,7 +240,7 @@ cmd_sign() {
     local app_cat
     app_cat=$(plist_str "$app/Contents/Info.plist" LSApplicationCategoryType)
     if [ -z "$app_cat" ]; then
-        say "分类:     未设置（ASC 里 Primary Category 请手选「生产力」）"
+        say "分类:     未设置（ASC 里 Primary Category 请手选「效率」）"
     else
         say "分类:     ${app_cat}"
     fi
@@ -383,7 +395,7 @@ cmd_sign() {
     echo ""
     echo "下一步（都要人工做）:"
     echo "  1) Transporter.app 上传 —— CLT 16.4 已移除 xcrun altool，别再用 --upload-app"
-    echo "  2) ASC 的 Primary Category 选「生产力」（对应 tauri.appstore.conf.json 的 Productivity）"
+    echo "  2) ASC 的 Primary Category 选「效率」（对应 tauri.appstore.conf.json 的 Productivity）"
     echo "  3) 付费应用协议（Paid Applications）必须已生效，否则构建卡在「等待协议」"
     echo "  4) 在 ASC 里确认构建版本到达后，绑定到版本页再提交审核"
 }
@@ -431,13 +443,13 @@ case "$cmd" in
     sign)
         if [ -n "$ZIP_PATH" ]; then
             [ -f "$ZIP_PATH" ] || die "找不到 zip：${ZIP_PATH}"
-            # 渠道守卫：CI 产物名带 -store-，直发包重签进商店会被 3.1.1 拒
+            # 渠道守卫：CI 产物名带 -mas-，直发 / store 包重签进 MAS 会被 3.1.1 拒
             case "$(basename "$ZIP_PATH")" in
-                *-store-*) ;;
+                *-mas-*) ;;
                 *)
                     if [ "$ALLOW_NONSTORE" != "1" ]; then
-                        die "这个 zip 不是 store 渠道产物（文件名缺 -store-）：$(basename "$ZIP_PATH")
-   直发渠道的 .app 带自研付费墙，进 App Store 会被审核指南 3.1.1 拒。
+                        die "这个 zip 不是 mas 渠道产物（文件名缺 -mas-）：$(basename "$ZIP_PATH")
+   直发 / 微软商店渠道的 .app 没有 StoreKit 解锁，进 App Store 会被审核指南 3.1.1 拒。
    确认无误可加 --allow-nonstore 强制继续（仅用于联调签名链路）。"
                     fi
                     echo "⚠️  已按 --allow-nonstore 放行：签名后的包**不可提交 ASC**（内容仍是直发渠道）"
@@ -449,7 +461,7 @@ case "$cmd" in
             APP_PATH=$(find "$extract_dir" -maxdepth 1 -name '*.app' -print -quit 2>/dev/null || true)
         fi
         [ -n "$APP_PATH" ] && [ -d "$APP_PATH" ] \
-            || die "需要 --zip <store 产物 zip> 或 --app <已有 .app 路径>"
+            || die "需要 --zip <mas 产物 zip> 或 --app <已有 .app 路径>"
         cmd_sign "$APP_PATH" "$PROFILE_PATH"
         ;;
     -h|--help|help) usage 0 ;;

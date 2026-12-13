@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useT } from '../i18n';
-import { activate, openUrl, type LicenseInfo } from '../services/engine';
+import { activate, masPurchase, masRestore, openUrl, type LicenseInfo } from '../services/engine';
 import { Modal } from './Modal';
 import {
   ACTIVATE_ERROR_KEYS,
@@ -35,10 +35,30 @@ export function LicenseDialog({ info, onRefresh, onClose, revoked = false }: Lic
   const [busy, setBusy] = useState(false);
   /* 存语义码而不是译好的句子：语言切换时错误提示要跟着变，存文本会留在旧语言。 */
   const [error, setError] = useState<ActivateErrorCode | null>(null);
+  /* MAS 内购的错误与激活错误不同：取消是常态（不提示），等待批准要解释，
+     失败才需要重试。 */
+  const [masError, setMasError] = useState<'pending' | 'failed' | null>(null);
 
   /* 三个开关与状态派生都在家族共享层：`activationConfigured` 缺省按 true 处理这条
      规则原先 6 款各写一遍，写反过。 */
-  const { isStore, licensed, canActivate } = licenseFlags(info);
+  const { isStore, isMas, licensed, canActivate } = licenseFlags(info);
+
+  /* MAS：购买 / 恢复都走 StoreKit 系统面板。成功后立刻刷新授权态，
+     无需重启即可继续保存。取消不提示；等待批准给一句说明。 */
+  const runMas = async (action: () => Promise<LicenseInfo>) => {
+    setBusy(true);
+    setMasError(null);
+    try {
+      await action();
+      onRefresh();
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      if (message.includes('PURCHASE_PENDING')) setMasError('pending');
+      else if (!message.includes('PURCHASE_CANCELLED')) setMasError('failed');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submit = async () => {
     if (!code.trim()) return;
@@ -70,15 +90,25 @@ export function LicenseDialog({ info, onRefresh, onClose, revoked = false }: Lic
           <button type="button" className="btn" onClick={onClose}>
             {t('license.close')}
           </button>
-          {!licensed && !isStore ? (
+          {!licensed && !isStore && !isMas ? (
             <button type="button" className="btn" onClick={() => void openUrl(BUY_URL)}>
               {t('license.buy')}
             </button>
           ) : null}
-          {!licensed && !isStore && canActivate ? (
+          {!licensed && !isStore && !isMas && canActivate ? (
             <button type="button" className="btn btn-primary" onClick={() => void submit()} disabled={busy || !code.trim()}>
               {busy ? t('license.activating') : t('license.activate')}
             </button>
+          ) : null}
+          {!licensed && isMas ? (
+            <>
+              <button type="button" className="btn" onClick={() => void runMas(masRestore)} disabled={busy}>
+                {t('license.restore')}
+              </button>
+              <button type="button" className="btn btn-primary" onClick={() => void runMas(masPurchase)} disabled={busy}>
+                {busy ? t('license.purchasing') : t('license.buy')}
+              </button>
+            </>
           ) : null}
         </>
       }
@@ -95,6 +125,18 @@ export function LicenseDialog({ info, onRefresh, onClose, revoked = false }: Lic
         <p>
           <small>{t('license.licensedNote')}</small>
         </p>
+      ) : isMas ? (
+        /* Mac App Store：购买与恢复都交给系统内购面板，不出现激活码输入框。 */
+        <>
+          <p>
+            <small>{t('license.masNote')}</small>
+          </p>
+          {masError === 'pending' ? (
+            <p className="error">{t('license.purchasePending')}</p>
+          ) : masError === 'failed' ? (
+            <p className="error">{t('license.purchaseFailed')}</p>
+          ) : null}
+        </>
       ) : !canActivate ? (
         /* 这个构建没有验签公钥：任何回执都验不过。与其让买家以为码错了，不如说清。 */
         <p>

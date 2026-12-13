@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   pic2webp-pack:
-    name: Build store-channel universal .app
+    name: Build MAS-channel universal .app
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -60,7 +60,7 @@ jobs:
 
       # BUILD_NUM 进 CFBundleVersion。ASC 要求同一 version 下 build 号严格递增，
       # 用 run_number 天然满足；重跑也一样增长，不会撞号。
-      - name: Build store-channel .app
+      - name: Build MAS-channel .app
         env:
           BUILD_NUM: ${{ github.run_number }}
         run: bash apps/pic2webp/scripts/build-appstore.sh pack
@@ -68,7 +68,7 @@ jobs:
       - name: Upload .app artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mas-store-app
+          name: pic2webp-mas-app
           path: apps/pic2webp/build/appstore/*.app.zip
           if-no-files-found: error
           retention-days: 14
