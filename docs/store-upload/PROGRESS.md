@@ -60,3 +60,35 @@
 
 - Store 的 1 天试用为商店侧计时（TimedAccess/1440），商店通道二进制无应用内强制；license.rs 的 enforced() 仅对 direct 通道生效。
 - 本机临时工作目录 `C:/Users/Dang/ego/store-update-20261212/`（含下载的 msixbundle）未删除，可按需清理。
+
+---
+
+## 2026-12-13 · macOS 续传实况（Ego 操作后暂停，晚班换机继续）
+
+> 本节覆盖上表状态。上表 4 款「已提交认证」均已上线（Submission 5/3/4/4）。
+
+### 当前逐款状态
+
+| 产品 | Product ID | 当前状态 | 下一步 |
+|---|---|---|---|
+| Rocktier CAD Viewer | 9NBZS9SGWQ9R | 已发布 Submission 5；新建草稿 **Submission 6 = `1152921505702693666`**，包 `CAD 0.2.26.0` Validated，4 个截图槽为空、caption 已在（dark → large → multileader → try），`poster.png` 已选上传但**未保存** | 按 caption 顺序补传 `win-02-multileader-dark` / `win-03-large-dwg`（重制版）/ `win-01-multileader` / `win-05-try-sample` → 保存 → 提交认证 |
+| Rocktier Pic2WebP | 9NT2TGLXRHFQ | 草稿 Submission 5 = `1152921505702688398`；包 1.10.10 Validated、试用与列表均已更新 | 只差「提交进行认证」 |
+| Rocktier OCR | 9PPGSGXT9L4C | 草稿 Submission 5 = `1152921505702688057`；包仍是 `OCR_0.2.13.0`，列表未更新 | 换 `Rocktier.OCR_1.0.9.0.msixbundle`（release `ocr/v1.0.9`）→ 4 图 + 文案 + 试用 → 提交 |
+| Rocktier Write | 9MZKFBX396RW | 草稿 Submission 4 = `1152921505702687728`；仍是旧文案（release notes 1.4.15），6 张旧截图 | 换 `Rocktier.Write_1.5.7.0.msixbundle`（release `write/v1.5.7`）→ 列表全量重做 → 试用 → 提交 |
+| Rocktier Journal | 9MTDHZZ2ZPRG | 已发布 Submission 3，无草稿；截图已是新 4 图 | 如需补 `poster.png`，新建更新提交 |
+| Rocktier Markdown | 9PGT4TS07GX0 | 已发布 Submission 4，无草稿；截图已是新 4 图 | 同上 |
+| Rocktier PDF | 9PMLFQS2V9T8 | 已发布 Submission 4，无草稿；截图已是新 4 图 | 同上 |
+| Rocktier PDF Squeeze | 9NRL39JZHHCB | 构建身份 `Rocktier.RocktierCompressor` 与产品不匹配 | 无法更新，跳过 |
+
+### 本轮新发现（重要）
+
+- **草稿克隆只带文本不带图**：点「开始更新」新建草稿后，商店截图槽会显示既有 caption 但图片为空/卡 `Progress`，caption 编辑按钮 `disabled`。不要误判为旧图仍在，也不要误判为草稿损坏。
+- **会话过期会伪装成资产损坏**：出现「需要登录」时，截图卡同样是永久 Progress + 按钮 disabled；点「登录」可静默续期，续期后刷新页面再判断。
+- **图片接口慢**：本机到 `partner.microsoft.com` 建连约 2.5s、TLS 约 6.5s；listing 单张图片请求实测 **13s**。页面 `goto` 常超时但导航已提交，继续操作即可。
+- **已验证可用的上传路径**（2026-12-13，本机 Ego）：
+  - 截图空槽：卡片内 `he-button.new-image-button`（+ 图标）→ `waitForFileChooser()` + `chooser.setFiles(absPath)`。
+  - 9:16 海报：含「9:16 招贴画」的 `.logo-upload-section` 内 `new-image-button`（先 `scrollIntoView` 再按坐标真实点击）。
+  - 300×300 磁贴：「1:1 应用磁贴图标」区块的 `image-update-button`。
+  - 保存：`button[name=save_button]` 真实鼠标点击，成功跳回 overview。
+- **素材与文案真源**：截图 `apps/<slug>/store-assets/win-*.png`（content.json 每款用 4 张；CAD/Journal/PDF 另有第 5 张未用）；海报 `poster.png`（Compressor 缺，且其商店产品为 PDF Squeeze 不可更新）；磁贴 `store-tile-300.png`；caption/description/whatsnew 在 `docs/store-upload/content.json`；截图顺序以 `shots` 数组为准（p2w = 01,02,04,03；write = 01,03,04,02）。
+- **CSV 现状**：仅 `cad-listing.csv` / `md-listing.csv` / `p2w-listing.csv` 有 en-us 内容；pdf/journal/ocr/write 导入前先从 overview「导出列表」取模板再改，避免空列清掉 features；导入不会清已上传图片。
