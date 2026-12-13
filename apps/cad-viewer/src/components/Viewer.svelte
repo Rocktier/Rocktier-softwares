@@ -163,7 +163,7 @@
     const s = app.scene;
     if (s) {
       renderer.uploadScene(s);
-      fitRequested = "all";
+      fitRequested = "core";
       requestDraw();
     }
   });
@@ -172,7 +172,7 @@
   $effect(() => {
     void app.activeLayout;
     if (app.scene) {
-      fitRequested = "all";
+      fitRequested = "core";
       requestDraw();
     }
   });
