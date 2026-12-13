@@ -68,6 +68,7 @@ pub fn parse_and_build_with_progress(
     on_progress: &dyn Fn(f32),
 ) -> Result<(SceneMeta, Vec<u8>), String> {
     let mut st = State::new();
+    st.vport_box = scan_active_vport(input);
     st.parse(input, on_progress);
     on_progress(1.0);
     st.finalize(parse_time_ms, was_dwg, convert_ms)
@@ -278,6 +279,7 @@ impl State {
             cur_dash: None,
             dash_phase: 0.0,
             blk_layer: None,
+            vport_box: None,
             blk_color: None,
             poly: None,
             model_ents: Vec::new(),
@@ -2158,6 +2160,19 @@ impl State {
         if self.samples.len() < 64 {
             return full;
         }
+        if let Some((vx0, vy0, vx1, vy1)) = self.vport_box {
+            let mut inside = 0usize;
+            for (x, y) in &self.samples {
+                let xf = *x as f64;
+                let yf = *y as f64;
+                if xf >= vx0 && xf <= vx1 && yf >= vy0 && yf <= vy1 {
+                    inside += 1;
+                }
+            }
+            if inside >= 8 && inside as f64 >= self.samples.len() as f64 * 0.05 {
+                return (vx0, vy0, vx1, vy1);
+            }
+        }
         let mut bx0 = full.0;
         let mut by0 = full.1;
         let mut bx1 = full.2;
@@ -3295,6 +3310,59 @@ fn scan_layer_table(
     (out, order, ltypes)
 }
 
+/// Pre-scan `TABLES → VPORT (*ACTIVE)`: restore the viewport the author
+/// saved.  Returns (min_x, min_y, max_x, max_y): centre 12/22, view height
+/// 40, aspect 41.  Invalid / all-zero records are ignored by the caller.
+fn scan_active_vport(input: &str) -> Option<(f64, f64, f64, f64)> {
+    let lines: Vec<&str> = input.lines().collect();
+    let mut in_tables = false;
+    let mut in_vport_table = false;
+    let mut cur: Option<(String, f64, f64, f64, f64)> = None;
+    let mut best: Option<(f64, f64, f64, f64)> = None;
+    let mut i = 0usize;
+    while i + 1 < lines.len() {
+        let code: i32 = match lines[i].trim().parse() {
+            Ok(c) => c,
+            Err(_) => { i += 2; continue; }
+        };
+        let value = lines[i + 1].trim_end_matches('\r').trim_start();
+        i += 2;
+        if !in_tables {
+            if code == 2 && value.eq_ignore_ascii_case("TABLES") { in_tables = true; }
+            continue;
+        }
+        if code == 0 {
+            if let Some((name, cx, cy, h, a)) = cur.take() {
+                if name.eq_ignore_ascii_case("*ACTIVE") && h > 1e-9 && a > 1e-9 {
+                    best = Some((cx - h * a / 2.0, cy - h / 2.0, cx + h * a / 2.0, cy + h / 2.0));
+                }
+            }
+            if value.eq_ignore_ascii_case("ENDSEC") { break; }
+            if value.eq_ignore_ascii_case("TABLE") { in_vport_table = false; }
+            if value.eq_ignore_ascii_case("ENDTAB") { in_vport_table = false; }
+            if in_vport_table && value.eq_ignore_ascii_case("VPORT") {
+                cur = Some((String::new(), f64::NAN, f64::NAN, f64::NAN, f64::NAN));
+            }
+            continue;
+        }
+        if in_tables && !in_vport_table {
+            if code == 2 && value.eq_ignore_ascii_case("VPORT") { in_vport_table = true; }
+            continue;
+        }
+        if let Some(c) = cur.as_mut() {
+            match code {
+                2 => c.0 = value.to_string(),
+                12 => c.1 = value.parse().unwrap_or(f64::NAN),
+                22 => c.2 = value.parse().unwrap_or(f64::NAN),
+                40 => c.3 = value.parse().unwrap_or(f64::NAN),
+                41 => c.4 = value.parse().unwrap_or(f64::NAN),
+                _ => {}
+            }
+        }
+    }
+    best
+}
+
 /// Pre-scan the TABLES section for STYLE records: style name → width factor
 /// (group 41).  Height and font file live there too, but the width factor is
 /// the only one a viewer that substitutes system fonts can act on: it is what
@@ -3492,6 +3560,27 @@ fn dist2(a: (f64, f64), b: (f64, f64)) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// *ACTIVE VPORT 应优先还原作者视口，而不是靠聚类。
+    #[test]
+    fn core_box_prefers_active_viewport() {
+        let mut dxf = String::from(
+            "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nVPORT\n0\nVPORT\n2\n*ACTIVE\n12\n100\n22\n50\n40\n20\n41\n2.0\n0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n",
+        );
+        for i in 0..40 {
+            let x = 95.0 + (i % 5) as f64;
+            let y = 45.0 + (i / 5) as f64;
+            dxf.push_str(&format!("0\nLINE\n8\n0\n10\n{x}\n20\n{y}\n11\n{}\n21\n{}\n", x + 0.5, y + 0.5));
+        }
+        dxf.push_str("0\nLINE\n8\n0\n10\n1000000\n20\n1000000\n11\n1000100\n21\n1000100\n0\nENDSEC\n0\nEOF\n");
+        let (meta, _) = parse_and_build(&dxf, 0, false, 0).unwrap();
+        let lay = &meta.layouts[0];
+        assert!((lay.core_min_x - 90.0).abs() < 1.0, "vport min_x got {}", lay.core_min_x);
+        assert!((lay.core_max_x - 110.0).abs() < 1.0, "vport max_x got {}", lay.core_max_x);
+        assert!((lay.core_min_y - 40.0).abs() < 1.0);
+        assert!((lay.core_max_y - 60.0).abs() < 1.0);
+    }
+
 
     /// 均匀分布图纸不得被多尺度收敛成局部小框。
     #[test]

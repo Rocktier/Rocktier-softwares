@@ -25,6 +25,7 @@
   let ro: ResizeObserver | null = null;
   /** Pending fit: false = none, otherwise which box to use. */
   let fitRequested: false | "all" | "core" = false;
+  let lastMiddleDown = 0;
   /** 上次绘制时的标签，用来检测切换并恢复各自的相机。 */
   let lastTab = -1;
   let pending: { x: number; y: number } | null = null;
@@ -297,6 +298,18 @@
   }
 
   function onDown(e: MouseEvent) {
+    // 中键双击 = 适应内容（fit-core）：与工具栏「Fit content」同一入口。
+    if (e.button === 1) {
+      const now = Date.now();
+      if (now - lastMiddleDown < 400) {
+        lastMiddleDown = 0;
+        app.fitCoreTick++;
+        e.preventDefault();
+      } else {
+        lastMiddleDown = now;
+      }
+      return;
+    }
     if (app.tool === "measureChain" && e.button === 0) {
       // 逐点累加；吸附与单次量距同一套（Shift 绕过）。
       const { w } = cursorAt(e);
