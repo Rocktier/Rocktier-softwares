@@ -41,7 +41,7 @@ fn main() {
             "-module-name",
             "RocktierStoreKit",
             "-target",
-            target,
+            target.as_str(),
             "shim/StoreKitShim.swift",
             "-o",
         ])
