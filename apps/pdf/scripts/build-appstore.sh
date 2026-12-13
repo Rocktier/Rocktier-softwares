@@ -336,12 +336,35 @@ cmd_sign() {
         codesign --force --sign "$sign_id" "$nested"
     done
 
+    # Resources 下的侧车（qpdf / sign-engine）是 Mach-O 可执行文件，必须各自带
+    # app-sandbox + inherit；漏签时 codesign --verify 仍绿，但 ASC 上传直接 409：
+    # "App sandbox not enabled ... qpdf, sign-engine-macos"（2026-12-14 实测）。
+    local helper_ent="$SCRIPT_DIR/src-tauri/Entitlements.helper.plist"
+    if [ -f "$helper_ent" ]; then
+        find "$app/Contents/Resources" -type f -perm -111 -print 2>/dev/null \
+        | while IFS= read -r nested; do
+            if file "$nested" | grep -q "Mach-O"; then
+                codesign --force --sign "$sign_id" --entitlements "$helper_ent" "$nested"
+            fi
+        done
+    fi
+
     echo ""
     echo "🔏 签名 .app（不加 --options runtime / 不加 --timestamp）..."
     codesign --force --sign "$sign_id" --entitlements "$merged" "$app"
 
     # ── 硬断言 ──────────────────────────────────────────────────
     codesign --verify --deep --strict "$app" || die ".app 签名自校验失败"
+
+    if [ -f "$helper_ent" ]; then
+        find "$app/Contents/Resources" -type f -perm -111 -print 2>/dev/null \
+        | while IFS= read -r nested; do
+            file "$nested" | grep -q "Mach-O" || continue
+            codesign -d --entitlements :- "$nested" 2>/dev/null \
+                | grep -q "com.apple.security.app-sandbox" \
+                || { echo "侧车缺 app-sandbox：$nested" >&2; exit 1; }
+        done || die "侧车 entitlements 自校验失败（ASC 上传会 409）"
+    fi
 
     local info
     info=$(codesign -dv --verbose=4 "$app" 2>&1 || true)
