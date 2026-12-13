@@ -2226,6 +2226,21 @@ impl State {
             if nx1 <= nx0 || ny1 <= ny0 {
                 break;
             }
+            // 收敛保护：新框至少要覆盖当前框内 60% 的实体，否则把手记
+            // 一簇当成整个主体（跨网格两簇只留一半）。
+            let mut covered = 0u32;
+            for (x, y) in &self.samples {
+                let xf = *x as f64;
+                let yf = *y as f64;
+                if xf >= bx0 && xf <= bx1 && yf >= by0 && yf <= by1 {
+                    if xf >= nx0 && xf <= nx1 && yf >= ny0 && yf <= ny1 {
+                        covered += 1;
+                    }
+                }
+            }
+            if (covered as f64) < inside as f64 * 0.60 {
+                break;
+            }
             let px = (nx1 - nx0) * 0.06;
             let py = (ny1 - ny0) * 0.06;
             bx0 = nx0 - px;
