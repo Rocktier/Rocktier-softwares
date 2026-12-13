@@ -64,6 +64,22 @@ fn main() {
     if !sdk.is_empty() {
         println!("cargo:rustc-link-search=native={sdk}/usr/lib/swift");
     }
+    // Swift 5 兼容库在 toolchain（不是 SDK）的 usr/lib/swift/macosx：
+    // 缺这条搜索路径时 ld 报 swiftCompatibility56/Packs auto-link not found。
+    let toolchain_swift = Command::new("xcrun")
+        .args(["--find", "swiftc"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .and_then(|o| {
+            PathBuf::from(String::from_utf8_lossy(&o.stdout).trim().to_string())
+                .parent()
+                .and_then(|p| p.parent())
+                .map(|p| p.join("lib").join("swift").join("macosx"))
+        });
+    if let Some(dir) = toolchain_swift {
+        println!("cargo:rustc-link-search=native={}", dir.display());
+    }
     println!("cargo:rustc-link-search=native=/usr/lib/swift");
     println!("cargo:rustc-link-lib=dylib=swiftCore");
     println!("cargo:rustc-link-lib=dylib=swift_Concurrency");
