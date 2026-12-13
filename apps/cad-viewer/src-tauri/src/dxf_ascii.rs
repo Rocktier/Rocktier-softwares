@@ -2148,71 +2148,92 @@ impl State {
         Ok((meta, geometry))
     }
 
-    /// 主体框：优先取最密集的网格单元（≥30% 采样顶点），
-    /// 让首屏对准图纸主体；均匀分布时回退到 0.5 %..99.5 % 百分位。
-    /// 真实工程图的远处图例/坐标毛刺会把全量 bbox 撑到几十公里，
-    /// 主体因此被缩成一个点（汉口公馆 DWG 实证）。
+    /// 主体框：多尺度 2×2 滑动窗口由粗到精收敛（3 轮）。
+    /// 每轮在当前框内取 16×16 网格，按 2×2 聚合密度选主簇，再收紧到
+    /// 命中实体的真实 bbox + 6% padding。均匀分布时首轮窗口占比低即停止，
+    /// 回退全量框；10 公里级图纸也能把 10 米级主体铺满首屏。
     fn core_box(&self) -> (f64, f64, f64, f64) {
         let model = &self.layouts[0];
         let full = (model.min_x, model.min_y, model.max_x, model.max_y);
         if self.samples.len() < 64 {
             return full;
         }
-        let (fx0, fy0, fx1, fy1) = full;
-        let w = fx1 - fx0;
-        let h = fy1 - fy0;
-        if w > 0.0 && h > 0.0 {
-            const G: usize = 96;
-            let mut counts = vec![0u32; G * G];
-            for (x, y) in &self.samples {
-                let ix = (((*x as f64 - fx0) / w) * G as f64) as isize;
-                let iy = (((*y as f64 - fy0) / h) * G as f64) as isize;
-                if (0..G as isize).contains(&ix) && (0..G as isize).contains(&iy) {
-                    counts[ix as usize * G + iy as usize] += 1;
-                }
+        let mut bx0 = full.0;
+        let mut by0 = full.1;
+        let mut bx1 = full.2;
+        let mut by1 = full.3;
+        for _ in 0..3 {
+            let w = bx1 - bx0;
+            let h = by1 - by0;
+            if w <= 0.0 || h <= 0.0 {
+                break;
             }
-            let (max_idx, max_count) = counts
-                .iter()
-                .enumerate()
-                .max_by_key(|(_, c)| **c)
-                .map(|(i, c)| (i, *c))
-                .unwrap_or((0, 0));
-            let total = self.samples.len() as f64;
-            if (max_count as f64) >= total * 0.30 {
-                let cx = max_idx / G;
-                let cy = max_idx % G;
-                let mut bx0 = f64::MAX;
-                let mut by0 = f64::MAX;
-                let mut bx1 = f64::MIN;
-                let mut by1 = f64::MIN;
-                for (x, y) in &self.samples {
-                    let ix = (((*x as f64 - fx0) / w) * G as f64) as isize;
-                    let iy = (((*y as f64 - fy0) / h) * G as f64) as isize;
-                    if ix == cx as isize && iy == cy as isize {
-                        bx0 = bx0.min(*x as f64);
-                        by0 = by0.min(*y as f64);
-                        bx1 = bx1.max(*x as f64);
-                        by1 = by1.max(*y as f64);
+            const G: usize = 16;
+            let cw = w / G as f64;
+            let ch = h / G as f64;
+            let mut counts = vec![0u32; G * G];
+            let mut inside = 0u32;
+            for (x, y) in &self.samples {
+                let xf = *x as f64;
+                let yf = *y as f64;
+                if xf < bx0 || xf > bx1 || yf < by0 || yf > by1 {
+                    continue;
+                }
+                inside += 1;
+                let ix = (((xf - bx0) / cw) as usize).min(G - 1);
+                let iy = (((yf - by0) / ch) as usize).min(G - 1);
+                counts[ix * G + iy] += 1;
+            }
+            if inside < 8 {
+                break;
+            }
+            // 2×2 聚合：消除单格切分把簇切成两半的偏差。
+            let mut best = (0u32, 0usize, 0usize);
+            for gx in 0..G.saturating_sub(1) {
+                for gy in 0..G.saturating_sub(1) {
+                    let sum = counts[gx * G + gy]
+                        + counts[(gx + 1) * G + gy]
+                        + counts[gx * G + gy + 1]
+                        + counts[(gx + 1) * G + gy + 1];
+                    if sum > best.0 {
+                        best = (sum, gx, gy);
                     }
                 }
-                if bx1 > bx0 && by1 > by0 {
-                    let pad_x = (bx1 - bx0) * 0.05;
-                    let pad_y = (by1 - by0) * 0.05;
-                    return (bx0 - pad_x, by0 - pad_y, bx1 + pad_x, by1 + pad_y);
+            }
+            if (best.0 as f64) < inside as f64 * 0.05 {
+                break; // 均匀图纸：不再收敛，保留当前框
+            }
+            let (_, gx, gy) = best;
+            let mut nx0 = f64::MAX;
+            let mut ny0 = f64::MAX;
+            let mut nx1 = f64::MIN;
+            let mut ny1 = f64::MIN;
+            for (x, y) in &self.samples {
+                let xf = *x as f64;
+                let yf = *y as f64;
+                if xf < bx0 || xf > bx1 || yf < by0 || yf > by1 {
+                    continue;
+                }
+                let ix = (((xf - bx0) / cw) as usize).min(G - 1);
+                let iy = (((yf - by0) / ch) as usize).min(G - 1);
+                if ix >= gx && ix <= gx + 1 && iy >= gy && iy <= gy + 1 {
+                    nx0 = nx0.min(xf);
+                    ny0 = ny0.min(yf);
+                    nx1 = nx1.max(xf);
+                    ny1 = ny1.max(yf);
                 }
             }
+            if nx1 <= nx0 || ny1 <= ny0 {
+                break;
+            }
+            let px = (nx1 - nx0) * 0.06;
+            let py = (ny1 - ny0) * 0.06;
+            bx0 = nx0 - px;
+            by0 = ny0 - py;
+            bx1 = nx1 + px;
+            by1 = ny1 + py;
         }
-        let mut xs: Vec<f32> = self.samples.iter().map(|s| s.0).collect();
-        let mut ys: Vec<f32> = self.samples.iter().map(|s| s.1).collect();
-        let cmp = |a: &f32, b: &f32| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal);
-        xs.sort_by(cmp);
-        ys.sort_by(cmp);
-        let q = |v: &[f32], t: f64| -> f64 {
-            let i = (((v.len() - 1) as f64) * t).round().clamp(0.0, (v.len() - 1) as f64) as usize;
-            v[i] as f64
-        };
-        let (x0, y0, x1, y1) = (q(&xs, 0.005), q(&ys, 0.005), q(&xs, 0.995), q(&ys, 0.995));
-        if x1 > x0 && y1 > y0 { (x0, y0, x1, y1) } else { full }
+        if bx1 > bx0 && by1 > by0 { (bx0, by0, bx1, by1) } else { full }
     }
 
     fn meta_for_layout(buf: &LayoutBuf, geometry: &mut Vec<u8>) -> LayoutMeta {
@@ -3456,6 +3477,40 @@ fn dist2(a: (f64, f64), b: (f64, f64)) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 均匀分布图纸不得被多尺度收敛成局部小框。
+    #[test]
+    fn core_box_keeps_uniform_drawings_whole() {
+        let mut dxf = String::from("0\nSECTION\n2\nENTITIES\n");
+        for i in 0..1600 {
+            let x = (i % 40) as f64 * 100.0;
+            let y = (i / 40) as f64 * 100.0;
+            dxf.push_str(&format!("0\nLINE\n8\n0\n10\n{x}\n20\n{y}\n11\n{}\n21\n{}\n", x + 1.0, y + 1.0));
+        }
+        dxf.push_str("0\nENDSEC\n0\nEOF\n");
+        let (meta, _) = parse_and_build(&dxf, 0, false, 0).unwrap();
+        let lay = &meta.layouts[0];
+        assert!((lay.core_max_x - lay.core_min_x) >= (lay.max_x - lay.min_x) * 0.9);
+        assert!((lay.core_max_y - lay.core_min_y) >= (lay.max_y - lay.min_y) * 0.9);
+    }
+
+    /// 主体跨网格边界时，2×2 聚合应覆盖两侧，不得只框住一半。
+    #[test]
+    fn core_box_covers_cluster_across_grid_boundary() {
+        let mut dxf = String::from("0\nSECTION\n2\nENTITIES\n");
+        for i in 0..600 {
+            // 两簇并排，跨越 16 网格线附近
+            let x = if i % 2 == 0 { 100.0 + (i % 20) as f64 } else { 130.0 + (i % 20) as f64 };
+            let y = (i / 20) as f64;
+            dxf.push_str(&format!("0\nLINE\n8\n0\n10\n{x}\n20\n{y}\n11\n{}\n21\n{}\n", x + 0.5, y + 0.5));
+        }
+        dxf.push_str("0\nLINE\n8\n0\n10\n1000000\n20\n1000000\n11\n1000100\n21\n1000100\n0\nENDSEC\n0\nEOF\n");
+        let (meta, _) = parse_and_build(&dxf, 0, false, 0).unwrap();
+        let lay = &meta.layouts[0];
+        assert!(lay.core_max_x < 1000.0);
+        assert!((lay.core_max_x - lay.core_min_x) >= 45.0, "both halves of the split cluster must be covered");
+    }
+
 
     /// 主体框：一簇密集顶点 + 一个远处毛刺，core 必须框住主簇、排除毛刺。
     #[test]
