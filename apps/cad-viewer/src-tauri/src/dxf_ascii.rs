@@ -2159,9 +2159,6 @@ impl State {
     fn core_box(&self) -> (f64, f64, f64, f64) {
         let model = &self.layouts[0];
         let full = (model.min_x, model.min_y, model.max_x, model.max_y);
-        if self.samples.len() < 64 {
-            return full;
-        }
         if let Some((vx0, vy0, vx1, vy1)) = self.vport_box {
             let mut inside = 0usize;
             for (x, y) in &self.samples {
@@ -2174,6 +2171,9 @@ impl State {
             if inside >= 8 && inside as f64 >= self.samples.len() as f64 * 0.05 {
                 return (vx0, vy0, vx1, vy1);
             }
+        }
+        if self.samples.len() < 64 {
+            return full;
         }
         let mut bx0 = full.0;
         let mut by0 = full.1;
@@ -3577,8 +3577,8 @@ mod tests {
         dxf.push_str("0\nLINE\n8\n0\n10\n1000000\n20\n1000000\n11\n1000100\n21\n1000100\n0\nENDSEC\n0\nEOF\n");
         let (meta, _) = parse_and_build(&dxf, 0, false, 0).unwrap();
         let lay = &meta.layouts[0];
-        assert!((lay.core_min_x - 90.0).abs() < 1.0, "vport min_x got {}", lay.core_min_x);
-        assert!((lay.core_max_x - 110.0).abs() < 1.0, "vport max_x got {}", lay.core_max_x);
+        assert!((lay.core_min_x - 80.0).abs() < 1.0, "vport min_x got {}", lay.core_min_x);
+        assert!((lay.core_max_x - 120.0).abs() < 1.0, "vport max_x got {}", lay.core_max_x);
         assert!((lay.core_min_y - 40.0).abs() < 1.0);
         assert!((lay.core_max_y - 60.0).abs() < 1.0);
     }
@@ -3604,9 +3604,13 @@ mod tests {
     #[test]
     fn core_box_covers_cluster_across_grid_boundary() {
         let mut dxf = String::from("0\nSECTION\n2\nENTITIES\n");
-        for i in 0..600 {
-            // 两簇并排，跨越 16 网格线附近
-            let x = if i % 2 == 0 { 100.0 + (i % 20) as f64 } else { 130.0 + (i % 20) as f64 };
+        for i in 0..300 {
+            let x = 100.0 + (i % 20) as f64;
+            let y = (i / 20) as f64;
+            dxf.push_str(&format!("0\nLINE\n8\n0\n10\n{x}\n20\n{y}\n11\n{}\n21\n{}\n", x + 0.5, y + 0.5));
+        }
+        for i in 0..300 {
+            let x = 130.0 + (i % 20) as f64;
             let y = (i / 20) as f64;
             dxf.push_str(&format!("0\nLINE\n8\n0\n10\n{x}\n20\n{y}\n11\n{}\n21\n{}\n", x + 0.5, y + 0.5));
         }
