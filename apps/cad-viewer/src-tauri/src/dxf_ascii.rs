@@ -345,13 +345,6 @@ impl State {
             // Reservoir sample for the outlier-resistant "core" extents: the
             // 1-in-16 stride keeps this bounded on huge drawings.  Model space
             // only — a sheet frame is not an outlier.
-            // 只采样顶层图元：块展开后的实例会按出现次数稀释主体密度。
-            if self.cur_layout == 0 && self.xf_depth == 0 {
-                self.sample_seen += 1;
-                if self.sample_seen.is_multiple_of(16) && self.samples.len() < 400_000 {
-                    self.samples.push((x as f32, y as f32));
-                }
-            }
         }
     }
 
@@ -799,6 +792,18 @@ impl State {
     }
 
     fn dispatch(&mut self, entity_type: &str, buf: &[(i32, String)]) {
+        // 主体密度按“每实体一个原点”采样：顶点数受圆弧段数影响，
+        // 会把主体密度冲淡（真实工程图实测）。
+        if self.cur_layout == 0 && self.xf_depth == 0 {
+            let x = f(buf, 10, f64::NAN);
+            let y = f(buf, 20, f64::NAN);
+            if x.is_finite() && y.is_finite() {
+                self.sample_seen += 1;
+                if self.sample_seen.is_multiple_of(4) && self.samples.len() < 400_000 {
+                    self.samples.push((x as f32, y as f32));
+                }
+            }
+        }
         // Group 60 = 1 marks an entity invisible.  Dynamic blocks keep every
         // visibility-state variant in the block definition and flag the
         // inactive ones this way — LibreDWG's DXF output carries 2 700+ such
@@ -3456,11 +3461,14 @@ mod tests {
     #[test]
     fn core_box_prefers_dense_cluster() {
         let mut dxf = String::from("0\nSECTION\n2\nENTITIES\n");
-        dxf.push_str("0\nLWPOLYLINE\n8\n0\n90\n600\n70\n0\n");
         for i in 0..600 {
             let x = (i % 30) as f64;
             let y = (i / 30) as f64;
-            dxf.push_str(&format!("10\n{x}\n20\n{y}\n"));
+            dxf.push_str(&format!(
+                "0\nLINE\n8\n0\n10\n{x}\n20\n{y}\n11\n{}\n21\n{}\n",
+                x + 1.0,
+                y + 1.0
+            ));
         }
         dxf.push_str("0\nLINE\n8\n0\n10\n1000000\n20\n1000000\n11\n1000100\n21\n1000100\n0\nENDSEC\n0\nEOF\n");
         let (meta, _) = parse_and_build(&dxf, 0, false, 0).unwrap();
