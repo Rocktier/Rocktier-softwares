@@ -176,6 +176,35 @@ fn license_info() -> LicenseInfo {
 /// ⚠️ 不能加 `pub`：Compressor 的命令都定义在 crate 根（lib.rs），而 `#[tauri::command]`
 /// 对 `pub` 命令会生成 `#[macro_export]`，宏被提升到 crate 根后与本地定义同名冲突
 /// （E0255，MD 模板验证发现的坑）。
+/// MAS：发起内购（StoreKit 系统面板）。
+#[tauri::command]
+async fn mas_purchase() -> Result<LicenseInfo, String> {
+    let pid = crate::license::MAS_PRODUCT_ID;
+    let outcome = tauri::async_runtime::spawn_blocking(move || rocktier_storekit::purchase(pid))
+        .await
+        .map_err(|e| e.to_string())??;
+    match outcome {
+        rocktier_storekit::PurchaseOutcome::Purchased => {
+            let pid = crate::license::MAS_PRODUCT_ID;
+            let _ = tauri::async_runtime::spawn_blocking(move || rocktier_storekit::refresh(pid)).await;
+            Ok(license_info())
+        }
+        rocktier_storekit::PurchaseOutcome::Cancelled => Err("PURCHASE_CANCELLED".to_string()),
+        rocktier_storekit::PurchaseOutcome::Pending => Err("PURCHASE_PENDING".to_string()),
+    }
+}
+
+/// MAS：恢复购买。
+#[tauri::command]
+async fn mas_restore() -> Result<LicenseInfo, String> {
+    tauri::async_runtime::spawn_blocking(rocktier_storekit::restore)
+        .await
+        .map_err(|e| e.to_string())??;
+    let pid = crate::license::MAS_PRODUCT_ID;
+    let _ = tauri::async_runtime::spawn_blocking(move || rocktier_storekit::refresh(pid)).await;
+    Ok(license_info())
+}
+
 #[tauri::command]
 async fn license_status() -> Result<LicenseInfo, String> {
     Ok(license_info())
@@ -932,6 +961,8 @@ pub fn run() {
             };
             app.manage(InitialFile(Mutex::new(initial)));
             app.manage(Ready(AtomicBool::new(false)));
+            // MAS 渠道预热 StoreKit 授权缓存（其余渠道内部自行跳过）。
+            crate::license::warm_mas_cache();
             // 授权状态的落盘目录。取不到就留空，current_license() 会按"不拦截"处理
             // —— 宁可少拦一次，也不能因为一个目录取不到把用户锁在外面（与 PDF/MD 同款）。
             if let Ok(dir) = app.path().app_data_dir() {
@@ -970,6 +1001,8 @@ pub fn run() {
             mark_ready,
             open_url,
             license_status,
+            mas_purchase,
+            mas_restore,
             clear_receipt,
             report_machine_fingerprint,
             store_receipt,

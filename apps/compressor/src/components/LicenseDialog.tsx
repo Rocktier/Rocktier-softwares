@@ -4,7 +4,7 @@ import { lookup, type Lang } from "../i18n";
 // 文案用 Compressor 的行内双语 t(zh, en) 模式，不引入 i18n 字典）。
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { activate, BUY_URL, type LicenseInfo } from "../services/license";
+import { activate, BUY_URL, masPurchase, masRestore, type LicenseInfo } from "../services/license";
 import {
   classifyActivateError,
   licenseFlags,
@@ -76,6 +76,7 @@ export function LicenseDialog({ info, lang, onRefresh, onClose, revoked = false 
   const [busy, setBusy] = useState(false);
   /* 存语义码而不是译好的句子：切语言时错误提示要跟着变，存文本会留在旧语言。 */
   const [error, setError] = useState<ActivateErrorCode | null>(null);
+  const [masError, setMasError] = useState<"pending" | "failed" | null>(null);
 
   // Esc 关闭
   useEffect(() => {
@@ -88,7 +89,23 @@ export function LicenseDialog({ info, lang, onRefresh, onClose, revoked = false 
 
   /* 三个开关与状态派生都在家族共享层：`activationConfigured` 缺省按 true 处理这条
      规则原先 6 款各写一遍，写反过。 */
-  const { isStore, licensed, canActivate } = licenseFlags(info);
+  const { isStore, isMas, licensed, canActivate } = licenseFlags(info);
+
+  /* MAS：购买 / 恢复走 StoreKit，成功后立即刷新授权态。 */
+  const runMas = async (action: () => Promise<LicenseInfo>) => {
+    setBusy(true);
+    setMasError(null);
+    try {
+      await action();
+      onRefresh();
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      if (message.includes("PURCHASE_PENDING")) setMasError("pending");
+      else if (!message.includes("PURCHASE_CANCELLED")) setMasError("failed");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submit = async () => {
     if (!code.trim()) return;
@@ -158,6 +175,17 @@ export function LicenseDialog({ info, lang, onRefresh, onClose, revoked = false 
             <p>
               <small>{t("此副本已激活。此后不再有任何校验，也不联网。", "This copy is activated. No further checks, and no network access.")}</small>
             </p>
+          ) : isMas ? (
+            <>
+              <p>
+                <small>{t("此副本购自 App Store。一次买断、无订阅；用你的 Apple 账户登录的每台 Mac 都会解锁压缩与导出。", "This copy came from the App Store. One-time purchase, no subscription; every Mac signed in with your Apple account unlocks compressing and exporting.")}</small>
+              </p>
+              {masError === "pending" ? (
+                <p className="license-error">{t("等待批准。批准后重新打开此窗口即可自动解锁。", "Waiting for approval. Reopen this window after it is approved to unlock automatically.")}</p>
+              ) : masError === "failed" ? (
+                <p className="license-error">{t("购买未完成。请重试，或使用“恢复购买”。", "The purchase did not complete. Please try again, or use “Restore purchase”.")}</p>
+              ) : null}
+            </>
           ) : !canActivate ? (
             /* 这个构建没有验签公钥：任何回执都验不过。与其让买家以为码错了，不如说清。 */
             <p>
@@ -205,12 +233,27 @@ export function LicenseDialog({ info, lang, onRefresh, onClose, revoked = false 
             {t("关闭", "Close")}
           </button>
           <span className="license-footer-spacer" />
-          {!licensed && !isStore ? (
+          {!licensed && !isStore && !isMas ? (
             <button type="button" onClick={buy}>
               {t("购买", "Buy")}
             </button>
           ) : null}
-          {!licensed && !isStore && canActivate ? (
+          {!licensed && isMas ? (
+            <>
+              <button type="button" onClick={() => void runMas(masRestore)} disabled={busy}>
+                {t("恢复购买", "Restore purchase")}
+              </button>
+              <button
+                type="button"
+                className="license-activate"
+                onClick={() => void runMas(masPurchase)}
+                disabled={busy}
+              >
+                {busy ? t("正在打开 App Store…", "Opening the App Store…") : t("购买", "Buy")}
+              </button>
+            </>
+          ) : null}
+          {!licensed && !isStore && !isMas && canActivate ? (
             <button
               type="button"
               className="license-activate"
