@@ -142,6 +142,9 @@ pub fn build(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
         l(tr8!("Window", "窗口", "ウィンドウ", "창", "Fenster", "Ventana", "Janela", "نافذة")),
         true,
         &[
+            #[cfg(target_os = "windows")]
+            &MenuItem::with_id(app, "win-minimize", ml.minimize, true, None::<&str>)?,
+            #[cfg(not(target_os = "windows"))]
             &PredefinedMenuItem::minimize(app, Some(ml.minimize))?,
             &PredefinedMenuItem::separator(app)?,
             // macOS 原生全屏有效；Windows 上 muda 的 fullscreen 落进 `_ => {}` 点了

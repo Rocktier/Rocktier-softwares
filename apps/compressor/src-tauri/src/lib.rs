@@ -771,6 +771,9 @@ fn build_menu(app: tauri::AppHandle, lang: String) -> Result<(), String> {
         m.window,
         true,
         &[
+            #[cfg(target_os = "windows")]
+            &MenuItem::with_id(&app, "win-minimize", ml.minimize, true, None::<&str>).map_err(|e| e.to_string())?,
+            #[cfg(not(target_os = "windows"))]
             &PredefinedMenuItem::minimize(&app, Some(ml.minimize)).map_err(|e| e.to_string())?,
             &PredefinedMenuItem::separator(&app).map_err(|e| e.to_string())?,
             // macOS 原生全屏有效；Windows 上 muda 的 fullscreen 落进 `_ => {}` 点了
@@ -873,6 +876,13 @@ pub fn run() {
             if event.id().as_ref() == "win-fullscreen" {
                 if let Some(win) = app.webview_windows().values().next().cloned() {
                     let _ = win.set_fullscreen(!win.is_fullscreen().unwrap_or(false));
+                }
+                return;
+            }
+            // Windows Minimize 用自定义项：预置项在 Windows 会渲染出无效的 Ctrl+M
+            if event.id().as_ref() == "win-minimize" {
+                if let Some(win) = app.webview_windows().values().next().cloned() {
+                    let _ = win.minimize();
                 }
                 return;
             }

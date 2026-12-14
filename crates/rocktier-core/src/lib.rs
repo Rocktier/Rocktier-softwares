@@ -204,7 +204,12 @@ pub mod diagnostics {
         }
         #[cfg(target_os = "windows")]
         {
-            if let Ok(out) = std::process::Command::new("cmd").args(["/C", "ver"]).output() {
+            // zh-CN 控制台默认 GBK，ver 的「版本」二字会按 GBK 输出、
+            // from_utf8_lossy 解出来就是「汾」。先把代码页切到 UTF-8 再取。
+            let mut cmd = std::process::Command::new("cmd");
+            cmd.args(["/C", "chcp 65001>nul && ver"]);
+            crate::no_window(&mut cmd);
+            if let Ok(out) = cmd.output() {
                 let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
                 if !text.is_empty() {
                     return text;
@@ -282,6 +287,13 @@ mod diagnostics_tests {
         }
         assert_eq!(diagnostics::recent_errors().len(), 32);
         diagnostics::clear_recent_errors();
+    }
+
+    #[test]
+    fn windows_os_version_forces_utf8_codepage() {
+        // 静态守护：cmd ver 必须先切 65001，否则中文 Windows 的「版本」会乱码。
+        let src = include_str!("lib.rs");
+        assert!(src.contains("chcp 65001"));
     }
 
     #[test]

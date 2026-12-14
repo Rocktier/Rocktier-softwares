@@ -181,12 +181,14 @@ export default function App() {
   // Kept local to App.tsx (the app's only comparison entry) instead of a new
   // component file to avoid touching other task areas.
   const [compareSrc, setCompareSrc] = useState<string | null>(null);
+  const [compareSrcUrl, setCompareSrcUrl] = useState<string | null>(null);
   const [compareOut, setCompareOut] = useState<string | null>(null);
   const [compareOutUrl, setCompareOutUrl] = useState<string | null>(null);
   const [compareSplit, setCompareSplit] = useState(50);
 
   const openCompare = useCallback((srcPath: string, outPath: string) => {
     setCompareSrc(srcPath);
+    setCompareSrcUrl(null);
     setCompareOut(outPath);
     setCompareSplit(50);
   }, []);
@@ -194,6 +196,15 @@ export default function App() {
     setCompareSrc(null);
     setCompareOut(null);
   }, []);
+
+  useEffect(() => {
+    if (!compareSrc) return;
+    let cancelled = false;
+    invoke<string>("generate_thumbnail", { path: compareSrc, size: 1600 })
+      .then((url) => { if (!cancelled) setCompareSrcUrl(url); })
+      .catch(() => { if (!cancelled) setCompareSrcUrl(null); });
+    return () => { cancelled = true; };
+  }, [compareSrc]);
 
   useEffect(() => {
     if (!compareOut) return;
@@ -943,7 +954,7 @@ export default function App() {
                       <button
                         type="button"
                         className="compare-btn"
-                        title="Before / After"
+                        title={t("之前 / 之后", "Before / After")}
                         onClick={() => openCompare(f.path, r!.outputPath)}
                       >
                         ↔
@@ -1281,22 +1292,22 @@ export default function App() {
         <div className="cmp-overlay" role="dialog" aria-modal="true" onClick={closeCompare}>
           <div className="cmp-frame" onClick={(e) => e.stopPropagation()}>
             <div className="cmp-canvas">
-              <img className="cmp-img" src={compareSrc} alt="" />
+              <img className="cmp-img" src={compareSrcUrl || ""} alt="" />
               <img
                 className="cmp-img"
                 src={compareOutUrl || ""}
                 alt=""
                 style={{ clipPath: `inset(0 0 0 ${compareSplit}%)` }}
               />
-              <span className="cmp-label cmp-label-left">Before</span>
-              <span className="cmp-label cmp-label-right">After</span>
+              <span className="cmp-label cmp-label-left">{t("之前", "Before")}</span>
+              <span className="cmp-label cmp-label-right">{t("之后", "After")}</span>
               <input
                 className="cmp-range"
                 type="range"
                 min={0}
                 max={100}
                 value={compareSplit}
-                aria-label="Before / After split"
+                aria-label={t("之前 / 之后对比", "Before / After split")}
                 onClick={(e) => e.stopPropagation()}
                 onChange={(e) => setCompareSplit(Number(e.target.value))}
               />

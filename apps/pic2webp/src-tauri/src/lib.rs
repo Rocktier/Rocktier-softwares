@@ -1870,6 +1870,13 @@ pub fn run() {
                 }
                 return;
             }
+            // Windows Minimize 用自定义项：预置项在 Windows 会渲染出无效的 Ctrl+M
+            if event.id().0.as_str() == "win-minimize" {
+                if let Some(win) = app.webview_windows().values().next().cloned() {
+                    let _ = win.minimize();
+                }
+                return;
+            }
             let _ = app.emit("menu-action", event.id().0.clone());
         })
         .plugin(tauri_plugin_dialog::init())

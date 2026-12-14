@@ -229,4 +229,26 @@ export function findUnlocalizedPredefined(familyRoot) {
   return hits;
 }
 
+
+/* 第四道判据：Windows 上 Minimize 不能走预定义项。
+   Tauri 的 PredefinedMenuItem::minimize 在 Windows 会渲染 macOS 习惯的 Ctrl+M
+   加速键文案，按键却无效（阶段 347 八款实测）。Windows 必须用自定义
+   win-minimize 项，只有非 Windows 分支才允许预定义 minimize。 */
+export function findWindowsPredefinedMinimize(familyRoot) {
+  const hits = [];
+  for (const { label, root } of findProducts(familyRoot)) {
+    for (const { f, s } of readAll(filesUnder(join(root, "src-tauri"), ".rs"))) {
+      const lines = s.split("\n");
+      lines.forEach((line, i) => {
+        if (/^\s*\/\//.test(line)) return;
+        if (!/PredefinedMenuItem::minimize\(/.test(line)) return;
+        const prev = lines.slice(Math.max(0, i - 2), i).join("\n");
+        if (/cfg\(not\(target_os\s*=\s*"windows"\)\)/.test(prev)) return;
+        hits.push({ product: label, file: f, line: i + 1, text: line.trim().slice(0, 120) });
+      });
+    }
+  }
+  return hits;
+}
+
 export { findProducts, filesUnder, menuItemIds, rustDispatch, frontendCases, PREDEFINED_NEED_TEXT };

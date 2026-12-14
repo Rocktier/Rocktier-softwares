@@ -311,6 +311,9 @@ pub fn build_app_menu(app: &AppHandle, lang: &str) -> Result<(), String> {
     .map_err(|e| e.to_string())?;
 
     // ---- Window menu ----
+    #[cfg(target_os = "windows")]
+    let minimize = MenuItem::with_id(app, "win-minimize", ml.minimize, true, None::<&str>).map_err(|e| e.to_string())?;
+    #[cfg(not(target_os = "windows"))]
     let minimize = PredefinedMenuItem::minimize(app, Some(ml.minimize)).map_err(|e| e.to_string())?;
     // macOS：原生全屏（有效）。Windows：muda 的 fullscreen 落进 `_ => {}` 点了
     // 无反应，改用自定义项，由 handle_menu_event 调 set_fullscreen 真全屏。
@@ -426,6 +429,12 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) {
         "win-fullscreen" => {
             if let Some(win) = app.webview_windows().values().next().cloned() {
                 let _ = win.set_fullscreen(!win.is_fullscreen().unwrap_or(false));
+            }
+        }
+        // Windows Minimize 用自定义项：预置项在 Windows 会渲染出无效的 Ctrl+M
+        "win-minimize" => {
+            if let Some(win) = app.webview_windows().values().next().cloned() {
+                let _ = win.minimize();
             }
         }
         "help_website" => open_extern(app, "https://rocktier.com"),

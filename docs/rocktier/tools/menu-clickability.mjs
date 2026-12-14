@@ -10,7 +10,7 @@
 
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { runMenuCheck, findBareAmpersand, findUnlocalizedPredefined } from "./menu-clickability-lib.mjs";
+import { runMenuCheck, findBareAmpersand, findUnlocalizedPredefined, findWindowsPredefinedMinimize } from "./menu-clickability-lib.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const VERBOSE = process.argv.includes("--verbose");
@@ -66,4 +66,15 @@ if (unpre.length) {
   console.log("");
 }
 
-process.exit(m.deadAll === 0 && amp.length === 0 && unpre.length === 0 ? 0 : 1);
+/* 第四道判据：Windows Minimize 不得使用预定义项（会渲染无效的 Ctrl+M）。 */
+const ctrlM = findWindowsPredefinedMinimize(ROOT);
+if (ctrlM.length) {
+  console.log(`  ❌ ${ctrlM.length} 处 Minimize 仍走预定义项（Windows 会渲染无效 Ctrl+M）：`);
+  for (const h of ctrlM) console.log(`     ${h.product}  ${h.file.split("/apps/").pop()}:${h.line}  ${h.text}`);
+  console.log("");
+} else {
+  console.log("  ✅ Windows Minimize 全部使用自定义项");
+  console.log("");
+}
+
+process.exit(m.deadAll === 0 && amp.length === 0 && unpre.length === 0 && ctrlM.length === 0 ? 0 : 1);
