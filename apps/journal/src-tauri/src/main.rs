@@ -38,6 +38,8 @@ fn main() {
                 license_gate::init_license_dir(dir);
             }
             license_gate::init_app_handle(app.handle().clone());
+            // MAS 渠道启动时预热 StoreKit 授权缓存（直发/商店渠道内部会自行跳过）。
+            rocktier_journal_lib::license::warm_mas_cache();
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -60,6 +62,8 @@ fn main() {
             vault::export_vault,
             vault::restore_vault,
             license_gate::license_status,
+            license_gate::mas_purchase,
+            license_gate::mas_restore,
             license_gate::report_machine_fingerprint,
             license_gate::store_receipt,
             license_gate::clear_receipt,

@@ -16,6 +16,8 @@ tauri-build = { version = "2", features = [] }
 # 家族共享 crate（试用地基 / 机器指纹）。8 款原先各抄一份 520 行，
 # 2026-12-04 抽为 crates/rocktier-core：编译期只有一份，改一处即全家族生效。
 rocktier-core = { path = "../../../crates/rocktier-core" }
+# MAS 内购（StoreKit 2）；仅 --features mas 时编译 Swift shim
+rocktier-storekit = { path = "../../../crates/rocktier-storekit" }
 tauri = { version = "2", features = [] }
 tauri-plugin-fs = "2"
 tauri-plugin-dialog = "2"
@@ -49,3 +51,4 @@ base64 = "0.22"
 [features]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
+mas = ["rocktier-storekit/storekit"]

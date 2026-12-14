@@ -24,6 +24,34 @@ use std::path::{Path, PathBuf};
 /// 试用天数。与 `terms.html` 对公众承诺的 7 天一致（改动须同步条款）。
 pub const TRIAL_DAYS: i64 = 7;
 
+/// Mac App Store 轨的试用天数。商店侧没有「免费试用」，改由应用内计时：
+/// 免费下载后全功能 3 天，到期锁写操作并引导内购解锁（与已上架五款一致）。
+pub const MAS_TRIAL_DAYS: i64 = 3;
+
+/// 本应用在 App Store Connect 注册的非消耗型商品 ID（与官网同价）。
+pub const MAS_PRODUCT_ID: &str = "com.rocktier.journal.unlock";
+
+/// MAS 授权缓存里是否已解锁（只读缓存，查询在启动预热与购买/恢复后）。
+pub fn mas_unlocked() -> bool {
+    rocktier_storekit::cached_unlocked().unwrap_or(false)
+}
+
+/// 启动时预热 MAS 授权缓存；非 mas 渠道无动作。
+pub fn warm_mas_cache() {
+    if channel() == "mas" && rocktier_storekit::AVAILABLE {
+        let _ = rocktier_storekit::refresh(MAS_PRODUCT_ID);
+    }
+}
+
+/// 本渠道的试用天数：MAS 3 天，其余 7 天。
+pub fn trial_days() -> i64 {
+    if channel() == "mas" {
+        MAS_TRIAL_DAYS
+    } else {
+        TRIAL_DAYS
+    }
+}
+
 /// 是否真的拦截写操作（本模块的总开关）。
 ///
 /// 注意它**不单独决定**是否拦截 —— 还要看 `enforced()`：渠道必须是直链版、
@@ -56,10 +84,10 @@ pub const ENFORCE: bool = true;
 /// 用函数而不是 `const`：Rust 不允许在常量里对 `str` 做匹配（`cannot match on str
 /// in constants`），而 `option_env!` 的取值本就不必在编译期完成比较。
 pub fn channel() -> &'static str {
-    if option_env!("ROCKTIER_CHANNEL") == Some("store") {
-        "store"
-    } else {
-        "direct"
+    match option_env!("ROCKTIER_CHANNEL") {
+        Some("store") => "store",
+        Some("mas") => "mas",
+        _ => "direct",
     }
 }
 
@@ -72,7 +100,15 @@ pub fn channel() -> &'static str {
 ///
 /// 任一不满足都放行：方向刻意选**失败安全**（宁可不拦，不可锁人）。
 pub fn enforced() -> bool {
-    ENFORCE && channel() == "direct" && !PUBLIC_KEY_B64.trim().is_empty()
+    if !ENFORCE {
+        return false;
+    }
+    match channel() {
+        "direct" => !PUBLIC_KEY_B64.trim().is_empty(),
+        // MAS：必须真的链接了 StoreKit shim，缺 shim 时到期后既买不了解锁也关不掉。
+        "mas" => rocktier_storekit::AVAILABLE,
+        _ => false,
+    }
 }
 
 /// 服务端签名公钥（Ed25519，base64）。与 `rocktier.com` 环境变量 `LICENSE_PUBLIC_KEY`
@@ -155,8 +191,9 @@ pub fn status_from(started_at: Option<i64>, receipt: Option<&Receipt>, now: i64)
     match started_at {
         Some(start) => {
             let used = elapsed_days(start, now);
-            if used < TRIAL_DAYS {
-                Status::Trialing { days_left: (TRIAL_DAYS - used).max(0) }
+            let days = trial_days();
+            if used < days {
+                Status::Trialing { days_left: (days - used).max(0) }
             } else {
                 Status::Expired
             }
