@@ -3309,6 +3309,7 @@ dependencies = [
  "pbkdf2 0.12.2",
  "rand",
  "rocktier-core",
+ "rocktier-storekit",
  "serde",
  "serde_json",
  "sha2",
@@ -3325,6 +3326,10 @@ dependencies = [
  "zeroize",
  "zip 0.6.6",
 ]
+
+[[package]]
+name = "rocktier-storekit"
+version = "0.1.0"
 
 [[package]]
 name = "rustc-hash"
