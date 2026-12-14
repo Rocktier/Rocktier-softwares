@@ -20,6 +20,16 @@ export async function licenseStatus(): Promise<LicenseInfo> {
   return invoke<LicenseInfo>("license_status");
 }
 
+/** MAS：发起内购（StoreKit 系统面板）。 */
+export async function masPurchase(): Promise<LicenseInfo> {
+  return invoke<LicenseInfo>("mas_purchase");
+}
+
+/** MAS：恢复购买（换机 / 重装后重新同步 entitlements）。 */
+export async function masRestore(): Promise<LicenseInfo> {
+  return invoke<LicenseInfo>("mas_restore");
+}
+
 /**
  * Hands the server-signed receipt to Rust, which verifies it against the built-in
  * public key and stores it. The check has to happen there: the frontend only has

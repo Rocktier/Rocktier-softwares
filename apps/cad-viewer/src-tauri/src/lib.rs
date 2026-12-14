@@ -140,6 +140,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(OpenedFiles::default())
         .setup(|app| {
+            // MAS 渠道预热 StoreKit 授权缓存（其余渠道自行跳过）。
+            crate::license::warm_mas_cache();
             // tao#1235：把冷启动队列里的图纸搬进托管状态（此刻窗口与
             // 前端尚未就绪，前端挂载后会通过 opened_files 命令拉走）。
             let mut queued: Vec<String> = PENDING_OPEN
@@ -171,6 +173,8 @@ pub fn run() {
             commands::open_url,
             commands::save_export,
             commands::license_status,
+            commands::mas_purchase,
+            commands::mas_restore,
             commands::report_machine_fingerprint,
             commands::store_receipt,
             commands::clear_receipt,

@@ -2,7 +2,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import { app } from "../lib/state.svelte";
   import { t } from "../lib/i18n.svelte";
-  import { activate, BUY_URL, refreshLicense, type LicenseInfo } from "../lib/license";
+  import { activate, BUY_URL, masPurchase, masRestore, refreshLicense, type LicenseInfo } from "../lib/license";
   import { classifyActivateError, licenseState, type ActivateErrorCode } from "../family-core";
 
   /** 行内双语（本产品惯例：zh / en 同行成对，见 EmptyState 与 family-check 的 NA 备注）。 */
@@ -12,6 +12,7 @@
   let busy = $state(false);
   /* 存语义码而不是译好的句子：切语言时错误提示要跟着变，存文本会留在旧语言。 */
   let error = $state<ActivateErrorCode | null>(null);
+  let masError = $state<"pending" | "failed" | null>(null);
 
   /**
    * 激活失败的五段双语文案。本款不引 i18n 字典（惯例见 L 的定义），所以文案就地写；
@@ -68,6 +69,22 @@
       invoke("open_url", { url: BUY_URL }).catch(() => {});
     } else {
       window.open(BUY_URL, "_blank", "noopener");
+    }
+  }
+
+  /** MAS：购买 / 恢复走 StoreKit，成功后立即刷新授权态。 */
+  async function runMas(action: () => Promise<LicenseInfo>) {
+    busy = true;
+    masError = null;
+    try {
+      await action();
+      refreshLicense();
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      if (message.includes("PURCHASE_PENDING")) masError = "pending";
+      else if (!message.includes("PURCHASE_CANCELLED")) masError = "failed";
+    } finally {
+      busy = false;
     }
   }
 
@@ -147,6 +164,23 @@
         <p class="license-note">
           {L("此构建尚未配置验签公钥，暂时无法激活。请写信到 hello@rocktier.com。", "This build cannot activate a code yet — it carries no verification key. Please write to hello@rocktier.com.")}
         </p>
+      {:else if app.license?.channel === "mas"}
+        <p class="license-note">
+          {L("此副本购自 App Store。一次买断、无订阅；用你的 Apple 账户登录的每台 Mac 都会解锁导出。", "This copy came from the App Store. One-time purchase, no subscription; every Mac signed in with your Apple account unlocks exporting.")}
+        </p>
+        {#if masError === "pending"}
+          <p class="license-error" role="alert">{L("等待批准。批准后重新打开此窗口即可自动解锁。", "Waiting for approval. Reopen this window after it is approved to unlock automatically.")}</p>
+        {:else if masError === "failed"}
+          <p class="license-error" role="alert">{L("购买未完成。请重试，或使用“恢复购买”。", "The purchase did not complete. Please try again, or use “Restore purchase”.")}</p>
+        {/if}
+        <div class="license-actions">
+          <button class="btn ghosty" disabled={busy} onclick={() => void runMas(masRestore)}>
+            {L("恢复购买", "Restore purchase")}
+          </button>
+          <button class="btn" disabled={busy} onclick={() => void runMas(masPurchase)}>
+            {busy ? L("正在打开 App Store…", "Opening the App Store…") : L("购买 — $14.99", "Buy — $14.99")}
+          </button>
+        </div>
       {:else if app.license?.channel === "store"}
         <!-- 商店版：说明授权由商店负责，并指向商店页面，不提供任何站外购买入口。 -->
         <p class="license-note">

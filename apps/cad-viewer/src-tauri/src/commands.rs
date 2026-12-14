@@ -152,6 +152,35 @@ pub async fn license_status() -> Result<LicenseInfo, String> {
     Ok(license_info())
 }
 
+/// MAS：发起内购（StoreKit 系统面板）。
+#[tauri::command]
+pub async fn mas_purchase() -> Result<LicenseInfo, String> {
+    let pid = crate::license::MAS_PRODUCT_ID;
+    let outcome = tauri::async_runtime::spawn_blocking(move || rocktier_storekit::purchase(pid))
+        .await
+        .map_err(|e| e.to_string())??;
+    match outcome {
+        rocktier_storekit::PurchaseOutcome::Purchased => {
+            let pid = crate::license::MAS_PRODUCT_ID;
+            let _ = tauri::async_runtime::spawn_blocking(move || rocktier_storekit::refresh(pid)).await;
+            Ok(license_info())
+        }
+        rocktier_storekit::PurchaseOutcome::Cancelled => Err("PURCHASE_CANCELLED".to_string()),
+        rocktier_storekit::PurchaseOutcome::Pending => Err("PURCHASE_PENDING".to_string()),
+    }
+}
+
+/// MAS：恢复购买。
+#[tauri::command]
+pub async fn mas_restore() -> Result<LicenseInfo, String> {
+    tauri::async_runtime::spawn_blocking(rocktier_storekit::restore)
+        .await
+        .map_err(|e| e.to_string())??;
+    let pid = crate::license::MAS_PRODUCT_ID;
+    let _ = tauri::async_runtime::spawn_blocking(move || rocktier_storekit::refresh(pid)).await;
+    Ok(license_info())
+}
+
 /// 保存服务端签出的回执并立即验签。
 ///
 /// 联网换回执的那一步在**前端**做（`fetch` 到 rocktier.com/api/activate），
