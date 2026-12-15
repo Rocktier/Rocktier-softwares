@@ -1,0 +1,1039 @@
+//! Rocktier Table Tauri 壳层：会话管理、后台索引、命令与菜单、授权接线。
+//! 纯解析/索引/导出逻辑在 `engine.rs`，授权验签在 `license.rs`。
+
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, RwLock};
+use std::time::{Duration, Instant};
+
+use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::{Emitter, Manager};
+use tauri_plugin_opener::OpenerExt;
+
+pub mod engine;
+pub mod license;
+pub use rocktier_core::trial;
+
+/// 与 `tauri.conf.json` 的 `identifier` 逐字一致；试用副存储按它分命名空间。
+pub const APP_KEY: &str = "Rocktier.RocktierTable";
+
+/* ── 授权：试用与回执 ─────────────────────────────────────────────── */
+
+static LICENSE_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+pub fn init_license_dir(dir: PathBuf) {
+    let _ = LICENSE_DIR.set(dir);
+}
+
+static APP_HANDLE: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+
+pub fn init_app_handle(app: tauri::AppHandle) {
+    let _ = APP_HANDLE.set(app);
+}
+
+fn now_secs() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+fn current_license() -> crate::license::Status {
+    let Some(dir) = LICENSE_DIR.get() else {
+        return crate::license::Status::Trialing { days_left: crate::license::TRIAL_DAYS };
+    };
+    let now = now_secs();
+    let started = crate::trial::ensure_started(
+        dir,
+        crate::APP_KEY,
+        now,
+        &crate::trial::machine_fingerprint(),
+    );
+    let receipt = crate::license::read_valid_receipt(dir, crate::license::PUBLIC_KEY_B64)
+        .filter(crate::license::accepts);
+    crate::license::status_from(Some(started), receipt.as_ref(), now)
+}
+
+/// 是否解锁 Pro（全量索引/导出）。预览与预览导出始终免费。
+fn full_access() -> bool {
+    current_license().allows_write(crate::license::enforced())
+}
+
+/// 全量导出闸门：失败时发 `license-expired` 并返回固定错误码。
+fn ensure_pro_allowed() -> Result<(), String> {
+    if full_access() {
+        return Ok(());
+    }
+    if let Some(app) = APP_HANDLE.get() {
+        let _ = app.emit("license-expired", ());
+    }
+    rocktier_core::diagnostics::record_error("LICENSE_EXPIRED", "table export blocked by licence gate");
+    Err("LICENSE_EXPIRED".to_string())
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LicenseInfo {
+    pub status: String,
+    pub days_left: i64,
+    pub product: Option<String>,
+    pub txn: Option<String>,
+    pub enforcing: bool,
+    pub channel: String,
+    pub activation_configured: bool,
+}
+
+fn receipt_txn() -> Option<String> {
+    let dir = LICENSE_DIR.get()?;
+    crate::license::read_valid_receipt(dir, crate::license::PUBLIC_KEY_B64).map(|r| r.txn)
+}
+
+fn license_info() -> LicenseInfo {
+    let status = current_license();
+    let txn = receipt_txn();
+    LicenseInfo {
+        status: status.as_str().to_string(),
+        days_left: match &status {
+            crate::license::Status::Trialing { days_left } => *days_left,
+            _ => 0,
+        },
+        product: match &status {
+            crate::license::Status::Licensed { product } => Some(product.clone()),
+            _ => None,
+        },
+        txn,
+        enforcing: crate::license::enforced(),
+        channel: crate::license::channel().to_string(),
+        activation_configured: !crate::license::PUBLIC_KEY_B64.trim().is_empty(),
+    }
+}
+
+/// `#[tauri::command]` 命令一律不加 `pub`（避免宏提升到 crate 根与本地定义撞名 E0255）。
+#[tauri::command]
+async fn mas_purchase() -> Result<LicenseInfo, String> {
+    let pid = crate::license::MAS_PRODUCT_ID;
+    let outcome = tauri::async_runtime::spawn_blocking(move || rocktier_storekit::purchase(pid))
+        .await
+        .map_err(|e| e.to_string())??;
+    match outcome {
+        rocktier_storekit::PurchaseOutcome::Purchased => {
+            let pid = crate::license::MAS_PRODUCT_ID;
+            let _ = tauri::async_runtime::spawn_blocking(move || rocktier_storekit::refresh(pid)).await;
+            Ok(license_info())
+        }
+        rocktier_storekit::PurchaseOutcome::Cancelled => Err("PURCHASE_CANCELLED".to_string()),
+        rocktier_storekit::PurchaseOutcome::Pending => Err("PURCHASE_PENDING".to_string()),
+    }
+}
+
+#[tauri::command]
+async fn mas_restore() -> Result<LicenseInfo, String> {
+    tauri::async_runtime::spawn_blocking(rocktier_storekit::restore)
+        .await
+        .map_err(|e| e.to_string())??;
+    let pid = crate::license::MAS_PRODUCT_ID;
+    let _ = tauri::async_runtime::spawn_blocking(move || rocktier_storekit::refresh(pid)).await;
+    Ok(license_info())
+}
+
+#[tauri::command]
+async fn license_status() -> Result<LicenseInfo, String> {
+    Ok(license_info())
+}
+
+#[tauri::command]
+fn report_machine_fingerprint() -> String {
+    crate::trial::machine_fingerprint()
+}
+
+#[tauri::command]
+async fn store_receipt(signed: String) -> Result<LicenseInfo, String> {
+    let dir = LICENSE_DIR
+        .get()
+        .ok_or_else(|| "no app data directory".to_string())?;
+    let trimmed = signed.trim();
+    let receipt = crate::license::verify_receipt(trimmed, crate::license::PUBLIC_KEY_B64)?;
+    if !crate::license::accepts(&receipt) {
+        return Err("LICENSE_WRONG_PRODUCT".to_string());
+    }
+    crate::license::save_receipt(dir, trimmed)?;
+    Ok(license_info())
+}
+
+#[tauri::command]
+fn clear_receipt() -> Result<(), String> {
+    let dir = LICENSE_DIR
+        .get()
+        .ok_or_else(|| "no app data directory".to_string())?;
+    let p = dir.join("receipt.txt");
+    if p.exists() {
+        std::fs::remove_file(&p).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/* ── 会话与索引 ───────────────────────────────────────────────────── */
+
+struct Session {
+    job: u64,
+    origin: Option<PathBuf>,
+    name: String,
+    is_sample: bool,
+    source: engine::Source,
+    index: RwLock<engine::IndexState>,
+    scan_cancel: AtomicBool,
+    search_cancel: AtomicBool,
+    search_gen: AtomicU64,
+    scanned_offset: AtomicU64,
+}
+
+struct AppState {
+    session: Mutex<Option<Arc<Session>>>,
+    next_job: AtomicU64,
+    cache_dir: PathBuf,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SessionInfo {
+    job: u64,
+    name: String,
+    path: Option<String>,
+    is_sample: bool,
+    size: u64,
+    encoding: String,
+    delimiter: String,
+    columns: usize,
+    header: Vec<String>,
+    total_rows: u64,
+    complete: bool,
+    capped: bool,
+    warnings: u64,
+    full_access: bool,
+    preview_limit: u64,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RowsPage {
+    start: u64,
+    rows: Vec<Vec<String>>,
+    total_rows: u64,
+    columns: usize,
+    complete: bool,
+    capped: bool,
+}
+
+#[derive(serde::Serialize)]
+struct OpenResult {
+    info: SessionInfo,
+    rows: RowsPage,
+}
+
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct IndexProgress {
+    job: u64,
+    indexed_bytes: u64,
+    total_bytes: u64,
+    percent: u32,
+    total_rows: u64,
+    columns: usize,
+    warnings: u64,
+    complete: bool,
+    capped: bool,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SearchResult {
+    hits: Vec<engine::SearchHit>,
+    cancelled: bool,
+    scanned_rows: u64,
+    complete: bool,
+}
+
+fn delimiter_from_str(s: &str) -> Result<u8, String> {
+    match s {
+        "," => Ok(b','),
+        "\t" => Ok(b'\t'),
+        ";" => Ok(b';'),
+        "|" => Ok(b'|'),
+        _ => Err("INVALID_DELIMITER".to_string()),
+    }
+}
+
+fn parse_delimiter_opt(d: Option<&str>) -> Result<Option<u8>, String> {
+    match d {
+        None => Ok(None),
+        Some(s) => delimiter_from_str(s).map(Some),
+    }
+}
+
+fn delimiter_str(b: u8) -> String {
+    (b as char).to_string()
+}
+
+fn current_session(state: &AppState) -> Result<Arc<Session>, String> {
+    state
+        .session
+        .lock()
+        .map_err(|_| "NO_SESSION".to_string())?
+        .clone()
+        .ok_or_else(|| "NO_SESSION".to_string())
+}
+
+fn session_info(session: &Session) -> SessionInfo {
+    let idx = session.index.read().unwrap_or_else(|e| e.into_inner());
+    SessionInfo {
+        job: session.job,
+        name: session.name.clone(),
+        path: session.origin.as_ref().map(|p| p.to_string_lossy().into_owned()),
+        is_sample: session.is_sample,
+        size: session.source.size,
+        encoding: session.source.encoding.clone(),
+        delimiter: delimiter_str(session.source.delimiter),
+        columns: idx.columns,
+        header: idx.header.clone(),
+        total_rows: idx.total_rows,
+        complete: idx.complete,
+        capped: idx.capped,
+        warnings: idx.warnings,
+        full_access: full_access(),
+        preview_limit: engine::FREE_ROW_LIMIT,
+    }
+}
+
+fn rows_page(session: &Session, start: u64, count: usize) -> RowsPage {
+    let idx = session.index.read().unwrap_or_else(|e| e.into_inner());
+    let start = start.min(idx.total_rows);
+    let rows = engine::get_rows(
+        session.source.data(),
+        &idx,
+        session.source.delimiter,
+        start,
+        count,
+    );
+    RowsPage {
+        start,
+        rows,
+        total_rows: idx.total_rows,
+        columns: idx.columns,
+        complete: idx.complete,
+        capped: idx.capped,
+    }
+}
+
+fn open_result(session: &Session) -> OpenResult {
+    OpenResult {
+        info: session_info(session),
+        rows: rows_page(session, 0, 200),
+    }
+}
+
+fn emit_progress(app: &tauri::AppHandle, session: &Session) {
+    let idx = session.index.read().unwrap_or_else(|e| e.into_inner());
+    let total_bytes = session.source.data().len() as u64;
+    let raw_indexed = session.scanned_offset.load(Ordering::Relaxed).min(total_bytes);
+    let indexed_bytes = if idx.complete || idx.capped { total_bytes } else { raw_indexed };
+    let percent = if total_bytes == 0 {
+        100
+    } else {
+        ((indexed_bytes as u128 * 100 / total_bytes as u128) as u32).min(100)
+    };
+    let payload = IndexProgress {
+        job: session.job,
+        indexed_bytes,
+        total_bytes,
+        percent,
+        total_rows: idx.total_rows,
+        columns: idx.columns,
+        warnings: idx.warnings,
+        complete: idx.complete,
+        capped: idx.capped,
+    };
+    let _ = app.emit("index-progress", payload);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn install_session(
+    app: &tauri::AppHandle,
+    state: &AppState,
+    job: u64,
+    origin: Option<PathBuf>,
+    name: String,
+    is_sample: bool,
+    source: engine::Source,
+    seed: engine::Seed,
+) -> Result<Arc<Session>, String> {
+    let header_len = seed.header.len();
+    let limit = if full_access() { None } else { Some(engine::FREE_ROW_LIMIT) };
+    let resume_offset = seed.resume_offset;
+    let resume_row = seed.resume_row;
+    let start_columns = seed.columns;
+    let start_warnings = seed.warnings;
+    let needs_scan = !seed.complete && !seed.capped;
+    let index = engine::IndexState {
+        header: seed.header,
+        anchors: seed.anchors,
+        total_rows: seed.total_rows,
+        columns: seed.columns,
+        warnings: seed.warnings,
+        complete: seed.complete,
+        capped: seed.capped,
+        data_offset: seed.data_offset,
+    };
+    let session = Arc::new(Session {
+        job,
+        origin,
+        name,
+        is_sample,
+        source,
+        index: RwLock::new(index),
+        scan_cancel: AtomicBool::new(false),
+        search_cancel: AtomicBool::new(false),
+        search_gen: AtomicU64::new(0),
+        scanned_offset: AtomicU64::new(resume_offset as u64),
+    });
+
+    {
+        let mut guard = state.session.lock().map_err(|_| "NO_SESSION".to_string())?;
+        if let Some(old) = guard.take() {
+            old.scan_cancel.store(true, Ordering::SeqCst);
+            old.search_cancel.store(true, Ordering::SeqCst);
+            old.search_gen.fetch_add(1, Ordering::SeqCst);
+        }
+        *guard = Some(session.clone());
+    }
+
+    if needs_scan {
+        let s = session.clone();
+        let handle = app.clone();
+        std::thread::spawn(move || {
+            let mut off = resume_offset;
+            let mut row = resume_row;
+            let mut cols = start_columns;
+            let mut warns = start_warnings;
+            let mut last_emit = Instant::now() - Duration::from_millis(200);
+            loop {
+                if s.scan_cancel.load(Ordering::Relaxed) {
+                    return;
+                }
+                let (chunk, anchors) = {
+                    let data = s.source.data();
+                    engine::scan_chunk(
+                        data,
+                        s.source.delimiter,
+                        header_len,
+                        limit,
+                        off,
+                        row,
+                        cols,
+                        warns,
+                        512 * 1024,
+                    )
+                };
+                off = chunk.next_offset;
+                row = chunk.total_rows;
+                cols = chunk.columns;
+                warns = chunk.warnings;
+                let done = chunk.complete || chunk.capped;
+                {
+                    let mut idx = s.index.write().unwrap_or_else(|e| e.into_inner());
+                    if !anchors.is_empty() {
+                        idx.anchors.extend(anchors);
+                    }
+                    idx.total_rows = row;
+                    idx.columns = cols;
+                    idx.warnings = warns;
+                    idx.complete = chunk.complete;
+                    idx.capped = chunk.capped;
+                }
+                s.scanned_offset.store(off as u64, Ordering::Relaxed);
+                if done || last_emit.elapsed() >= Duration::from_millis(100) {
+                    emit_progress(&handle, &s);
+                    last_emit = Instant::now();
+                }
+                if done {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        });
+    }
+    Ok(session)
+}
+
+fn blocked_format(path: &Path) -> bool {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    matches!(
+        ext.as_str(),
+        "xlsx" | "xls" | "xlsb" | "ods" | "json" | "jsonl"
+    )
+}
+
+#[tauri::command]
+async fn open_file(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+    path: String,
+) -> Result<OpenResult, String> {
+    let p = PathBuf::from(&path);
+    if blocked_format(&p) {
+        return Err("FORMAT_NOT_YET_SUPPORTED".to_string());
+    }
+    let name = p
+        .file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| path.clone());
+    let job = state.next_job.fetch_add(1, Ordering::SeqCst) + 1;
+    let cache_dir = state.cache_dir.clone();
+    let source_path = p.clone();
+    let (source, seed) = tauri::async_runtime::spawn_blocking(
+        move || -> Result<(engine::Source, engine::Seed), String> {
+            let source = engine::prepare_source(&source_path, None, None, &cache_dir, job)?;
+            let limit = if full_access() { None } else { Some(engine::FREE_ROW_LIMIT) };
+            let seed = engine::build_seed(source.data(), source.delimiter, limit)?;
+            Ok((source, seed))
+        },
+    )
+    .await
+    .map_err(|e| e.to_string())??;
+    let session = install_session(&app, state.inner(), job, Some(p), name, false, source, seed)?;
+    Ok(open_result(&session))
+}
+
+#[tauri::command]
+async fn open_sample(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+) -> Result<OpenResult, String> {
+    let job = state.next_job.fetch_add(1, Ordering::SeqCst) + 1;
+    let (source, seed) = tauri::async_runtime::spawn_blocking(
+        move || -> Result<(engine::Source, engine::Seed), String> {
+            let source = engine::Source::from_owned(
+                engine::sample_csv(engine::SAMPLE_ROWS),
+                "UTF-8",
+                b',',
+            );
+            let limit = if full_access() { None } else { Some(engine::FREE_ROW_LIMIT) };
+            let seed = engine::build_seed(source.data(), source.delimiter, limit)?;
+            Ok((source, seed))
+        },
+    )
+    .await
+    .map_err(|e| e.to_string())??;
+    let session = install_session(
+        &app,
+        state.inner(),
+        job,
+        None,
+        "orders-sample.csv".to_string(),
+        true,
+        source,
+        seed,
+    )?;
+    Ok(open_result(&session))
+}
+
+#[tauri::command]
+async fn reopen_session(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+    encoding: Option<String>,
+    delimiter: Option<String>,
+) -> Result<OpenResult, String> {
+    let old = current_session(state.inner())?;
+    let origin = old.origin.clone();
+    let name = old.name.clone();
+    let is_sample = old.is_sample;
+    drop(old);
+    let forced_enc = encoding.and_then(|e| {
+        let t = e.trim().to_string();
+        if t.is_empty() || t.eq_ignore_ascii_case("auto") {
+            None
+        } else {
+            Some(t)
+        }
+    });
+    let forced_delim = parse_delimiter_opt(delimiter.as_deref())?;
+    let job = state.next_job.fetch_add(1, Ordering::SeqCst) + 1;
+    let cache_dir = state.cache_dir.clone();
+
+    if let Some(path) = origin.clone() {
+        let p = path.clone();
+        let (source, seed) = tauri::async_runtime::spawn_blocking(
+            move || -> Result<(engine::Source, engine::Seed), String> {
+                let source = engine::prepare_source(
+                    &p,
+                    forced_enc.as_deref(),
+                    forced_delim,
+                    &cache_dir,
+                    job,
+                )?;
+                let limit = if full_access() { None } else { Some(engine::FREE_ROW_LIMIT) };
+                let seed = engine::build_seed(source.data(), source.delimiter, limit)?;
+                Ok((source, seed))
+            },
+        )
+        .await
+        .map_err(|e| e.to_string())??;
+        let session = install_session(&app, state.inner(), job, Some(path), name, false, source, seed)?;
+        Ok(open_result(&session))
+    } else {
+        let (source, seed) = tauri::async_runtime::spawn_blocking(
+            move || -> Result<(engine::Source, engine::Seed), String> {
+                let source = engine::Source::from_owned(
+                    engine::sample_csv(engine::SAMPLE_ROWS),
+                    "UTF-8",
+                    forced_delim.unwrap_or(b','),
+                );
+                let limit = if full_access() { None } else { Some(engine::FREE_ROW_LIMIT) };
+                let seed = engine::build_seed(source.data(), source.delimiter, limit)?;
+                Ok((source, seed))
+            },
+        )
+        .await
+        .map_err(|e| e.to_string())??;
+        let session = install_session(&app, state.inner(), job, None, name, is_sample, source, seed)?;
+        Ok(open_result(&session))
+    }
+}
+
+#[tauri::command]
+fn get_rows(
+    state: tauri::State<'_, AppState>,
+    start: u64,
+    count: usize,
+) -> Result<RowsPage, String> {
+    let session = current_session(state.inner())?;
+    Ok(rows_page(&session, start, count.min(2000)))
+}
+
+fn same_path(a: &Path, b: &Path) -> bool {
+    if let (Ok(ca), Ok(cb)) = (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        return ca == cb;
+    }
+    let parent_a = a.parent().and_then(|p| std::fs::canonicalize(p).ok());
+    let parent_b = b.parent().and_then(|p| std::fs::canonicalize(p).ok());
+    let name_a = a.file_name().map(|n| n.to_string_lossy().to_lowercase());
+    let name_b = b.file_name().map(|n| n.to_string_lossy().to_lowercase());
+    parent_a.is_some() && parent_a == parent_b && name_a.is_some() && name_a == name_b
+}
+
+#[tauri::command]
+async fn export_table(
+    state: tauri::State<'_, AppState>,
+    dest: String,
+    delimiter: String,
+    scope: String,
+    header: bool,
+    formula_guard: bool,
+) -> Result<engine::ExportResult, String> {
+    let out_delim = delimiter_from_str(&delimiter)?;
+    let session = current_session(state.inner())?;
+    let dest_path = PathBuf::from(&dest);
+    if let Some(origin) = &session.origin {
+        if same_path(origin, &dest_path) {
+            return Err("SAME_AS_SOURCE".to_string());
+        }
+    }
+    let row_limit = match scope.as_str() {
+        "preview" => Some(engine::FREE_ROW_LIMIT),
+        "all" => {
+            ensure_pro_allowed()?;
+            let (complete, capped) = {
+                let idx = session.index.read().unwrap_or_else(|e| e.into_inner());
+                (idx.complete, idx.capped)
+            };
+            if !complete {
+                return Err(if capped { "INDEX_LIMITED" } else { "INDEX_BUSY" }.to_string());
+            }
+            None
+        }
+        _ => return Err("INVALID_SCOPE".to_string()),
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let data = session.source.data();
+        engine::export_csv(
+            data,
+            session.source.delimiter,
+            &dest_path,
+            out_delim,
+            header,
+            row_limit,
+            formula_guard,
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn find_cells(
+    state: tauri::State<'_, AppState>,
+    query: String,
+    from_row: u64,
+    case_sensitive: bool,
+) -> Result<SearchResult, String> {
+    let session = current_session(state.inner())?;
+    let gen = session.search_gen.fetch_add(1, Ordering::SeqCst) + 1;
+    session.search_cancel.store(false, Ordering::SeqCst);
+    let s = session.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let idx = s.index.read().unwrap_or_else(|e| e.into_inner()).clone();
+        let outcome = engine::find_cells(
+            s.source.data(),
+            &idx,
+            s.source.delimiter,
+            &query,
+            from_row,
+            case_sensitive,
+            500,
+            &|| {
+                s.search_cancel.load(Ordering::Relaxed)
+                    || s.search_gen.load(Ordering::SeqCst) != gen
+            },
+        );
+        SearchResult {
+            hits: outcome.hits,
+            cancelled: outcome.cancelled,
+            scanned_rows: outcome.scanned_rows,
+            complete: outcome.complete,
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn cancel_search(state: tauri::State<'_, AppState>) -> Result<(), String> {
+    if let Ok(guard) = state.session.lock() {
+        if let Some(session) = guard.as_ref() {
+            session.search_cancel.store(true, Ordering::SeqCst);
+            session.search_gen.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+    Ok(())
+}
+
+/* ── 外部链接与菜单 ───────────────────────────────────────────────── */
+
+#[tauri::command]
+fn open_url(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    let allowed = url::Url::parse(&url).is_ok_and(|u| match u.scheme() {
+        "mailto" => true,
+        "https" => match u.host_str() {
+            Some("rocktier.com") | Some("www.rocktier.com") => true,
+            Some("github.com") => u.path().starts_with("/Rocktier/"),
+            _ => false,
+        },
+        _ => false,
+    });
+    if !allowed {
+        return Err("URL not allowed".to_string());
+    }
+    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+}
+
+#[cfg(target_os = "windows")]
+fn fullscreen_label(lang: &str) -> &'static str {
+    match lang.split(['-', '_']).next().unwrap_or("") {
+        "zh" => "切换全屏",
+        _ => "Toggle Full Screen",
+    }
+}
+
+struct MenuStrings {
+    app: &'static str,
+    file: &'static str,
+    edit: &'static str,
+    window: &'static str,
+    open: &'static str,
+    export: &'static str,
+    find: &'static str,
+    help: &'static str,
+    license: &'static str,
+    website: &'static str,
+    support: &'static str,
+    about: &'static str,
+    quit: &'static str,
+}
+
+impl MenuStrings {
+    fn for_lang(lang: &str) -> Self {
+        let code = lang.split(['-', '_']).next().unwrap_or("");
+        match code {
+            "zh" => Self {
+                app: "Rocktier Table",
+                file: "文件",
+                edit: "编辑",
+                window: "窗口",
+                open: "打开…",
+                export: "导出…",
+                find: "查找…",
+                help: "帮助",
+                license: "许可与激活…",
+                website: "访问 rocktier.com",
+                support: "获取支持",
+                about: "关于 Rocktier Table",
+                quit: "退出 Rocktier Table",
+            },
+            _ => Self {
+                app: "Rocktier Table",
+                file: "File",
+                edit: "Edit",
+                window: "Window",
+                open: "Open…",
+                export: "Export…",
+                find: "Find…",
+                help: "Help",
+                license: "License…",
+                website: "Visit rocktier.com",
+                support: "Get Support",
+                about: "About Rocktier Table",
+                quit: "Quit Rocktier Table",
+            },
+        }
+    }
+}
+
+#[tauri::command]
+fn build_menu(app: tauri::AppHandle, lang: String) -> Result<(), String> {
+    let m = MenuStrings::for_lang(&lang);
+    let ml = rocktier_core::menu_labels::MenuLabels::for_lang(&lang);
+
+    let open_i = MenuItem::with_id(&app, "open", m.open, true, Some("CmdOrCtrl+O"))
+        .map_err(|e| e.to_string())?;
+    let export_i = MenuItem::with_id(&app, "export", m.export, true, Some("CmdOrCtrl+E"))
+        .map_err(|e| e.to_string())?;
+    let find_i = MenuItem::with_id(&app, "find", m.find, true, Some("CmdOrCtrl+F"))
+        .map_err(|e| e.to_string())?;
+
+    let app_menu = Submenu::with_items(
+        &app,
+        m.app,
+        true,
+        &[
+            &PredefinedMenuItem::about(
+                &app,
+                Some(m.about),
+                Some(AboutMetadata {
+                    version: Some(env!("CARGO_PKG_VERSION").to_string()),
+                    copyright: Some("Copyright 2026 Rocktier".to_string()),
+                    ..Default::default()
+                }),
+            )
+            .map_err(|e| e.to_string())?,
+            &PredefinedMenuItem::separator(&app).map_err(|e| e.to_string())?,
+            #[cfg(target_os = "macos")]
+            &PredefinedMenuItem::hide(&app, Some(ml.hide)).map_err(|e| e.to_string())?,
+            #[cfg(target_os = "macos")]
+            &PredefinedMenuItem::hide_others(&app, Some(ml.hide_others)).map_err(|e| e.to_string())?,
+            #[cfg(target_os = "macos")]
+            &PredefinedMenuItem::show_all(&app, Some(ml.show_all)).map_err(|e| e.to_string())?,
+            &PredefinedMenuItem::separator(&app).map_err(|e| e.to_string())?,
+            &MenuItem::with_id(
+                &app,
+                "quit",
+                m.quit,
+                true,
+                rocktier_core::shortcuts::quit_accelerator(cfg!(target_os = "windows")),
+            )
+            .map_err(|e| e.to_string())?,
+        ],
+    )
+    .map_err(|e| e.to_string())?;
+
+    let file_menu = Submenu::with_items(
+        &app,
+        m.file,
+        true,
+        &[
+            &open_i,
+            &export_i,
+            &PredefinedMenuItem::separator(&app).map_err(|e| e.to_string())?,
+            &PredefinedMenuItem::close_window(&app, Some(ml.close_window))
+                .map_err(|e| e.to_string())?,
+        ],
+    )
+    .map_err(|e| e.to_string())?;
+
+    let edit_menu = Submenu::with_items(
+        &app,
+        m.edit,
+        true,
+        &[
+            &PredefinedMenuItem::undo(&app, Some(ml.undo)).map_err(|e| e.to_string())?,
+            &PredefinedMenuItem::redo(&app, Some(ml.redo)).map_err(|e| e.to_string())?,
+            &PredefinedMenuItem::separator(&app).map_err(|e| e.to_string())?,
+            &PredefinedMenuItem::cut(&app, Some(ml.cut)).map_err(|e| e.to_string())?,
+            &PredefinedMenuItem::copy(&app, Some(ml.copy)).map_err(|e| e.to_string())?,
+            &PredefinedMenuItem::paste(&app, Some(ml.paste)).map_err(|e| e.to_string())?,
+            &PredefinedMenuItem::select_all(&app, Some(ml.select_all))
+                .map_err(|e| e.to_string())?,
+            &PredefinedMenuItem::separator(&app).map_err(|e| e.to_string())?,
+            &find_i,
+        ],
+    )
+    .map_err(|e| e.to_string())?;
+
+    let window_menu = Submenu::with_items(
+        &app,
+        m.window,
+        true,
+        &[
+            #[cfg(target_os = "windows")]
+            &MenuItem::with_id(&app, "win-minimize", ml.minimize, true, None::<&str>)
+                .map_err(|e| e.to_string())?,
+            #[cfg(not(target_os = "windows"))]
+            &PredefinedMenuItem::minimize(&app, Some(ml.minimize)).map_err(|e| e.to_string())?,
+            &PredefinedMenuItem::separator(&app).map_err(|e| e.to_string())?,
+            #[cfg(target_os = "macos")]
+            &PredefinedMenuItem::fullscreen(&app, Some(ml.fullscreen))
+                .map_err(|e| e.to_string())?,
+            #[cfg(target_os = "windows")]
+            &MenuItem::with_id(&app, "win-fullscreen", fullscreen_label(&lang), true, None::<&str>)
+                .map_err(|e| e.to_string())?,
+        ],
+    )
+    .map_err(|e| e.to_string())?;
+
+    // 商店渠道不出 Help 菜单：官网/授权入口会引向应用外购买（政策 10.8.2 / 10.8.4）。
+    let help_menu = if crate::license::channel() == "direct" {
+        let license_i = MenuItem::with_id(&app, "license", m.license, true, None::<&str>)
+            .map_err(|e| e.to_string())?;
+        let site_i = MenuItem::with_id(&app, "website", m.website, true, None::<&str>)
+            .map_err(|e| e.to_string())?;
+        let support_i = MenuItem::with_id(&app, "support", m.support, true, None::<&str>)
+            .map_err(|e| e.to_string())?;
+        let diag_i = MenuItem::with_id(
+            &app,
+            "export-diagnostics",
+            rocktier_core::diagnostics::menu_label(&lang),
+            true,
+            None::<&str>,
+        )
+        .map_err(|e| e.to_string())?;
+        Some(
+            Submenu::with_items(
+                &app,
+                m.help,
+                true,
+                &[&license_i, &site_i, &support_i, &diag_i],
+            )
+            .map_err(|e| e.to_string())?,
+        )
+    } else {
+        None
+    };
+
+    let menu = match help_menu.as_ref() {
+        Some(help) => Menu::with_items(
+            &app,
+            &[&app_menu, &file_menu, &edit_menu, &window_menu, help],
+        ),
+        None => Menu::with_items(
+            &app,
+            &[&app_menu, &file_menu, &edit_menu, &window_menu],
+        ),
+    }
+    .map_err(|e| e.to_string())?;
+
+    app.set_menu(menu).map_err(|e| e.to_string())?;
+    rocktier_core::window_outer_state!(app);
+    Ok(())
+}
+
+fn build_default_menu(app: tauri::AppHandle) -> Result<(), String> {
+    build_menu(app, "en".to_string())
+}
+
+pub fn run() {
+    let builder = tauri::Builder::default()
+        // 菜单事件监听只注册一次（build_menu 会随语言反复重建菜单）。
+        .on_menu_event(|app, event| {
+            if event.id().as_ref() == "quit" {
+                match app.get_webview_window("main") {
+                    Some(window) => {
+                        let _ = window.close();
+                    }
+                    None => app.exit(0),
+                }
+                return;
+            }
+            if event.id().as_ref() == "export-diagnostics" {
+                rocktier_core::export_diagnostics!(app, "Rocktier Table");
+                return;
+            }
+            if event.id().as_ref() == "win-fullscreen" {
+                if let Some(win) = app.webview_windows().values().next().cloned() {
+                    let _ = win.set_fullscreen(!win.is_fullscreen().unwrap_or(false));
+                }
+                return;
+            }
+            if event.id().as_ref() == "win-minimize" {
+                if let Some(win) = app.webview_windows().values().next().cloned() {
+                    let _ = win.minimize();
+                }
+                return;
+            }
+            let _ = app.emit("menu-action", event.id().as_ref());
+        })
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            if let Some(win) = app.get_webview_window("main") {
+                let _ = win.unminimize();
+                let _ = win.show();
+                let _ = win.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let handle = app.handle().to_owned();
+            let cache_dir = app
+                .path()
+                .app_cache_dir()
+                .unwrap_or_else(|_| std::env::temp_dir().join("rocktier-table"));
+            let _ = std::fs::create_dir_all(&cache_dir);
+            app.manage(AppState {
+                session: Mutex::new(None),
+                next_job: AtomicU64::new(0),
+                cache_dir,
+            });
+            if let Ok(dir) = app.path().app_data_dir() {
+                init_license_dir(dir);
+            }
+            init_app_handle(handle.clone());
+            crate::license::warm_mas_cache();
+            let _ = build_default_menu(handle);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            open_file,
+            open_sample,
+            reopen_session,
+            get_rows,
+            export_table,
+            find_cells,
+            cancel_search,
+            license_status,
+            store_receipt,
+            clear_receipt,
+            report_machine_fingerprint,
+            mas_purchase,
+            mas_restore,
+            open_url,
+            build_menu,
+        ]);
+
+    let app = builder
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+    app.run(|_app_handle, _event| {});
+}

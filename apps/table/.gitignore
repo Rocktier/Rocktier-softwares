@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Rust
+# Cargo.lock 必须提交（家族规则）：首次构建在 CI 生成后回提交，避免未锁定的 tauri 版本漂移。
+
+# Local env
+.env
+.env.local
+
+# 家族契约由台账仓 rocktier-docs 单一维护，本地开发用符号链接挂过来，不提交副本。
+docs/rocktier
+
+# 打包产物
+*.pkg
+build/

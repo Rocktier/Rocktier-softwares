@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <title>Rocktier Table</title>
+    <!-- 三态主题防闪烁：必须在内联样式解析前定好首帧主题；键与 App 的 useTheme 一致。 -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("rocktier.theme") || localStorage.getItem("rocktier-table-theme");
+          var mode;
+          if (saved === "light" || saved === "dark") {
+            mode = saved;
+          } else {
+            mode = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+            try { localStorage.setItem("rocktier.theme", mode); } catch (e2) {}
+          }
+          document.documentElement.setAttribute("data-theme", mode);
+        } catch (e) {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

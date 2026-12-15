@@ -1,0 +1,121 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  buildTsv,
+  canExportScope,
+  clamp,
+  columnInitialWidth,
+  defaultExportName,
+  delimiterLabel,
+  formatBytes,
+  formatCount,
+  guardFormulaFields,
+  isCellSelected,
+  needsFormulaGuard,
+  normalizeSelection,
+} from "../src/lib/table-utils.ts";
+import { describeError } from "../src/lib/errors.ts";
+
+test("formatBytes handles bytes and unit steps", () => {
+  assert.equal(formatBytes(0), "0 B");
+  assert.equal(formatBytes(1023), "1023 B");
+  assert.equal(formatBytes(1024), "1.00 KB");
+  assert.equal(formatBytes(1536), "1.50 KB");
+  assert.equal(formatBytes(10 * 1024), "10.0 KB");
+  assert.equal(formatBytes(100 * 1024), "100 KB");
+  assert.equal(formatBytes(1024 * 1024), "1.00 MB");
+  assert.equal(formatBytes(-5), "0 B");
+  assert.equal(formatBytes(Number.NaN), "0 B");
+});
+
+test("formatCount adds thousands separators", () => {
+  assert.equal(formatCount(0), "0");
+  assert.equal(formatCount(999), "999");
+  assert.equal(formatCount(10000), "10,000");
+  assert.equal(formatCount(1234567), "1,234,567");
+  assert.equal(formatCount(-1234), "-1,234");
+  assert.equal(formatCount(Number.POSITIVE_INFINITY), "0");
+});
+
+test("delimiterLabel maps known delimiters and passes others through", () => {
+  assert.equal(delimiterLabel(","), "CSV");
+  assert.equal(delimiterLabel("\t"), "TSV");
+  assert.equal(delimiterLabel(";"), "Semicolon");
+  assert.equal(delimiterLabel("|"), "Pipe");
+  assert.equal(delimiterLabel("^"), "^");
+});
+
+test("columnInitialWidth clamps between 96 and 240", () => {
+  assert.equal(columnInitialWidth(""), 96);
+  assert.equal(columnInitialWidth("Name"), 96);
+  assert.equal(columnInitialWidth("Order Date"), 120);
+  assert.equal(columnInitialWidth("x".repeat(60)), 240);
+});
+
+test("selection normalization and membership", () => {
+  const sel = { anchor: { row: 5, col: 3 }, focus: { row: 2, col: 1 } };
+  const norm = normalizeSelection(sel);
+  assert.deepEqual(norm, { rowStart: 2, rowEnd: 5, colStart: 1, colEnd: 3 });
+  assert.equal(isCellSelected(norm, 2, 1), true);
+  assert.equal(isCellSelected(norm, 4, 2), true);
+  assert.equal(isCellSelected(norm, 5, 3), true);
+  assert.equal(isCellSelected(norm, 1, 1), false);
+  assert.equal(isCellSelected(norm, 3, 4), false);
+});
+
+test("buildTsv quotes fields containing tabs, newlines or quotes", () => {
+  const rows = [
+    ["a", "b\tc"],
+    ['he said "hi"', "line1\nline2"],
+    ["plain", ""],
+  ];
+  assert.equal(
+    buildTsv(rows),
+    'a\t"b\tc"\n"he said ""hi"""\t"line1\nline2"\nplain\t',
+  );
+});
+
+test("defaultExportName strips directories and extensions", () => {
+  assert.equal(defaultExportName("sales.csv", "preview", ","), "sales-preview.csv");
+  assert.equal(defaultExportName("data.v2.tsv", "all", "\t"), "data.v2-export.tsv");
+  assert.equal(defaultExportName("C:\\data\\orders.csv", "all", ","), "orders-export.csv");
+  assert.equal(defaultExportName("", "preview", ","), "table-preview.csv");
+});
+
+test("canExportScope gates all rows on Pro", () => {
+  assert.equal(canExportScope("preview", false), true);
+  assert.equal(canExportScope("preview", true), true);
+  assert.equal(canExportScope("all", false), false);
+  assert.equal(canExportScope("all", true), true);
+});
+
+test("formula guard detects dangerous prefixes", () => {
+  for (const prefix of ["=", "+", "-", "@", "\t", "\r"]) {
+    assert.equal(needsFormulaGuard(`${prefix}cmd`), true, `prefix ${JSON.stringify(prefix)}`);
+  }
+  assert.equal(needsFormulaGuard(""), false);
+  assert.equal(needsFormulaGuard("1+1"), false);
+  assert.equal(needsFormulaGuard("'=1"), false);
+  assert.deepEqual(guardFormulaFields(["=SUM(A1)", "safe", "@x"]), ["'=SUM(A1)", "safe", "'@x"]);
+});
+
+test("clamp keeps values in range", () => {
+  assert.equal(clamp(5, 0, 10), 5);
+  assert.equal(clamp(-1, 0, 10), 0);
+  assert.equal(clamp(99, 0, 10), 10);
+});
+
+test("describeError maps backend error codes in both languages", () => {
+  assert.match(describeError("EMPTY_FILE", "en"), /empty/i);
+  assert.match(describeError("EMPTY_FILE", "zh"), /空/);
+  assert.match(describeError("FORMAT_NOT_YET_SUPPORTED", "en"), /Excel/);
+  assert.match(describeError("SAME_AS_SOURCE", "zh"), /源文件/);
+  assert.match(describeError("INDEX_LIMITED", "en"), /10,000/);
+  assert.match(describeError("LICENSE_EXPIRED", "zh"), /许可/);
+  assert.match(describeError("IO_ERROR: disk full", "en"), /disk full/);
+  assert.match(describeError("MMAP_ERROR: bad handle", "zh"), /bad handle/);
+  assert.equal(describeError("weird thing", "en"), "weird thing");
+  assert.equal(describeError("", "en"), "Something went wrong.");
+  assert.equal(describeError("", "zh"), "操作失败。");
+  assert.match(describeError(new Error("DECODE_ERROR"), "en"), /decode/i);
+});

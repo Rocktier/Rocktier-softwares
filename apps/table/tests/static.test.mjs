@@ -1,0 +1,161 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile, readdir, stat } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const read = (rel) => readFile(path.join(root, rel), "utf8");
+const exists = async (rel) => {
+  try {
+    const s = await stat(path.join(root, rel));
+    return s.size > 0;
+  } catch {
+    return false;
+  }
+};
+
+async function sourceFiles(dir, exts) {
+  const out = [];
+  const entries = await readdir(path.join(root, dir), { withFileTypes: true });
+  for (const entry of entries) {
+    const rel = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...(await sourceFiles(rel, exts)));
+    else if (exts.some((ext) => entry.name.endsWith(ext))) out.push(rel);
+  }
+  return out;
+}
+
+test("tauri config identity, CSP and window contract", async () => {
+  const conf = JSON.parse(await read("src-tauri/tauri.conf.json"));
+  assert.equal(conf.productName, "Rocktier Table");
+  assert.equal(conf.mainBinaryName, "RocktierTable");
+  assert.equal(conf.identifier, "Rocktier.RocktierTable");
+  assert.equal(conf.version, "0.1.0");
+  assert.equal(conf.bundle.copyright, "Copyright 2026 Rocktier");
+  assert.equal(conf.app.windows[0].label, "main");
+  assert.equal(conf.app.windows[0].titleBarStyle, "Overlay");
+  const csp = conf.app.security.csp;
+  assert.match(csp, /default-src 'self'/);
+  assert.match(csp, /object-src 'none'/);
+  assert.match(csp, /connect-src [^;]*ipc:/);
+  const connectSrc = csp.split(";").find((part) => part.trim().startsWith("connect-src"));
+  assert.ok(connectSrc, "connect-src present");
+  const connectHosts = connectSrc.trim().replace(/^connect-src\s+/, "").split(/\s+/);
+  for (const token of connectHosts) {
+    assert.ok(
+      ["'self'", "ipc:", "http://ipc.localhost"].includes(token),
+      `unexpected connect-src token: ${token}`,
+    );
+  }
+  assert.deepEqual(connectHosts, ["'self'", "ipc:", "http://ipc.localhost"]);
+  assert.equal(conf.plugins.updater, undefined);
+  assert.deepEqual(Object.keys(conf.plugins), ["dialog"]);
+  assert.equal(conf.bundle.fileAssociations, undefined);
+});
+
+test("bundle icon files exist", async () => {
+  const conf = JSON.parse(await read("src-tauri/tauri.conf.json"));
+  for (const icon of conf.bundle.icon) {
+    assert.equal(await exists(path.join("src-tauri", icon)), true, `missing ${icon}`);
+  }
+});
+
+test("dependency surface stays offline and lockfile-free", async () => {
+  const pkg = JSON.parse(await read("package.json"));
+  const allDeps = { ...pkg.dependencies, ...pkg.devDependencies };
+  for (const forbidden of ["@tauri-apps/plugin-updater", "@tauri-apps/plugin-fs", "@tauri-apps/plugin-http"]) {
+    assert.equal(allDeps[forbidden], undefined, `unexpected ${forbidden}`);
+  }
+  const cargo = await read("src-tauri/Cargo.toml");
+  for (const forbidden of ["tauri-plugin-updater", "tauri-plugin-fs", "tauri-plugin-http", "reqwest"]) {
+    assert.equal(cargo.includes(forbidden), false, `unexpected ${forbidden}`);
+  }
+  const caps = JSON.parse(await read("src-tauri/capabilities/main.json"));
+  assert.deepEqual(caps.windows, ["main"]);
+  assert.deepEqual(caps.permissions, [
+    "core:default",
+    "core:window:allow-close",
+    "core:window:allow-destroy",
+    "core:window:allow-start-dragging",
+    "dialog:default",
+    "opener:default",
+  ]);
+});
+
+test("renderer source makes no network calls", async () => {
+  const files = await sourceFiles("src", [".ts", ".tsx"]);
+  assert.ok(files.length > 0);
+  for (const file of files) {
+    const text = await read(file);
+    for (const pattern of [/\bfetch\s*\(/, /XMLHttpRequest/, /WebSocket/, /EventSource/]) {
+      assert.equal(pattern.test(text), false, `${file} matches ${pattern}`);
+    }
+  }
+  const app = await read("src/App.tsx");
+  assert.match(app, /onMenuAction/);
+  assert.match(app, /onIndexProgress/);
+  assert.match(app, /onLicenseExpired/);
+  assert.match(app, /EmptyState/);
+  const grid = await read("src/components/VirtualGrid.tsx");
+  assert.match(grid, /getRows\(/);
+  assert.match(grid, /MAX_SCROLL_H/);
+  const empty = await read("src/components/EmptyState.tsx");
+  assert.match(empty, /data-testid="empty-state"/);
+  assert.match(empty, /Try Sample/);
+  const api = await read("src/services/api.ts");
+  assert.match(api, /invoke<OpenResult>\("open_file"/);
+  assert.match(api, /invoke<SearchResult>\("find_cells"/);
+  assert.match(api, /invoke<ExportResult>\("export_table"/);
+});
+
+test("license wiring pins Table product codes and channels", async () => {
+  const license = await read("src-tauri/src/license.rs");
+  assert.match(license, /MAS_PRODUCT_ID:\s*&\s*str\s*=\s*"com\.rocktier\.table\.unlock"/);
+  assert.match(license, /const ENFORCE:\s*bool\s*=\s*true/);
+  assert.match(license, /ACCEPTED_PRODUCTS:\s*\[&str;\s*2\]\s*=\s*\["TB",\s*"FL"\]/);
+  const lib = await read("src-tauri/src/lib.rs");
+  assert.match(lib, /const APP_KEY:\s*&\s*str\s*=\s*"Rocktier\.RocktierTable"/);
+  assert.match(lib, /ensure_pro_allowed/);
+  assert.match(lib, /fn build_menu/);
+  assert.match(lib, /on_menu_event/);
+  assert.doesNotMatch(lib, /#\[tauri::command\]\s*\n\s*pub\s/);
+  const conf = JSON.parse(await read("src-tauri/tauri.conf.json"));
+  assert.equal(lib.includes(conf.identifier), true);
+});
+
+test("engine enforces free preview limit and sample size", async () => {
+  const engine = await read("src-tauri/src/engine.rs");
+  assert.match(engine, /FREE_ROW_LIMIT:\s*u64\s*=\s*10_000/);
+  assert.match(engine, /SAMPLE_ROWS:\s*u64\s*=\s*100_000/);
+  assert.match(engine, /HEAD_ROWS:\s*(?:u64|usize)\s*=\s*200/);
+  assert.match(engine, /fn sample_csv\(/);
+  assert.match(engine, /fn find_cells\(/);
+  assert.match(engine, /fn export_csv\(/);
+  assert.match(engine, /fn scan_chunk\(/);
+});
+
+test("frontend i18n, fonts and private theme tokens stay symmetric", async () => {
+  const i18n = await read("src/i18n.ts");
+  assert.match(i18n, /"en"/);
+  assert.match(i18n, /"zh"/);
+  for (const font of [
+    "Geist-Variable.woff2",
+    "GeistMono-Variable.woff2",
+    "RocktierCJK-Subset.woff2",
+  ]) {
+    assert.equal(await exists(path.join("src/fonts", font)), true, `missing font ${font}`);
+  }
+  const css = await read("src/styles.css");
+  assert.match(css, /@import "\.\/styles\/tokens\.css"/);
+  assert.match(css, /@import "\.\/styles\/glass\.css"/);
+  assert.doesNotMatch(css, /https?:\/\//);
+  const rootBlock = css.match(/:root\s*\{([\s\S]*?)\n\}/);
+  const lightBlock = css.match(/\[data-theme="light"\]\s*\{([\s\S]*?)\n\}/);
+  assert.ok(rootBlock && lightBlock);
+  const tokens = (block) => [...block.matchAll(/(--t-[a-z0-9-]+)\s*:/g)].map((m) => m[1]).sort();
+  const rootTokens = tokens(rootBlock[1]);
+  const lightTokens = tokens(lightBlock[1]);
+  assert.ok(rootTokens.length >= 10);
+  assert.deepEqual(lightTokens, rootTokens);
+});

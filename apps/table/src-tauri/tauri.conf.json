@@ -1,0 +1,70 @@
+{
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build",
+    "devUrl": "http://localhost:1420",
+    "frontendDist": "../dist"
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "resources": [],
+    "copyright": "Copyright 2026 Rocktier",
+    "category": "Productivity",
+    "shortDescription": "Offline viewer for huge CSV and TSV files",
+    "longDescription": "Rocktier Table - Open huge CSV and TSV files instantly. 100% offline, one-time purchase.",
+    "windows": {
+      "allowDowngrades": true,
+      "digestAlgorithm": "sha256",
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "English"
+        ],
+        "displayLanguageSelector": false
+      },
+      "wix": {
+        "language": "en-US",
+        "upgradeCode": "8C0F3A52-4B1D-5E7A-9C6B-2D7E1F4A8B30"
+      }
+    }
+  },
+  "productName": "Rocktier Table",
+  "mainBinaryName": "RocktierTable",
+  "version": "0.1.0",
+  "identifier": "Rocktier.RocktierTable",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Rocktier Table",
+        "width": 960,
+        "height": 720,
+        "minWidth": 780,
+        "minHeight": 540,
+        "center": true,
+        "decorations": true,
+        "shadow": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'self'"
+    }
+  },
+  "plugins": {
+    "dialog": null
+  }
+}
