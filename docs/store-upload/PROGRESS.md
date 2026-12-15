@@ -90,7 +90,7 @@
   - 9:16 海报：含「9:16 招贴画」的 `.logo-upload-section` 内 `new-image-button`（先 `scrollIntoView` 再按坐标真实点击）。
   - 300×300 磁贴：「1:1 应用磁贴图标」区块的 `image-update-button`。
   - 保存：`button[name=save_button]` 真实鼠标点击，成功跳回 overview。
-- **素材与文案真源**：截图 `apps/<slug>/store-assets/win-*.png`（2026-12-15 v2 重拍后每款统一 4 张 `win-01`..`win-04`，全部 2560×1600）；海报 `poster.png`（Compressor 缺，且其商店产品为 PDF Squeeze 不可更新）；磁贴 `store-tile-300.png`；caption/description/whatsnew 在 `docs/store-upload/content.json`；截图顺序以 `shots` 数组为准（p2w = 01,02,03,04；write = 01,02,03,04）。若 `审核说明.md` 中家族统一图 `win-05-family.png` 审核通过，再追加为每款第 5 张（可共用同一文件）。
+- **素材与文案真源**：截图 `apps/<slug>/store-assets/win-*.png`（2026-12-15 v2 重拍后每款 `win-01`..`win-04` 产品图 + 第 5 张 `win-05-family.png` 家族统一黑白图，8 款共用同一文件，全部 2560×1600）；海报 `poster.png`（Compressor 缺，且其商店产品为 PDF Squeeze 不可更新）；磁贴 `store-tile-300.png`；caption/description/whatsnew 在 `docs/store-upload/content.json`；截图顺序以 `shots` 数组为准（p2w = 01,02,03,04,05；write = 01,02,03,04,05）。
 - **CSV 现状**：仅 `cad-listing.csv` / `md-listing.csv` / `p2w-listing.csv` 有 en-us 内容；pdf/journal/ocr/write 导入前先从 overview「导出列表」取模板再改，避免空列清掉 features；导入不会清已上传图片。
 
 ---

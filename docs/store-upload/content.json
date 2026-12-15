@@ -7,7 +7,8 @@
       ["win-01-read.png", "Type a word and every match lights up - find as you type, offline."],
       ["win-02-dark.png", "A dark interface around a bright page — the paper stays white and sharp at midnight."],
       ["win-03-compress.png", "Pick a profile and write a lighter copy — your source file is never modified."],
-      ["win-04-password.png", "Lock a copy with your own passphrase before it leaves your desk."]
+      ["win-04-password.png", "Lock a copy with your own passphrase before it leaves your desk."],
+      ["win-05-family.png", "One family, one promise: 100% offline, one-time purchase, no account, no cloud — for every Rocktier app."]
     ]
   },
   "write": {
@@ -18,7 +19,8 @@
       ["win-01-focus.png", "Chapters with word counts and a typeset page - every word stays on your PC."],
       ["win-02-chapters.png", "A chapter tree with per-chapter word counts and a running total."],
       ["win-03-typeset.png", "Typeset preview shows headings, rhythm and spacing before export."],
-      ["win-04-dark.png", "Dark theme and focus mode — the room goes dark, the prose stays legible."]
+      ["win-04-dark.png", "Dark theme and focus mode — the room goes dark, the prose stays legible."],
+      ["win-05-family.png", "One family, one promise: 100% offline, one-time purchase, no account, no cloud — for every Rocktier app."]
     ]
   },
   "cad-viewer": {
@@ -29,7 +31,8 @@
       ["win-01-multileader.png", "Open a DWG or DXF and the whole plan fits the screen - layers, dimensions, offline."],
       ["win-02-layers.png", "Filter by name, then click the eye to hide or show a layer — the drawing updates as you go."],
       ["win-03-export.png", "Whole drawing or current view, dark or white, PNG or bitmap PDF — saved straight to your folder."],
-      ["win-04-dxf-annotations.png", "Multileader callouts, dimensions and title blocks show up in place — no conversion step."]
+      ["win-04-dxf-annotations.png", "Multileader callouts, dimensions and title blocks show up in place — no conversion step."],
+      ["win-05-family.png", "One family, one promise: 100% offline, one-time purchase, no account, no cloud — for every Rocktier app."]
     ]
   },
   "ocr": {
@@ -40,7 +43,8 @@
       ["win-01-extract.png", "One scanned page, 82 lines of text in 3.5 seconds - every line counted, offline."],
       ["win-02-export.png", "Save the recognised text as a searchable PDF, Word or plain TXT — or copy it out."],
       ["win-03-preprocess.png", "Straighten the page, remove screen moiré and lift the contrast — each optional."],
-      ["win-04-import.png", "Drop a scan, or click Try a sample to watch a real invoice come back as text."]
+      ["win-04-import.png", "Drop a scan, or click Try a sample to watch a real invoice come back as text."],
+      ["win-05-family.png", "One family, one promise: 100% offline, one-time purchase, no account, no cloud — for every Rocktier app."]
     ]
   },
   "markdown": {
@@ -51,7 +55,8 @@
       ["win-01-preview.png", "The rendered page is what you see - switch to source only when you need to."],
       ["win-02-split.png", "Split view keeps source and rendered page side by side — scroll either side and the other follows."],
       ["win-03-code-math.png", "Fenced code highlighted per language and math typeset with KaTeX, offline."],
-      ["win-04-outline-export.png", "Every heading in the outline with a density bar — export standalone HTML or print to PDF."]
+      ["win-04-outline-export.png", "Every heading in the outline with a density bar — export standalone HTML or print to PDF."],
+      ["win-05-family.png", "One family, one promise: 100% offline, one-time purchase, no account, no cloud — for every Rocktier app."]
     ]
   },
   "journal": {
@@ -62,7 +67,8 @@
       ["win-01-timeline.png", "One page a day, encrypted on disk - no account, no cloud."],
       ["win-02-calendar.png", "Entries show up as dots and moods on the calendar — a month in review tallies the mood mix and frequent words."],
       ["win-03-search.png", "Full-text search looks inside every entry — decrypted in memory on your own machine."],
-      ["win-04-lock.png", "One passphrase seals the vault — a hint question or recovery code if you forget it."]
+      ["win-04-lock.png", "One passphrase seals the vault — a hint question or recovery code if you forget it."],
+      ["win-05-family.png", "One family, one promise: 100% offline, one-time purchase, no account, no cloud — for every Rocktier app."]
     ]
   },
   "pic2webp": {
@@ -73,7 +79,8 @@
       ["win-01-convert.png", "2.3 MB in, 122.1 KB out - 94% lighter in 303 ms, on your PC."],
       ["win-02-batch.png", "Every card shows its own savings and the panel keeps the batch tally."],
       ["win-03-preview.png", "Press Space on a finished card to inspect the result large in the grid."],
-      ["win-04-resize-format.png", "Resize on the way out, pick WebP or AVIF, four quality presets in the title bar."]
+      ["win-04-resize-format.png", "Resize on the way out, pick WebP or AVIF, four quality presets in the title bar."],
+      ["win-05-family.png", "One family, one promise: 100% offline, one-time purchase, no account, no cloud — for every Rocktier app."]
     ]
   }
 }

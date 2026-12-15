@@ -13,6 +13,7 @@ Windows, English UI), captured 2026-12-15 from a real app window.
 | `win-02-split.png` | 2560×1600 — split view: source + rendered page with scroll sync. |
 | `win-03-code-math.png` | 2560×1600 — highlighted code blocks and KaTeX math. |
 | `win-04-outline-export.png` | 2560×1600 — outline with density bars and HTML / PDF export. |
+| `win-05-family.png` | 2560×1600 — shared black-and-white family promise graphic (same file across all 8 apps). |
 | `store-tile-300.png` | 300×300 app tile. |
 | `poster.png` | 9:16 Store poster (1440×2160). |
 
