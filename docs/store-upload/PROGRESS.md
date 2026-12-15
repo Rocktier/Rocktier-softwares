@@ -152,3 +152,34 @@
 
 - **操作要点（复用）**：新草稿克隆的旧图卡初始为懒加载 spinner，上传第 1 张新图触发滚动加载后再逐张删除旧图；每次上传须等 `tab` 计数增加 + `newBtn>0` + 无 progress + 缩略图 `naturalWidth>0` 才 finalized；Write 保存后提交按钮短暂 disabled，reload overview 等恢复后点击即成功。全程以 API 返回核对 5 张文件名/描述/顺序，7 款均 `VERIFY OK`。
 - **版本未动**：本次未触发任何发版/构建，商店包与版本保持各产品已发布 Submission 的原样。
+
+---
+
+## 2026-12-16 · 微软商店图标换新（5 款） + 新建 Rocktier Compressor 商品并提交认证
+
+### 1. 图标换新（300×300 磁贴）
+
+- 素材真源：`apps/<slug>/store-assets/store-tile-300.png`。流程：overview → 开始更新（新建草稿）→ `/listings?languageid=4&languagecode=en-us` → 「1:1 应用磁贴图标 300 x 300」区块 `.logo-upload-section` 内 `he-button.new-image-button` 真实点击 + `waitForFileChooser` → 等 `naturalWidth=300` 且 `he-progress` 结束 → `button[name=save_button]` 保存 → overview「提交进行认证」真实点击 → 等待「正在认证」。
+- 结果：
+
+| 产品 | Product ID | 图标 Submission | 状态 |
+|---|---|---|---|
+| Rocktier CAD Viewer | 9NBZS9SGWQ9R | Submission 8 = `1152921505702721811` | 认证中 |
+| Rocktier Pic2WebP | 9NT2TGLXRHFQ | Submission 7 = `1152921505702721754` | 已提交认证 |
+| Rocktier OCR | 9PPGSGXT9L4C | Submission 7 = `1152921505702721750` | 认证中 |
+| Rocktier Write | 9MZKFBX396RW | Submission 6 = `1152921505702721784` | 认证中 |
+| Rocktier Markdown | 9PGT4TS07GX0 | — | Sub 5 仍「正在认证更新」，overview 无「开始更新」入口，**待其发布后再换图标** |
+| Rocktier PDF / Journal | — | — | 已是新图标，无需更新 |
+
+### 2. 新建 Rocktier Compressor 商品（旧 PDF Squeeze `9NRL39JZHHCB` 跳过）
+
+- **Product ID**：`9NC925Q7HLCK`；**Submission 1** = `1152921505702721844`（2026-12-16 已提交认证，overview 显示「正在认证」）。
+- **包**：`Rocktier.Compressor_0.1.25.0.msixbundle`（Identity `Rocktier.RocktierCompressor`，Publisher `CN=4EA39D7A-401B-4D56-98D0-8ECB1F2B8DF7`，Version `0.1.25.0`，x64 Win10 17763，12,946,058 bytes，sha256 `b97681bb2d530d042adc47930fbf4ca746c90ef17a174d755706afbfae643a27`）→ Validated。
+- **定价和可用性**：货币 USD（US）、零售价 `$9.99`、240 市场 Default 组；免费试用 `TimedAccess` / `1440` 分钟（1 天）/ `Everyone`；组织许可不可批量购置。保存后重载核对通过。
+- **属性**：类别 `UtilitiesAndTools`（实用工具 + 工具）、子类别 `FileManager`（文件管理器）；隐私政策选是 `https://rocktier.com/privacy`；支持网站 `https://rocktier.com/`。
+- **年龄分级**：其他所有应用类型，9 项后续问题全部否；预览评级 IARC 3+ / ESRB Everyone / PEGI 3 / USK 所有人 / PCBP 0+ / CCC·DJCTQ 所有年龄段；勾选条款保存并继续，overview 显示完成。
+- **Store 一览（en-us）**：文本通过导出模板生成 `docs/store-upload/listing/compressor-listing.csv` 再导入写入：Title `Rocktier Compressor`、DevStudio `Rocktier`、ShortDescription 88 字符、Description 1354 字符、ReleaseNotes 290 字符（0.1.25 两条修复）、7 条 Feature；ShortTitle/SortTitle/VoiceTitle 留空（避免 ShortTitleTooLong 校验）。
+- **截图（5 张，2560×1600，顺序 win-01-target-size → win-02-compare → win-03-batch → win-04-metadata → win-05-family）**：已全部上传并保存；说明：**CSV 导入未写入 DesktopScreenshotCaption1..5**（两次导入后导出仍为空），改用 UI 逐张点击「添加图像标题」→ `#captionTextArea` 输入 → 真实点击「确定」；重载页面后 5 条 caption 全部保留，5 张图 naturalWidth=2560、无 progress。
+- **300×300 磁贴**：`store-tile-300.png` 已上传，重载后 `naturalWidth=300`。
+- **9:16 海报**：`apps/compressor/store-assets/` **无 `poster.png`**（其余 7 款有），该槽位为空；商店标「强烈建议使用」但非必填，未阻塞提交。
+- **提交**：overview 六项全部「完成」（定价和可用性 / 属性 / 年龄分级 / 包 Validated / Store 一览 / 软件包中支持的语言），真实点击「提交进行认证」→ 页面显示「正在认证」。

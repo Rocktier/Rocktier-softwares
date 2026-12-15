@@ -82,5 +82,17 @@
       ["win-04-resize-format.png", "Resize on the way out, pick WebP or AVIF, four quality presets in the title bar."],
       ["win-05-family.png", "One family, one promise: 100% offline, one-time purchase, no account, no cloud — for every Rocktier app."]
     ]
+  },
+  "compressor": {
+    "name": "Rocktier Compressor",
+    "description": "A full drive is not a storage problem. It is a pile of files you are not ready to let go.\n\nRocktier Compressor shrinks PDFs, Office documents and images toward a size you choose, on your own machine, in batches. No uploads, no waiting in someone else's queue, no account. Drop the files in, set the target, and watch the numbers come down.\n\nAIM FOR A SIZE, KEEP THE LOOK\nSet a target size and the quality auto-tunes to meet it - 8.3 MB down to 950 KB with the target still met. Or pick a quality preset when you want to decide the trade-off yourself.\n\nSEE THE BEFORE AND THE AFTER\nEvery finished file shows its old weight and its new one. For photos, drag the handle across the Before/After preview and judge with your own eyes.\n\nA BATCH, NOT A TRICKLE\nPDFs, Office documents and images share one queue. Each file gets its own result, its own percentage, its own status - and your originals stay where they were. A pre-check estimates how much disk space the batch can free before it runs.\n\nSHARE THE FILE, NOT YOUR METADATA\nMetadata is stripped by default for privacy, with one confirmation before Keep is turned on. When kept, JPEG restores EXIF and ICC; orientation resets to 1 after a resize, and PNG iCCP is out of scope.\n\nOne purchase, once. No subscription, no telemetry, no cloud. English and Simplified Chinese.\n\nFree trial, no card, no account.",
+    "whatsnew": "What's new in 0.1.25\n\n- Fixed: the Before preview no longer shows a black image, and the Before/After labels are localized.\n- Fixed: View -> Minimize now actually minimizes, the menu no longer shows a stale Ctrl+M hint, and diagnostics no longer show garbled system info on Chinese systems.",
+    "shots": [
+      ["win-01-target-size.png", "Aim for 2 MB, keep the quality - 8.3 MB down to 950 KB with the target met, offline."],
+      ["win-02-compare.png", "Drag the handle across the photo - 8.3 MB in, 950 KB out, same picture."],
+      ["win-03-batch.png", "Drop a batch and press Compress once - images and PDFs share one queue, each file gets its own result."],
+      ["win-04-metadata.png", "Metadata is stripped by default for privacy - turning Keep on takes one confirmation."],
+      ["win-05-family.png", "One family, one promise: 100% offline, one-time purchase, no account, no cloud — for every Rocktier app."]
+    ]
   }
 }
