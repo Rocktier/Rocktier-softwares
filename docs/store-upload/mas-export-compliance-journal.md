@@ -7,9 +7,11 @@
 
 ## 1. 公司与产品信息（发送前补齐地址与联系人）
 
-- Reporting company: 武汉汉阳罗克网络科技工作室 (Wuhan Hanyang Rock Network Technology Studio)
-- Address: 〔公司注册地址，邮编〕
-- Contact: 〔姓名 / 职务 / 电话 / 邮箱 hello@rocktier.com〕
+- Reporting company: 武汉汉阳罗克网络科技工作室（个体工商户）(Wuhan Hanyang Rock Network Technology Studio, sole proprietorship)
+- Unified Social Credit Code: 92420105MAKQ7GRG13
+- Address: 湖北省武汉市汉阳区江堤街道江宁社区梅林六街11号6栋1单元26楼2604
+- Legal representative (经营者): 党磊 (Dang Lei)
+- Contact: 党磊, hello@rocktier.com / danglei328@163.com
 - Product: Rocktier Journal
 - Platforms: macOS 12.0+ (Mac App Store build 0.2.26)
 - Distribution: Apple App Store, all regions except mainland China
@@ -47,8 +49,9 @@ To: crypt@bis.doc.gov, enc@nsa.gov
 
 ```
 Company: Wuhan Hanyang Rock Network Technology Studio
-Address: 〔address〕
-Contact: 〔name, title, phone〕, hello@rocktier.com
+Address: Room 2604, Unit 1, Building 6, No. 11 Meilin 6th Street, Jiangning Community, Jiangdi Street, Hanyang District, Wuhan, Hubei, China
+Unified Social Credit Code: 92420105MAKQ7GRG13
+Contact: Dang Lei (operator), danglei328@163.com, +86 177 7141 1681
 
 Product: Rocktier Journal (macOS application, version 0.2.26)
 ECCN: 5D992.c (mass-market encryption software, 15 CFR 740.17(b)(1))
@@ -67,7 +70,7 @@ The product is distributed through the Apple App Store. This report is submitted
 annual self-classification required for mass-market encryption products.
 
 Sincerely,
-〔name〕
+Dang Lei
 ```
 
 ## 5. App Store Connect 操作
@@ -81,6 +84,5 @@ Sincerely,
 
 ## 6. 仍需你提供
 
-- 公司注册地址与联系人姓名/职务/电话；
-- 是否已有 BIS 回执或 ERN（若有，直接填 ASC，无需重报）；
-- 对上面「5D992.c 自分类」口径的确认（法务声明由你签发）。
+- 已补：统一社会信用代码、注册地址、经营者；
+- 仍需：确认「5D992.c 自分类」口径（法务声明由你签发），以及是否已有 BIS 回执/ERN。
