@@ -132,3 +132,23 @@
 - **修复**：8 款 `build-appstore.sh` 在 codesign 前 `xattr -cr "$app"`、productbuild 后 `xattr -cr "$pkg"`（提交见仓库）。
 - **新上传通道**（推荐用于新 App/API 场景）：`POST /v1/buildUploads` → `POST /v1/buildUploadFiles`（assetType=ASSET, uti=com.apple.pkg）→ 分片 PUT → PATCH uploaded=true；状态轮询到 COMPLETE。CAD build 4、Compressor build 3 均已 COMPLETE/VALID。
 - **仍待**：两款提交审核所需 ASC 项（年龄分级问卷、登录信息/联系人、内容版权保存确认）；Journal 出口合规仍等 CCATS/ERN。
+
+## 2026-12-16 · Microsoft Store v2 截图换新提交认证（7 款，版本/包不变）
+
+- **范围**：仅替换 Store 一览桌面截图（每款 5 张：`win-01`..`win-04` 产品图 + `win-05-family.png` 家族统一图，2560×1600）与对应 caption，**未上传新包、未改版本号**；内容真源 `docs/store-upload/content.json`（文件名、顺序、caption 与其一致），图源 `apps/<slug>/store-assets/`。
+- **家族统一图**：`win-05-family.png` 已去掉 "Windows & macOS" / "PC" 字样，改为设备中性文案（commit `0acaccb`，用户提醒：Windows 商店提及 macOS 曾被拒，macOS 商店同理）；第 5 张 caption 统一为 `One family, one promise: 100% offline, one-time purchase, no account, no cloud — for every Rocktier app.`。
+- **逐款结果**（每款新建 Submission 草稿 → 上传 5 图并逐张核对 API `listingModels[0].windowsScreenshots` 文件名/描述/顺序一致 → 保存 → 提交进行认证）：
+
+| 产品 | Product ID | 新 Submission | 包/版本 | 提交后状态 |
+|---|---|---|---|---|
+| Rocktier PDF | 9PMLFQS2V9T8 | Submission 5 = `1152921505702721158` | 未改（`Rocktier PDF_1.3.7.0.msixbundle` Validated） | 正在认证更新 |
+| Rocktier Journal | 9MTDHZZ2ZPRG | Submission 4 = `1152921505702721338` | 未改 | 正在认证更新 |
+| Rocktier Markdown | 9PGT4TS07GX0 | Submission 5 = `1152921505702721276` | 未改 | 正在认证更新 |
+| Rocktier CAD Viewer | 9NBZS9SGWQ9R | Submission 7 = `1152921505702721523` | 未改（`Rocktier CAD Viewer_0.2.26.0.msixbundle` Validated） | 正在认证更新 |
+| Rocktier Pic2WebP | 9NT2TGLXRHFQ | Submission 6 = `1152921505702721232` | 未改 | 正在认证更新 |
+| Rocktier OCR | 9PPGSGXT9L4C | Submission 6 = `1152921505702720846` | 未改 | 正在认证更新 |
+| Rocktier Write | 9MZKFBX396RW | Submission 5 = `1152921505702721402` | 未改 | 正在认证更新 |
+| Rocktier PDF Squeeze | 9NRL39JZHHCB | — | — | 跳过：构建身份 `Rocktier.RocktierCompressor` 不匹配、已下架无法更新；Compressor 无独立有效商店产品 |
+
+- **操作要点（复用）**：新草稿克隆的旧图卡初始为懒加载 spinner，上传第 1 张新图触发滚动加载后再逐张删除旧图；每次上传须等 `tab` 计数增加 + `newBtn>0` + 无 progress + 缩略图 `naturalWidth>0` 才 finalized；Write 保存后提交按钮短暂 disabled，reload overview 等恢复后点击即成功。全程以 API 返回核对 5 张文件名/描述/顺序，7 款均 `VERIFY OK`。
+- **版本未动**：本次未触发任何发版/构建，商店包与版本保持各产品已发布 Submission 的原样。
