@@ -3104,6 +3104,7 @@ dependencies = [
  "ed25519-dalek",
  "objc2-foundation",
  "rocktier-core",
+ "rocktier-storekit",
  "serde",
  "serde_json",
  "tauri",
@@ -3115,6 +3116,10 @@ dependencies = [
  "tauri-plugin-updater",
  "tauri-plugin-window-state",
 ]
+
+[[package]]
+name = "rocktier-storekit"
+version = "0.1.0"
 
 [[package]]
 name = "rustc-hash"
