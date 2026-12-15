@@ -3864,6 +3864,7 @@ dependencies = [
  "ocr-preprocess",
  "pdfium-render",
  "rocktier-core",
+ "rocktier-storekit",
  "serde",
  "serde_json",
  "tauri",
@@ -3877,6 +3878,10 @@ dependencies = [
  "tempfile",
  "write-searchable",
 ]
+
+[[package]]
+name = "rocktier-storekit"
+version = "0.1.0"
 
 [[package]]
 name = "rustc-hash"
