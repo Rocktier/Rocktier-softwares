@@ -108,7 +108,18 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add "$f"
           git commit -m "chore(${{ inputs.app }}): Cargo.lock 跟上 manifest（CI 生成）[skip ci]"
-          git push origin "HEAD:${{ github.ref_name }}"
+          # main 可能在解析这段时间里被别的提交推进（例如并行刷锁/文档提交），
+          # 直接 push 会 non-fast-forward 失败。先 rebase 再推，最多重试 3 次。
+          pushed=0
+          for attempt in 1 2 3; do
+            if git pull --rebase origin "${{ github.ref_name }}"; then
+              if git push origin "HEAD:${{ github.ref_name }}"; then pushed=1; break; fi
+            else
+              git rebase --abort 2>/dev/null || true
+            fi
+            sleep 3
+          done
+          [ "$pushed" -eq 1 ] || { echo "::error::push 重试 3 次仍被拒绝"; exit 1; }
 
       - name: 不提交时把 lock 传出来
         if: ${{ !inputs.commit }}
