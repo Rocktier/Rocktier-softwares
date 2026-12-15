@@ -10,7 +10,7 @@
  * | `\,`（LaTeX 细空格） | `,` | **反斜杠被吃掉** → 公式语义丢失 |
  * | `_` `*` `[` `]` `~` `` ` `` | `\_` `\*` … | 转义是对的但**污染源码**：用户看到 `\int\_0` 会以为写错了 |
  * | `<` `>` | `&lt;` `&gt;` | HTML 实体化，正文里纯属噪音 |
- * | 文档末尾换行 | 丢失 | git 显示「no newline at end of file」；违 POSIX 文本约定 |
+ * | 文档末尾换行 | 丢失 / 多补 | git 显示「no newline at end of file」或每次保存多 1 字节；按原文精确保留 |
  *
  * 严重性：前两项是**内容篡改** —— 用户打开预览才发现公式坏了，且无从追溯
  * 是哪一次保存造成的。后三项是源码污染，不影响渲染但让用户怀疑自己的文件。
@@ -52,11 +52,6 @@ const SENTINEL_END = String.fromCharCode(0xe001);
 /** 「刚解出来的转义」在处理期间的临时占位 —— 用另一个私有区码位，
  *  与 SENTINEL 区分，且同样用 fromCharCode 以免源码里出现裸控制字节。 */
 const MARK = String.fromCharCode(0xe002);
-
-/** 文件是否以换行结尾。 */
-function hasTrailingNewline(s: string): boolean {
-  return s.endsWith("\n") || s.endsWith("\r\n");
-}
 
 /* ── 一、输入端：protectEscapedChars ─────────────────────────────────── */
 
@@ -181,8 +176,12 @@ export function restoreEscapedBackslashes(markdown: string, original?: string): 
     return work.replace(new RegExp(MARK, "g"), () => BSLASH);
   });
 
-  if (original && hasTrailingNewline(original) && !hasTrailingNewline(restored)) {
-    return restored.replace(/\r?\n?$/, "\n");
+  /* 末尾换行严格以原文为准：不只补缺失，还要裁掉多余换行。
+     只补不裁会让 Tiptap 多出的 `\n` 在每次另存时累积（实测 2684 B 规范样张
+     存成 2686 B）；原文无末尾换行时也不应擅自追加。 */
+  if (original !== undefined) {
+    const tail = ((original.match(/(?:\r?\n)+$/) ?? [""])[0]).replace(/\r\n/g, "\n");
+    return restored.replace(/(?:\r?\n)+$/, "") + tail;
   }
   return restored;
 }

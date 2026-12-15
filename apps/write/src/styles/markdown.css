@@ -9,7 +9,8 @@
   /* 1.9 而不是常见的 1.6-1.7：正文是中文长文，CJK 字面高、需要更多行距 */
   line-height: 1.9;
   color: var(--text-primary);
-  max-width: 65ch;
+  /* 2026-12-15：65ch 在 1920 宽窗实测正文过窄，放宽阅读栏。 */
+  max-width: 920px;
   margin: 0 auto;
   padding: 48px 52px 120px;
   word-wrap: break-word;

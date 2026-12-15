@@ -9,6 +9,7 @@ const PROFILE_IDS: CompressProfile[] = ['web', 'balanced', 'archive'];
 
 interface CompressDialogProps {
   defaultName: string;
+  sourcePath?: string;
   onClose: () => void;
   /** 成功返回 null；失败返回底层错误原文（不能用笼统文案把它吞掉）。 */
   onRun: (profile: CompressProfile, output: string) => Promise<string | null>;
@@ -23,7 +24,7 @@ interface CompressDialogProps {
  * - 图像重压：这段是我们的循环，知道总数，所以给**确定**进度与 "已完成/总数"。
  * 不去合成一个跨两段的百分比 —— 那需要编数字。
  */
-export function CompressDialog({ defaultName, onClose, onRun }: CompressDialogProps) {
+export function CompressDialog({ defaultName, sourcePath, onClose, onRun }: CompressDialogProps) {
   const t = useT();
   const [profile, setProfile] = useState<CompressProfile>('balanced');
   const [output, setOutput] = useState('');
@@ -47,7 +48,7 @@ export function CompressDialog({ defaultName, onClose, onRun }: CompressDialogPr
   }, []);
 
   const chooseOutput = async () => {
-    const path = await pickSavePath(defaultName);
+    const path = await pickSavePath(defaultName, sourcePath);
     if (path) setOutput(path);
   };
 

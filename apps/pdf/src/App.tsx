@@ -703,7 +703,7 @@ export function App() {
 
   const saveAs = useCallback(async () => {
     if (!pdf.doc) return;
-    const target = await pickSavePath(pdf.doc.name);
+    const target = await pickSavePath(pdf.doc.name, pdf.doc.path);
     if (!target) return;
     const path = await pdf.saveAs(target);
     if (path) notify(t('toast.saved', { name: fileStem(path) + '.pdf' }));
@@ -730,7 +730,7 @@ export function App() {
 
   const extractSelected = useCallback(async () => {
     if (pdf.selected.length === 0 || !pdf.doc) return;
-    const target = await pickSavePath(`${fileStem(pdf.doc.name)}-extract.pdf`);
+    const target = await pickSavePath(`${fileStem(pdf.doc.name)}-extract.pdf`, pdf.doc.path);
     if (!target) return;
     const path = await pdf.extract(pdf.selected, target);
     if (path) {
@@ -782,7 +782,7 @@ export function App() {
   const exportLongImage = useCallback(async () => {
     if (!pdf.doc) return;
     const pages = pdf.selected.length > 0 ? pdf.selected : pdf.doc.pages.map((p) => p.index);
-    const target = await pickPngSavePath(`${fileStem(pdf.doc.name)}-long.png`);
+    const target = await pickPngSavePath(`${fileStem(pdf.doc.name)}-long.png`, pdf.doc.path);
     if (!target) return;
     try {
       const result = await exportPageImagesLong(pages, target, 1600);
@@ -796,7 +796,7 @@ export function App() {
   const runImagesToPdf = useCallback(async () => {
     const imagePaths = await pickImages();
     if (imagePaths.length === 0) return;
-    const target = await pickSavePath('images.pdf');
+    const target = await pickSavePath('images.pdf', imagePaths[0]);
     if (!target) return;
     try {
       const result = await imagesToPdf(imagePaths, target);
@@ -810,7 +810,7 @@ export function App() {
   // 转纯图 PDF：整本逐页渲染成位图再拼回 PDF，文字层不保留（防篡改外发副本）。
   const runImageify = useCallback(async () => {
     if (!pdf.doc) return;
-    const target = await pickSavePath(`${fileStem(pdf.doc.name)}-纯图.pdf`);
+    const target = await pickSavePath(`${fileStem(pdf.doc.name)}-纯图.pdf`, pdf.doc.path);
     if (!target) return;
     try {
       const result = await pdfToImagePdf(target, 1600);
@@ -981,7 +981,7 @@ export function App() {
     if (pdf.doc.dirty) {
       const saved = pdf.doc.path ? await pdf.save() : null;
       if (saved) return true;
-      const target = await pickSavePath(pdf.doc.name || 'document.pdf');
+      const target = await pickSavePath(pdf.doc.name || 'document.pdf', pdf.doc.path);
       if (!target) return false;
       return (await pdf.saveAs(target)) !== null;
     }
@@ -1018,7 +1018,8 @@ export function App() {
         throw new Error(t('security.needDoc'));
       }
       const target = await pickSavePath(
-        `${fileStem(pdf.doc.name)}-${mode === 'set' ? 'protected' : 'unlocked'}.pdf`
+        `${fileStem(pdf.doc.name)}-${mode === 'set' ? 'protected' : 'unlocked'}.pdf`,
+        pdf.doc.path
       );
       if (!target) return;
 
@@ -1280,6 +1281,7 @@ export function App() {
       {dialog === 'compress' && doc ? (
         <CompressDialog
           defaultName={fileStem(doc.path) + '-compressed.pdf'}
+          sourcePath={doc.path}
           onClose={() => setDialog(null)}
           onRun={runCompress}
         />
@@ -1287,6 +1289,7 @@ export function App() {
       {dialog === 'markdown' && doc ? (
         <MarkdownDialog
           defaultName={fileStem(doc.path) + '.md'}
+          sourcePath={doc.path}
           onClose={() => setDialog(null)}
         />
       ) : null}

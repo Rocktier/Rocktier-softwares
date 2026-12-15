@@ -966,7 +966,8 @@ html.is-mac .toolbar {
    ═══════════════════════════════════════════════════════════════════ */
 
 .view-preview .md-viewer {
-  max-width: 860px;
+  /* 2026-12-15：仅预览 860px 实测正文 756px（整窗 39%），放宽阅读栏。 */
+  max-width: 1120px;
   margin: 0 auto;
 }
 

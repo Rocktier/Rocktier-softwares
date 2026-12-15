@@ -6,6 +6,7 @@ import { Modal } from './Modal';
 
 interface MarkdownDialogProps {
   defaultName: string;
+  sourcePath?: string;
   onClose: () => void;
 }
 
@@ -25,7 +26,7 @@ interface MarkdownDialogProps {
  * 误导，不是简洁。所以 warnings 一律列出来，且用可辨识的样式（不用
  * 只靠颜色）。
  */
-export function MarkdownDialog({ defaultName, onClose }: MarkdownDialogProps) {
+export function MarkdownDialog({ defaultName, sourcePath, onClose }: MarkdownDialogProps) {
   const t = useT();
   const [result, setResult] = useState<MarkdownConversion | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +51,7 @@ export function MarkdownDialog({ defaultName, onClose }: MarkdownDialogProps) {
   }, []);
 
   const exportMd = async () => {
-    const path = await pickMarkdownPath(defaultName);
+    const path = await pickMarkdownPath(defaultName, sourcePath);
     if (!path) return;
     setBusy(true);
     setError(null);

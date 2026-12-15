@@ -444,16 +444,25 @@ export async function pickPdfs(): Promise<string[]> {
   return Array.isArray(result) ? result : [result];
 }
 
-export async function pickSavePath(defaultName: string): Promise<string | null> {
+/** 把保存建议名落到源文件所在目录。只传裸文件名时系统对话框会沿用上次目录
+ *  （实测常落到桌面），与用户期待「另存到原文件旁」不符。 */
+export function defaultSavePath(defaultName: string, sourcePath?: string): string {
+  if (!sourcePath) return defaultName;
+  const cut = Math.max(sourcePath.lastIndexOf('/'), sourcePath.lastIndexOf('\\'));
+  if (cut < 0) return defaultName;
+  return sourcePath.slice(0, cut + 1) + defaultName;
+}
+
+export async function pickSavePath(defaultName: string, sourcePath?: string): Promise<string | null> {
   return saveDialog({
-    defaultPath: defaultName,
+    defaultPath: defaultSavePath(defaultName, sourcePath),
     filters: [{ name: 'PDF', extensions: ['pdf'] }],
   });
 }
 
-export async function pickPngSavePath(defaultName: string): Promise<string | null> {
+export async function pickPngSavePath(defaultName: string, sourcePath?: string): Promise<string | null> {
   return saveDialog({
-    defaultPath: defaultName,
+    defaultPath: defaultSavePath(defaultName, sourcePath),
     filters: [{ name: 'PNG', extensions: ['png'] }],
   });
 }
@@ -503,9 +512,9 @@ export async function saveMarkdown(outputPath: string): Promise<PathResult> {
 }
 
 /** 选一个 `.md` 保存位置（PDF→Markdown 导出用）。 */
-export async function pickMarkdownPath(defaultName: string): Promise<string | null> {
+export async function pickMarkdownPath(defaultName: string, sourcePath?: string): Promise<string | null> {
   return saveDialog({
-    defaultPath: defaultName,
+    defaultPath: defaultSavePath(defaultName, sourcePath),
     filters: [{ name: 'Markdown', extensions: ['md'] }],
   });
 }

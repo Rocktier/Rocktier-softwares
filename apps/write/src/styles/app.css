@@ -1239,7 +1239,8 @@ html.is-mac .topbar {
 }
 
 .preview-scroll .md-viewer {
-  max-width: 65ch;
+  /* 2026-12-15：与预览阅读栏统一放宽（原 65ch 正文约 542px / 整窗 28%）。 */
+  max-width: 920px;
   margin: 0 auto;
   padding: 56px 48px 72px;
 }

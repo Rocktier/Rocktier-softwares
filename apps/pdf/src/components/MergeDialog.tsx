@@ -25,7 +25,7 @@ export function MergeDialog({ onClose, onRun }: MergeDialogProps) {
 
   const chooseOutput = async () => {
     const name = files.length > 0 ? `${fileStem(files[0])}-merged.pdf` : 'merged.pdf';
-    const path = await pickSavePath(name);
+    const path = await pickSavePath(name, files[0]);
     if (path) setOutput(path);
   };
 

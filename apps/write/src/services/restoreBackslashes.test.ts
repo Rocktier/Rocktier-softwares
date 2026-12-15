@@ -93,10 +93,17 @@ describe("restoreEscapedBackslashes", () => {
     expect(restoreEscapedBackslashes("a\\\\\\\\b")).toBe("a\\\\b");
   });
 
-  it("末尾换行按原文补回（原文有才有）", () => {
+  it("末尾换行严格按原文（不多不少，保存 round-trip 字节级幂等）", () => {
     expect(restoreEscapedBackslashes("hello", "hello\n")).toBe("hello\n");
     // 原文本来就没有 → 尊重用户，不擅自添加
     expect(restoreEscapedBackslashes("hello", "hello")).toBe("hello");
+    // Tiptap 序列化多出的末尾换行不能累积（实测 2684 B → 2686 B）
+    expect(restoreEscapedBackslashes("hello\n", "hello\n")).toBe("hello\n");
+    expect(restoreEscapedBackslashes("hello\n\n", "hello\n")).toBe("hello\n");
+    expect(restoreEscapedBackslashes("hello\n", "hello")).toBe("hello");
+    expect(restoreEscapedBackslashes("hello", "hello\n\n")).toBe("hello\n\n");
+    // CRLF 原文在编辑器侧统一为 LF，写出仍按原文的换行数量
+    expect(restoreEscapedBackslashes("hello\n\n", "hello\r\n")).toBe("hello\n");
   });
 });
 
