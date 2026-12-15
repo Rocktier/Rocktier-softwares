@@ -3142,6 +3142,7 @@ dependencies = [
  "ed25519-dalek",
  "encoding_rs",
  "rocktier-core",
+ "rocktier-storekit",
  "serde",
  "serde_json",
  "tauri",
@@ -3155,6 +3156,10 @@ dependencies = [
 
 [[package]]
 name = "rocktier-core"
+version = "0.1.0"
+
+[[package]]
+name = "rocktier-storekit"
 version = "0.1.0"
 
 [[package]]
