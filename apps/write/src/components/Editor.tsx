@@ -4,7 +4,7 @@
  * Keeps v1 features: typewriter scroll, paragraph/sentence focus, Tab indent, list auto-continue.
  */
 import { memo, useEffect, useRef } from "react";
-import { Compartment, EditorState, Transaction } from "@codemirror/state";
+import { Annotation, Compartment, EditorState, Transaction } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
@@ -21,7 +21,7 @@ interface CmAPI {
 
 interface Props {
   content: string;
-  onChange: (content: string) => void;
+  onChange: (content: string, meta?: { sync?: boolean }) => void;
   onEditorReady?: (api: CmAPI) => void;
   onCursorMove?: (line: number) => void;
   onPasteImage?: (mime: string, base64Data: string) => void;
@@ -31,6 +31,11 @@ interface Props {
   cursorLine: number;
   placeholder?: string;
 }
+
+// 外部同步（打开文件/切标签）会落进 updateListener，但它不是用户编辑；
+// 尤其是 CRLF 文档：CodeMirror 建文档时把换行规范化为 LF，首帧同步会
+// 送来一份「内容不同」的字符串 —— 没有这个标记就会被误标成未保存。
+const externalSync = Annotation.define<boolean>();
 
 // ── Keymap: Enter auto-continues lists; Tab indented respecting multi-line blocks ────────────
 const rocktierKeymap = keymap.of([
@@ -158,7 +163,8 @@ export const Editor = memo(function Editor({
         ),
         EditorView.updateListener.of((u) => {
           if (u.docChanged) {
-            onChangeRef.current(u.state.doc.toString());
+            const sync = u.transactions.some((tr) => tr.annotation(externalSync));
+            onChangeRef.current(u.state.doc.toString(), sync ? { sync: true } : undefined);
           }
           if (u.selectionSet) {
             const ln = u.state.doc.lineAt(u.state.selection.main.head).number;
@@ -204,7 +210,7 @@ export const Editor = memo(function Editor({
       view.dispatch({
         changes: { from: 0, to: current.length, insert: content },
         // 外部内容同步（切标签 / 打开文件）不进撤销栈，否则 ⌘Z 会把别的文档写回当前文档（P0-3）
-        annotations: Transaction.addToHistory.of(false),
+        annotations: [Transaction.addToHistory.of(false), externalSync.of(true)],
       });
     }
   }, [content]);

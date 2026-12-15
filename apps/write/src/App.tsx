@@ -1234,10 +1234,12 @@ export default function App() {
           <div className={`editor-pane-wrap ${viewMode !== "source" ? "hidden" : ""}`}>
             <Editor
               content={activeDoc.content}
-              onChange={(content) => {
-                lastTypeRef.current = Date.now(); // 击节拍：外改轮询据此避让（W-P1-04）
+              onChange={(content, meta) => {
+                if (!meta?.sync) lastTypeRef.current = Date.now(); // 击节拍：外改轮询据此避让（W-P1-04）
                 setActiveDoc((d) =>
-                  d.content === content ? d : { ...d, content, modified: true }
+                  d.content === content
+                    ? d
+                    : { ...d, content, modified: meta?.sync ? d.modified : true }
                 );
               }}
               onEditorReady={() => setCmReady(true)}
