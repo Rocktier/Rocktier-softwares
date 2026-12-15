@@ -109,6 +109,23 @@ describe("RichTextEditor —— 首屏挂载不得把干净文档标成已修改
   });
 });
 
+describe("RichTextEditor —— CRLF 文档首屏挂载不得误标已修改", () => {
+  it("\\r\\n 文档挂载只产生带 sync 标记的上报", async () => {
+    const calls: Array<{ content: string; sync?: boolean }> = [];
+    await act(async () => {
+      root.render(
+        createElement(RichTextEditor, {
+          content: "第一段。\r\n\r\n第二段。\r\n",
+          onChange: (content: string, meta?: { sync?: boolean }) =>
+            calls.push({ content, sync: meta?.sync }),
+        })
+      );
+    });
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every((c) => c.sync === true)).toBe(true);
+  });
+});
+
 describe("RichTextEditor —— 编辑中段时光标不得跳走", () => {
   it("段落中间按回车：光标留在原处，不跳到文档末尾", async () => {
     const editor = await mount(BODY);

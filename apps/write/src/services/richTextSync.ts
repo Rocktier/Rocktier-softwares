@@ -120,6 +120,6 @@ export function syncRichTextContent(
   // ③ 结构相同就别碰 —— 碰了就是整篇替换，选区与撤销栈一起遭殃。
   if (isSameDocument(editor, next)) return "unchanged";
 
-  editor.commands.setContent(protectEscapedChars(next), { contentType: "markdown" });
+  editor.commands.setContent(protectEscapedChars(next), { contentType: "markdown", emitUpdate: false });
   return "replaced";
 }

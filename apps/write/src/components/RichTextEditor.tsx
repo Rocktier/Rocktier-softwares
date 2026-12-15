@@ -112,7 +112,7 @@ export function RichTextEditor({
       // 空文档提示：走 i18n 键，不硬编码语言
       Placeholder.configure({ placeholder: placeholder ?? t("editor.placeholder") }),
     ],
-    content: protectEscapedChars(initial.body),
+    content: protectEscapedChars(initial.body.replace(/\r\n/g, "\n")),
     contentType: "markdown",
     editorProps: {
       attributes: {
