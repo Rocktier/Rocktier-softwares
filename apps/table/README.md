@@ -7,10 +7,10 @@
 - 运行期零网络：CSP 无任何外部域，无 updater、无遥测、前端无 `fetch`。
 - 源文件只读永不改写；非 UTF-8 文件转码到应用缓存目录的临时文件再 mmap，退出或切换会话即删除。
 - 本机零编译：本地只跑 `npm test`（Node 内建测试）与仓库根 `node scripts/family-gate.mjs`；`cargo`/`vite`/`tsc`/`npm install` 均在 CI 执行。
-- 首次推送后 CI 会生成 `Cargo.lock` 与 `package-lock.json`，需回提交；在此之前不要伪造锁文件。
+- 锁文件（`src-tauri/Cargo.lock`、`package-lock.json`）由 CI 的锁同步工作流生成并提交，不要手改或伪造。
 
 ## 未完成（后续里程碑）
 
 - M2：清洗流水线（去重/筛选/列操作/撤销）。
 - M3：Excel/JSON/JSONL 导入与 XLSX/JSON/JSONL/Markdown 导出；pipe (`|`) 分隔符导出。
-- M4：商店/MAS 产品化、Table 专属图标（当前 `public/favicon.*` 与 `src-tauri/icons/*` 复用 Compressor 占位）、`family-gate`/`icon-sync`/CI workflow 登记、官网支付 map `TB` 同步、商店文案与截图。
+- M4：商店/MAS 产品化（含 MSIX 打包与发布）、Table 专属图标（当前 `public/favicon.*` 与 `src-tauri/icons/*` 复用 Compressor 占位）、`family-gate`/`icon-sync` 纳入 Table、官网支付 map `TB` 同步、商店文案与截图。
