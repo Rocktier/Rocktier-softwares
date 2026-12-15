@@ -71,14 +71,18 @@ jobs:
           test -f "$d/Cargo.toml" || { echo "::error::$d/Cargo.toml 不存在"; exit 1; }
 
       - name: 解析并写回 lock
+        id: resolve
         working-directory: apps/${{ inputs.app }}/src-tauri
         run: |
           set -euo pipefail
           had_lock=0
+          tauri_before=""
           if [ -f Cargo.lock ]; then
             cp Cargo.lock Cargo.lock.before
             had_lock=1
+            tauri_before=$(awk '/^name = "tauri"$/{getline; print $3}' Cargo.lock.before | tr -d '"')
           fi
+          echo "tauri_before=${tauri_before}" >> "$GITHUB_OUTPUT"
           cargo metadata --format-version 1 > /dev/null
           test -f Cargo.lock || { echo "::error::cargo metadata 未生成 Cargo.lock"; exit 1; }
           if [ "$had_lock" -eq 1 ]; then
@@ -91,17 +95,22 @@ jobs:
 
       - name: 核对 tauri 版本没被顶上去
         working-directory: apps/${{ inputs.app }}/src-tauri
+        env:
+          TAURI_BEFORE: ${{ steps.resolve.outputs.tauri_before }}
         run: |
           set -euo pipefail
           # 加一个插件就把 tauri 从 2.11.x 顶到 2.12.x 是已知事故形态（D-193 / D-217），
-          # 会连带 windows-core 双版本报 E0599。锁文件里 tauri 的版本必须还在 2.11 或 2.12
-          # 的原位 —— 一旦跨到别的大版本而 manifest 没动，就是解析失控，别提交。
+          # 会连带 windows-core 双版本报 E0599。已有 lock 的款不得跨 minor 漂移；
+          # 首次生成（新应用尚无 lock）允许落在当前已验证区间 2.11 ~ 2.13。
           v=$(awk '/^name = "tauri"$/{getline; print $3}' Cargo.lock | tr -d '"')
-          echo "tauri in lock = ${v}"
+          echo "tauri in lock = ${v} (before: ${TAURI_BEFORE:-<none>})"
           case "$v" in
-            2.11.*|2.12.*) ;;
-            *) echo "::error::tauri 解析到 ${v}，超出预期区间（2.11/2.12），拒绝提交"; exit 1 ;;
+            2.11.*|2.12.*|2.13.*) ;;
+            *) echo "::error::tauri 解析到 ${v}，超出预期区间（2.11/2.12/2.13），拒绝提交"; exit 1 ;;
           esac
+          if [ -n "${TAURI_BEFORE:-}" ] && [ "${v%.*}" != "${TAURI_BEFORE%.*}" ]; then
+            echo "::error::tauri 从 ${TAURI_BEFORE} 被顶到 ${v}（已有 lock 的 minor 不得变化），拒绝提交"; exit 1
+          fi
 
       - name: 有变化才提交
         if: ${{ inputs.commit }}
