@@ -30,6 +30,7 @@ on:
           - ocr
           - pdf
           - pic2webp
+          - table
           - write
       commit:
         description: '解析完直接把 Cargo.lock 提交回当前分支'
@@ -68,17 +69,25 @@ jobs:
           set -euo pipefail
           d="apps/${{ inputs.app }}/src-tauri"
           test -f "$d/Cargo.toml" || { echo "::error::$d/Cargo.toml 不存在"; exit 1; }
-          test -f "$d/Cargo.lock" || { echo "::error::$d/Cargo.lock 不存在"; exit 1; }
 
       - name: 解析并写回 lock
         working-directory: apps/${{ inputs.app }}/src-tauri
         run: |
           set -euo pipefail
-          cp Cargo.lock Cargo.lock.before
+          had_lock=0
+          if [ -f Cargo.lock ]; then
+            cp Cargo.lock Cargo.lock.before
+            had_lock=1
+          fi
           cargo metadata --format-version 1 > /dev/null
-          echo "--- Cargo.lock diff ---"
-          diff -u Cargo.lock.before Cargo.lock && echo "(无变化)" || true
-          rm Cargo.lock.before
+          test -f Cargo.lock || { echo "::error::cargo metadata 未生成 Cargo.lock"; exit 1; }
+          if [ "$had_lock" -eq 1 ]; then
+            echo "--- Cargo.lock diff ---"
+            diff -u Cargo.lock.before Cargo.lock && echo "(无变化)" || true
+            rm Cargo.lock.before
+          else
+            echo "--- 首次生成 Cargo.lock ---"
+          fi
 
       - name: 核对 tauri 版本没被顶上去
         working-directory: apps/${{ inputs.app }}/src-tauri
@@ -99,7 +108,7 @@ jobs:
         run: |
           set -euo pipefail
           f="apps/${{ inputs.app }}/src-tauri/Cargo.lock"
-          if git diff --quiet -- "$f"; then
+          if git diff --quiet -- "$f" && [ -z "$(git status --porcelain -- "$f")" ]; then
             echo "lock 已是最新，无需提交"
             exit 0
           fi

@@ -32,6 +32,7 @@ jobs:
       cad-viewer: ${{ steps.f.outputs.cad-viewer }}
       compressor: ${{ steps.f.outputs.compressor }}
       journal: ${{ steps.f.outputs.journal }}
+      table: ${{ steps.f.outputs.table }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -54,6 +55,8 @@ jobs:
               - 'apps/compressor/**'
             journal:
               - 'apps/journal/**'
+            table:
+              - 'apps/table/**'
 
   # 家族前端共享层（packages/core-ui）。**总是跑**，不挂 paths-filter ——
   # 共享层被 6 款引用，而上面的 filter 只按 apps/<app> 分桶，`packages/core-ui/**`
@@ -450,3 +453,38 @@ jobs:
       - name: Rust lints
         working-directory: apps/journal/src-tauri
         run: cargo clippy --all-targets --locked -- -D warnings
+
+  table:
+    name: Tests & Lints (Table)
+    needs: changes
+    if: needs.changes.outputs.table == 'true'
+    concurrency:
+      group: macos-checks-${{ github.ref_name }}-table
+      cancel-in-progress: false
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+          cache-dependency-path: apps/table/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Ensure clippy component
+        run: rustup component add clippy
+      - name: Install dependencies
+        working-directory: apps/table
+        run: npm ci
+      - name: Type check + build
+        working-directory: apps/table
+        run: npm run build
+      - name: Static and unit tests
+        working-directory: apps/table
+        run: npm test
+      - name: Rust tests + clippy
+        working-directory: apps/table/src-tauri
+        run: |
+          cargo test --all-targets --locked
+          cargo clippy --all-targets --locked -- -D warnings
