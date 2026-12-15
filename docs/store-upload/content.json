@@ -5,9 +5,9 @@
     "whatsnew": "What's new in 1.3.7\n\n- A one-click Try Sample, so you can see the app before you commit: it opens a real document and lets you touch every tool.\n- Help menu diagnostics export: ask for help with facts, not guesses.\n- Dark-mode modal buttons keep their contrast - no more white on white.\n- Bundled Noto Sans SC for crisp Chinese text on Windows, and Windows window and shortcut handling aligned across the family.",
     "shots": [
       ["win-01-read.png", "Type a word and every match lights up - find as you type, offline."],
-      ["win-02-dark.png", "A dark room and a bright page. The document stays readable at midnight."],
-      ["win-03-compress.png", "Shrink a heavy file to a shareable size - and see exactly what changed."],
-      ["win-04-password.png", "Lock a document with a password only you know."]
+      ["win-02-dark.png", "A dark interface around a bright page — the paper stays white and sharp at midnight."],
+      ["win-03-compress.png", "Pick a profile and write a lighter copy — your source file is never modified."],
+      ["win-04-password.png", "Lock a copy with your own passphrase before it leaves your desk."]
     ]
   },
   "write": {
@@ -16,9 +16,9 @@
     "whatsnew": "What's new in 1.5.7\n\n- Help menu export of anonymized diagnostics, so a support question starts with facts.\n- Bundled Noto Sans SC for crisp Chinese text on Windows.\n- Windows window and shortcut handling aligned across the family.",
     "shots": [
       ["win-01-focus.png", "Chapters with word counts and a typeset page - every word stays on your PC."],
-      ["win-03-weights.png", "Headings, rhythm, spacing - the page looks the way the finished book will."],
-      ["win-04-dark.png", "Late-night chapters. A dark page and nothing else asking for attention."],
-      ["win-02-chinese.png", "Novels in any language. Chinese type stays crisp at every size."]
+      ["win-02-chapters.png", "A chapter tree with per-chapter word counts and a running total."],
+      ["win-03-typeset.png", "Typeset preview shows headings, rhythm and spacing before export."],
+      ["win-04-dark.png", "Dark theme and focus mode — the room goes dark, the prose stays legible."]
     ]
   },
   "cad-viewer": {
@@ -27,9 +27,9 @@
     "whatsnew": "What's new in 0.2.26\n\n- MULTILEADER geometry and leader-to-text rendering: the notes on your drawings now read the way they were written.\n- A one-click Try Sample on the empty state.\n- Help menu diagnostics export.\n- Bundled Noto Sans SC for crisp Chinese text, with Windows window and shortcut handling aligned.",
     "shots": [
       ["win-01-multileader.png", "Open a DWG or DXF and the whole plan fits the screen - layers, dimensions, offline."],
-      ["win-02-multileader-dark.png", "The same drawing after dark - dimensions stay legible on a dark sheet."],
-      ["win-03-large-dwg.png", "A large site plan, opened in seconds. No conversion step, no upload."],
-      ["win-05-try-sample.png", "Try Sample opens a real drawing in one click - see it before you buy it."]
+      ["win-02-layers.png", "Filter by name, then click the eye to hide or show a layer — the drawing updates as you go."],
+      ["win-03-export.png", "Whole drawing or current view, dark or white, PNG or bitmap PDF — saved straight to your folder."],
+      ["win-04-dxf-annotations.png", "Multileader callouts, dimensions and title blocks show up in place — no conversion step."]
     ]
   },
   "ocr": {
@@ -38,9 +38,9 @@
     "whatsnew": "What's new in 1.0.9\n\n- English word spacing is restored more faithfully, so a recognised sentence reads like a sentence again.\n- The Windows \"show in Explorer\" wording now says exactly what it does.\n- A one-click Try Sample on the empty state.\n- Help menu diagnostics export, and bundled Noto Sans SC for crisp Chinese text.",
     "shots": [
       ["win-01-extract.png", "One scanned page, 82 lines of text in 3.5 seconds - every line counted, offline."],
-      ["win-02-chinese.png", "Mixed Chinese and Latin pages come out clean, line by line."],
-      ["win-03-drop.png", "Drop a PDF, a PNG, or a JPG. Recognition starts on your machine."],
-      ["win-04-try-sample.png", "Try Sample: watch a real scan turn into searchable text, in one click."]
+      ["win-02-export.png", "Save the recognised text as a searchable PDF, Word or plain TXT — or copy it out."],
+      ["win-03-preprocess.png", "Straighten the page, remove screen moiré and lift the contrast — each optional."],
+      ["win-04-import.png", "Drop a scan, or click Try a sample to watch a real invoice come back as text."]
     ]
   },
   "markdown": {
@@ -49,9 +49,9 @@
     "whatsnew": "What's new in 1.0.34\n\n- An experimental Live view renders the page around your cursor as you type.\n- Small 640x480 windows keep their top spacing, and search no longer steals focus after the first keystroke.\n- Help menu diagnostics export.\n- Bundled Noto Sans SC for crisp Chinese text on Windows.",
     "shots": [
       ["win-01-preview.png", "The rendered page is what you see - switch to source only when you need to."],
-      ["win-02-split.png", "Split view: the text you type on one side, the document it becomes on the other."],
-      ["win-03-focus.png", "Nothing between you and the paragraph. The rest waits."],
-      ["win-04-live-render.png", "Live view renders headings, quotes and lists as you go."]
+      ["win-02-split.png", "Split view keeps source and rendered page side by side — scroll either side and the other follows."],
+      ["win-03-code-math.png", "Fenced code highlighted per language and math typeset with KaTeX, offline."],
+      ["win-04-outline-export.png", "Every heading in the outline with a density bar — export standalone HTML or print to PDF."]
     ]
   },
   "journal": {
@@ -60,9 +60,9 @@
     "whatsnew": "What's new in 0.2.26\n\n- Help menu diagnostics export.\n- Bundled Noto Sans SC for crisp Chinese text on Windows.\n- Windows window and shortcut handling aligned across the family.",
     "shots": [
       ["win-01-timeline.png", "One page a day, encrypted on disk - no account, no cloud."],
-      ["win-02-write.png", "One page, one mood row, nothing else in the way."],
-      ["win-03-calendar.png", "A calendar of your own days, kept entirely on your machine."],
-      ["win-04-locked.png", "Ciphertext on disk, a password at the door. Nothing opens without it."]
+      ["win-02-calendar.png", "Entries show up as dots and moods on the calendar — a month in review tallies the mood mix and frequent words."],
+      ["win-03-search.png", "Full-text search looks inside every entry — decrypted in memory on your own machine."],
+      ["win-04-lock.png", "One passphrase seals the vault — a hint question or recovery code if you forget it."]
     ]
   },
   "pic2webp": {
@@ -71,9 +71,9 @@
     "whatsnew": "What's new in 1.10.10\n\n- A one-click Try Sample, so you can watch a real before-and-after before you buy.\n- Help menu diagnostics export.\n- Bundled Noto Sans SC for crisp Chinese text on Windows.",
     "shots": [
       ["win-01-convert.png", "2.3 MB in, 122.1 KB out - 94% lighter in 303 ms, on your PC."],
-      ["win-02-drop.png", "Drop a folder. The batch runs on your machine, not on a server."],
-      ["win-04-try-sample.png", "Try Sample: see a real before-and-after in one click."],
-      ["win-03-chinese.png", "The same quiet interface in Chinese, with the same honest numbers."]
+      ["win-02-batch.png", "Every card shows its own savings and the panel keeps the batch tally."],
+      ["win-03-preview.png", "Press Space on a finished card to inspect the result large in the grid."],
+      ["win-04-resize-format.png", "Resize on the way out, pick WebP or AVIF, four quality presets in the title bar."]
     ]
   }
 }

@@ -1,7 +1,7 @@
 # Rocktier Write — Microsoft Store 提交主文档（v1.1.7 · 首次提交）
 
 > **唯一真源**。本文所有字段可直接粘贴到 Partner Center。
-> 产品截图在 `store-assets/screenshots/`，商店磁贴在 `store-assets/store-tile-300.png`，
+> 产品截图在 `store-assets/win-*.png`（v2，2560×1600），商店磁贴在 `store-assets/store-tile-300.png`，
 > 样板文档在 `store-assets/sample-novel.md`。**界面语言以英文为准**（用户群 English-first，
 > 中文列表仅作第二语言补充）。
 
@@ -172,23 +172,20 @@ src-tauri/gen/windows/Assets/Square150x150Logo.png  150×150
 src-tauri/gen/windows/Assets/Wide310x150Logo.png    310×150
 ```
 
-### 截图（`store-assets/screenshots/`，英文界面）
+### 截图（`store-assets/win-*.png`，英文界面，v2 · 2560×1600 PNG）
 
 | # | 文件 | 画面 |
 |---|---|---|
-| 1 | `write-1-editor-chapters.png` | 编辑视图 + 章节侧栏（词数/目标） |
-| 2 | `write-2-focus-mode.png` | 专注模式（段落淡出） |
-| 3 | `write-3-preview.png` | 实时预览视图 |
-| 4 | `write-4-find-replace.png` | 查找替换栏 |
-| 5 | `write-5-multi-tab.png` | 多文档标签 |
-| 6 | `write-6-dark.png` | 深色主题 + 句子专注（夜间写作场景） |
+| 1 | `win-01-focus.png` | 章节侧栏（词数/目标）+ 专注编辑视图（封面图） |
+| 2 | `win-02-chapters.png` | 章节树 + 每章词数 + 累计 |
+| 3 | `win-03-typeset.png` | 排版预览（标题/段落节奏/间距） |
+| 4 | `win-04-dark.png` | 深色主题 + 专注模式 |
 
-拍摄方法（家族已验证流程，取自 MD）：构建 macOS 版 → 打开 `sample-novel.md` →
-`osascript` 激活并固定窗口 1280×772 于 {20,60} → `screencapture -x -R20,60,1280,772` →
-PIL 后处理（Write 用透明标题栏不可整裁）：**交通灯区域按顶栏底色精准覆盖 + 圆角修方**
-（脚本 `/tmp/w-shot.py`，底色自适应深浅主题）→ 自查：交通灯三色像素计数为 0、四角为底色。
-※ 操作要点：按钮点击优先用 System Events AX 元素名（坐标易偏）；输入文本走 pbcopy+⌘V
-（osascript keystroke 会被中文输入法拦截产生乱串）；每拍一张先跑"灯位哨兵"确认窗口在最前。
+顺序与 caption 以 `docs/store-upload/content.json` 的 `write.shots` 为准。
+拍摄方式：Windows 实机安装版真实窗口（2560×1600 内容区，英文界面 +
+`sample-novel.md`），禁止 headless 渲染；v2 规范为浅暖纸画布、强调色
+#c2410c、Noto Sans SC Black 两行超大标题 + 黄底关键词。旧的
+`store-assets/screenshots/` macOS 截图已在 v2 上线时删除。
 
 > 截图一律英文界面 + 英文样板 `sample-novel.md`（English-first，用户明确要求）。
 

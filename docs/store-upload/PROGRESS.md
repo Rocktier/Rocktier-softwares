@@ -24,7 +24,7 @@
 ## Write 全流程（约 20–30 分钟）
 
 - 从 overview 的 `/submissions/{id}/availability` 链接取当前草稿 submission id。
-- 截图上传顺序（`apps/write/store-assets/`）：`win-01-focus.png` → `win-03-weights.png` → `win-04-dark.png` → `win-02-chinese.png`。
+- 截图上传顺序（`apps/write/store-assets/`，2026-12-15 v2）：`win-01-focus.png` → `win-02-chapters.png` → `win-03-typeset.png` → `win-04-dark.png`。
 - 文案在 `docs/store-upload/content.json` 的 `write` 节（description 1899 字符，注意 Store 上限 10000 字符，无问题）。
 - 海报：`apps/write/store-assets/poster.png` → 9:16 招贴画槽位。
 - 包：`Rocktier Write_1.5.7.0.msixbundle`（本机在 `C:/Users/Dang/ego/store-update-20261212/dl-write/`，另一台机器可从中央 release `write/v1.5.7` 重新下载 store 通道产物）。
@@ -35,7 +35,7 @@
 
 1. 确认 CI 修复已推送（commit `bf259777`：ort-sys 目录预建紧贴构建步骤，防止 rust-cache 恢复清掉）。
 2. 派发 `gh workflow run ocr-store-msix.yml --ref main`，产物 artifact 名 `RocktierOCR-store-msix`。
-3. 下载 MSIX 后按 Write 同样流程：截图 `win-01-extract.png` → `win-02-chinese.png` → `win-03-drop.png` → `win-04-try-sample.png`，海报 `apps/ocr/store-assets/poster.png`，文案 `content.json` 的 `ocr` 节。
+3. 下载 MSIX 后按 Write 同样流程：截图（v2）`win-01-extract.png` → `win-02-export.png` → `win-03-preprocess.png` → `win-04-import.png`，海报 `apps/ocr/store-assets/poster.png`，文案 `content.json` 的 `ocr` 节。
 4. 若 CI 仍红：报错仍是 `ort-sys ... dynamic_link.rs:42` NotFound，则检查 `.github/workflows/ocr-store-msix.yml` 中预建步骤是否仍位于 Build 步骤紧前。
 
 ## Partner Center 操作要点（复用）
@@ -51,7 +51,7 @@
 
 ## 素材归档
 
-- 商店截图（1920×1080）：`apps/{pdf,write,cad-viewer,journal,markdown,ocr,pic2webp}/store-assets/win-*.png`。
+- 商店截图（v2，2560×1600 PNG）：`apps/{pdf,write,cad-viewer,journal,markdown,ocr,pic2webp,compressor}/store-assets/win-*.png`，每款 `win-01`..`win-04` 共 4 张（2026-12-15 重拍入仓；旧版 1920×1080 与 macOS 旧图已删）。
 - 9:16 海报（1440×2160）：`apps/*/store-assets/poster.png`。
 - 文案与截图标题：`docs/store-upload/content.json`。
 - 已用/示例 CSV：`docs/store-upload/listing/`。
@@ -90,7 +90,7 @@
   - 9:16 海报：含「9:16 招贴画」的 `.logo-upload-section` 内 `new-image-button`（先 `scrollIntoView` 再按坐标真实点击）。
   - 300×300 磁贴：「1:1 应用磁贴图标」区块的 `image-update-button`。
   - 保存：`button[name=save_button]` 真实鼠标点击，成功跳回 overview。
-- **素材与文案真源**：截图 `apps/<slug>/store-assets/win-*.png`（content.json 每款用 4 张；CAD/Journal/PDF 另有第 5 张未用）；海报 `poster.png`（Compressor 缺，且其商店产品为 PDF Squeeze 不可更新）；磁贴 `store-tile-300.png`；caption/description/whatsnew 在 `docs/store-upload/content.json`；截图顺序以 `shots` 数组为准（p2w = 01,02,04,03；write = 01,03,04,02）。
+- **素材与文案真源**：截图 `apps/<slug>/store-assets/win-*.png`（2026-12-15 v2 重拍后每款统一 4 张 `win-01`..`win-04`，全部 2560×1600）；海报 `poster.png`（Compressor 缺，且其商店产品为 PDF Squeeze 不可更新）；磁贴 `store-tile-300.png`；caption/description/whatsnew 在 `docs/store-upload/content.json`；截图顺序以 `shots` 数组为准（p2w = 01,02,03,04；write = 01,02,03,04）。若 `审核说明.md` 中家族统一图 `win-05-family.png` 审核通过，再追加为每款第 5 张（可共用同一文件）。
 - **CSV 现状**：仅 `cad-listing.csv` / `md-listing.csv` / `p2w-listing.csv` 有 en-us 内容；pdf/journal/ocr/write 导入前先从 overview「导出列表」取模板再改，避免空列清掉 features；导入不会清已上传图片。
 
 ---
