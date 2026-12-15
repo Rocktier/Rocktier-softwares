@@ -124,3 +124,11 @@
 - 校验 API 是排查「内容齐全但状态未完成」的最快手段：在 overview 上 patch XHR 后刷新/切页即可捕获 `validate` 响应，比逐页对比 CSV 更快定位。
 - 修改短标题/语音标题后无需重传图片，保存即触发重新校验；状态徽标与提交按钮同步刷新（约几秒）。
 - 本轮临时目录 `C:/Users/Dang/ego/store-update-20261213/` 与 `Downloads/listingData-*.csv` 已清理。
+
+## 2026-12-15 · MAS 新 App 构建上传（关键突破）
+
+- **症状**：CAD/Compressor 新 App 用 iTMSTransporter（旧 IRA 通道）上传报成功，但 ASC 永不生成构建（多次换 build 号无效）。
+- **根因**：ASC 新 `buildUploads` API 返回真实错误——包内文件带 `com.apple.quarantine` 扩展属性（本机下载的描述文件/解包残留）。旧通道对此静默失败。
+- **修复**：8 款 `build-appstore.sh` 在 codesign 前 `xattr -cr "$app"`、productbuild 后 `xattr -cr "$pkg"`（提交见仓库）。
+- **新上传通道**（推荐用于新 App/API 场景）：`POST /v1/buildUploads` → `POST /v1/buildUploadFiles`（assetType=ASSET, uti=com.apple.pkg）→ 分片 PUT → PATCH uploaded=true；状态轮询到 COMPLETE。CAD build 4、Compressor build 3 均已 COMPLETE/VALID。
+- **仍待**：两款提交审核所需 ASC 项（年龄分级问卷、登录信息/联系人、内容版权保存确认）；Journal 出口合规仍等 CCATS/ERN。

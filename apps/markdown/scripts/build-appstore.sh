@@ -337,6 +337,10 @@ cmd_sign() {
     done
 
     echo ""
+    # ASC 拒收带 com.apple.quarantine 的包内文件（下载的描述文件/素材常带）。
+    # 必须在 codesign 之前清掉：签名后再删会破坏密封，verify 会报损坏。
+    xattr -cr "$app" 2>/dev/null || true
+
     echo "🔏 签名 .app（不加 --options runtime / 不加 --timestamp）..."
     codesign --force --sign "$sign_id" --entitlements "$merged" "$app"
 
@@ -376,6 +380,7 @@ cmd_sign() {
     echo ""
     echo "📦 productbuild 出 .pkg..."
     productbuild --component "$app" /Applications --sign "$installer_id" "$pkg"
+    xattr -cr "$pkg" 2>/dev/null || true
     [ -s "$pkg" ] || die "pkg 为空：${pkg}"
 
     local sig
