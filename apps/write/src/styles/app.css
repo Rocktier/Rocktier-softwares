@@ -719,7 +719,8 @@ html.is-mac .topbar {
 /* 编辑与预览共用同一条居中阅读栏：同一份稿子，不该有两种边距。
    居中放在宿主层——cm-content 受 CM 弹性布局支配，约束会被吃掉。 */
 .editor-scroll > .cm-root {
-  max-width: 65ch;
+  /* 2026-12-15：随窗口放宽（原 65ch 在 1920 宽窗正文仅 542px），与预览同一节奏。 */
+  max-width: clamp(680px, 68%, 1320px);
   margin: 0 auto;
 }
 
@@ -1016,7 +1017,7 @@ html.is-mac .topbar {
   line-height: 1.7;
   color: var(--text-primary);
   /* 宽度上限：与 Preview 的正文栏同宽，两视图切换时行不会突然重排 */
-  max-width: 65ch;
+  max-width: clamp(680px, 68%, 1320px);
   margin: 0 auto;
   width: 100%;
   min-height: 100%;
@@ -1239,8 +1240,9 @@ html.is-mac .topbar {
 }
 
 .preview-scroll .md-viewer {
-  /* 2026-12-15：与预览阅读栏统一放宽（原 65ch 正文约 542px / 整窗 28%）。 */
-  max-width: 920px;
+  /* 2026-12-15：随窗口放宽（原 65ch 正文约 542px / 整窗 28%；
+     1920 宽窗现为 1131px / 正文 1035px，大屏上限 1320px）。 */
+  max-width: clamp(680px, 68%, 1320px);
   margin: 0 auto;
   padding: 56px 48px 72px;
 }

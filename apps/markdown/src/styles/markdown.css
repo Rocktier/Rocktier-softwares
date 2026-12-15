@@ -9,7 +9,7 @@
   line-height: 1.8;
   color: var(--text-primary);
   /* 2026-12-15：65ch 在 1920 宽窗分屏实测正文仅 ~494px（预览侧 60%），
-     过窄；放宽到 920px 上限，由容器宽度自然收拢。 */
+     过窄；分屏上限放宽到 920px，仅预览由 app.css 的 clamp 随窗口放宽。 */
   max-width: 920px;
   margin: 0 auto;
   padding: 48px 52px 120px;
