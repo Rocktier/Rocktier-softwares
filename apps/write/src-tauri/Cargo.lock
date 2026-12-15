@@ -3235,6 +3235,10 @@ name = "rocktier-core"
 version = "0.1.0"
 
 [[package]]
+name = "rocktier-storekit"
+version = "0.1.0"
+
+[[package]]
 name = "rocktier-write"
 version = "1.5.7"
 dependencies = [
@@ -3242,6 +3246,7 @@ dependencies = [
  "docx-rs",
  "ed25519-dalek",
  "rocktier-core",
+ "rocktier-storekit",
  "serde",
  "serde_json",
  "tauri",
