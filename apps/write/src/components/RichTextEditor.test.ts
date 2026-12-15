@@ -84,6 +84,31 @@ async function mount(initial: string) {
   return getEditor(container);
 }
 
+describe("RichTextEditor —— 首屏挂载不得把干净文档标成已修改", () => {
+  it("挂载时的规范化上报带 sync 标记，用户编辑才是不带标记的改动", async () => {
+    const calls: Array<{ content: string; sync?: boolean }> = [];
+    await act(async () => {
+      root.render(
+        createElement(RichTextEditor, {
+          content: BODY,
+          onChange: (content: string, meta?: { sync?: boolean }) =>
+            calls.push({ content, sync: meta?.sync }),
+        })
+      );
+    });
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every((c) => c.sync === true)).toBe(true);
+
+    const editor = getEditor(container);
+    calls.length = 0;
+    await act(async () => {
+      editor.commands.insertContent("改" as never);
+    });
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.some((c) => c.content.includes("改") && c.sync !== true)).toBe(true);
+  });
+});
+
 describe("RichTextEditor —— 编辑中段时光标不得跳走", () => {
   it("段落中间按回车：光标留在原处，不跳到文档末尾", async () => {
     const editor = await mount(BODY);

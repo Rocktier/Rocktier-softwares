@@ -1236,7 +1236,9 @@ export default function App() {
               content={activeDoc.content}
               onChange={(content) => {
                 lastTypeRef.current = Date.now(); // 击节拍：外改轮询据此避让（W-P1-04）
-                setActiveDoc((d) => ({ ...d, content, modified: true }));
+                setActiveDoc((d) =>
+                  d.content === content ? d : { ...d, content, modified: true }
+                );
               }}
               onEditorReady={() => setCmReady(true)}
               onCursorMove={onCursorMove}
@@ -1251,9 +1253,13 @@ export default function App() {
           <div className={`rich-pane-wrap ${viewMode !== "rich" ? "hidden" : ""}`}>
             <RichTextEditor
               content={activeDoc.content}
-              onChange={(content) => {
-                lastTypeRef.current = Date.now();
-                setActiveDoc((d) => ({ ...d, content, modified: true }));
+              onChange={(content, meta) => {
+                if (!meta?.sync) lastTypeRef.current = Date.now();
+                setActiveDoc((d) =>
+                  d.content === content
+                    ? d
+                    : { ...d, content, modified: meta?.sync ? d.modified : true }
+                );
               }}
               onPasteImage={onPasteImage}
               onCursorMove={onCursorMove}

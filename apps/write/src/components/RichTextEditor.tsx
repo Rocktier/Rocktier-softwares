@@ -59,7 +59,7 @@ export function useRichText(): Editor | null {
 interface Props {
   /** 完整 markdown 原文（含 frontmatter）—— 与 CodeMirror 侧共用同一份。 */
   content: string;
-  onChange: (content: string) => void;
+  onChange: (content: string, meta?: { sync?: boolean }) => void;
   /** 粘贴图片事件上抛：App 负责落盘，Tiptap 这边只负责把图片插进文档。 */
   onPasteImage?: (mime: string, base64Data: string) => void;
   onCursorMove?: (line: number) => void;
@@ -195,7 +195,8 @@ export function RichTextEditor({
       const next = composeContent(editorBodyToDisk(editor, originalRef.current), fmRef.current);
       // 同样记回声：这份是本组件推上去的，父组件送回来时不该被当成外部改动。
       lastEmittedRef.current = next;
-      onChangeRef.current(next);
+      // 挂载时上报的是编辑器对原文的规范化，不是用户编辑；带 sync 让上层只同步内容、不标脏。
+      onChangeRef.current(next, { sync: true });
     }
   }, [editor]);
 
