@@ -1175,7 +1175,7 @@ mod tests {
     #[test]
     fn export_quotes_rewrites_delimiter_and_guards_formulas() {
         let dir = temp_dir("export");
-        let src = b"a,b,c\n\"x,y\",\"q\"\"z\",=SUM(1,2)\nplain,text,@cmd\n";
+        let src = b"a,b,c\n\"x,y\",\"q\"\"z\",\"=SUM(1,2)\"\nplain,text,@cmd\n";
         let dest = dir.join("out.tsv");
         let res = export_csv(src, b',', &dest, b'\t', true, None, true).unwrap();
         assert_eq!(res.rows, 2);
@@ -1188,7 +1188,10 @@ mod tests {
         let preview = dir.join("preview.csv");
         let res = export_csv(src, b',', &preview, b',', false, Some(1), false).unwrap();
         assert_eq!(res.rows, 1);
-        assert_eq!(fs::read_to_string(&preview).unwrap(), "\"x,y\",\"q\"\"z\",=SUM(1,2)\n");
+        assert_eq!(
+            fs::read_to_string(&preview).unwrap(),
+            "\"x,y\",\"q\"\"z\",\"=SUM(1,2)\"\n"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
