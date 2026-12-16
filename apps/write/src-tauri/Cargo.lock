@@ -3240,7 +3240,7 @@ version = "0.1.0"
 
 [[package]]
 name = "rocktier-write"
-version = "1.5.8"
+version = "1.5.9"
 dependencies = [
  "base64 0.22.1",
  "docx-rs",

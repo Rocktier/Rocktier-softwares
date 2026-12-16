@@ -60,7 +60,7 @@
   },
   "productName": "Rocktier Write",
   "mainBinaryName": "RocktierWrite",
-  "version": "1.5.8",
+  "version": "1.5.9",
   "identifier": "com.rocktier.write",
   "app": {
     "windows": [
