@@ -107,6 +107,11 @@ test("renderer source makes no network calls", async () => {
   assert.match(api, /invoke<OpenResult>\("open_file"/);
   assert.match(api, /invoke<SearchResult>\("find_cells"/);
   assert.match(api, /invoke<ExportResult>\("export_table"/);
+  assert.match(api, /invoke<XlsxPlan>\("plan_xlsx_export"/);
+  const dialog = await read("src/components/ExportDialog.tsx");
+  assert.match(dialog, /Excel \(\.xlsx\)/);
+  assert.match(dialog, /precisionAck/);
+  assert.match(dialog, /planXlsxExport/);
 });
 
 test("license wiring pins Table product codes and channels", async () => {
@@ -133,6 +138,18 @@ test("engine enforces free preview limit and sample size", async () => {
   assert.match(engine, /fn find_cells\(/);
   assert.match(engine, /fn export_csv\(/);
   assert.match(engine, /fn scan_chunk\(/);
+  assert.match(engine, /fn export_xlsx\(/);
+  assert.match(engine, /fn plan_xlsx\(/);
+  assert.match(engine, /fn protection_reason\(/);
+  assert.match(engine, /XLSX_MAX_DATA_ROWS:\s*u64\s*=\s*1_048_575/);
+  assert.match(engine, /verify_xlsx_volume\(/);
+  const cargo = await read("src-tauri/Cargo.toml");
+  assert.match(cargo, /rust_xlsxwriter/);
+  assert.match(cargo, /calamine/);
+  const lib = await read("src-tauri/src/lib.rs");
+  assert.match(lib, /fn plan_xlsx_export\(/);
+  assert.match(lib, /plan_xlsx_export,/);
+  assert.match(lib, /engine::export_xlsx\(/);
 });
 
 test("frontend i18n, fonts and private theme tokens stay symmetric", async () => {
