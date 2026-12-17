@@ -1602,6 +1602,7 @@ pub fn export_xlsx(
     let mut tmp_paths: Vec<PathBuf> = Vec::new();
     let mut written: Vec<WrittenVolume> = Vec::new();
     let mut offset = layout.data_offset;
+    let mut total_rows = 0u64;
 
     let write_result = (|| -> Result<(), String> {
         for (volume_index, final_path) in final_paths.iter().enumerate() {
@@ -1631,7 +1632,10 @@ pub fn export_xlsx(
                     }
                 }
                 let sheet_row_offset = u32::from(include_header);
-                while offset < data.len() && volume_rows < XLSX_MAX_DATA_ROWS {
+                while offset < data.len()
+                    && volume_rows < XLSX_MAX_DATA_ROWS
+                    && total_rows < layout.rows
+                {
                     let Some((record, next)) = parse_record(data, offset, in_delimiter) else {
                         break;
                     };
@@ -1650,6 +1654,7 @@ pub fn export_xlsx(
                         verify_rows.push(row);
                     }
                     volume_rows += 1;
+                    total_rows += 1;
                 }
             }
             workbook
@@ -2205,9 +2210,10 @@ mod tests {
     #[test]
     fn utf16le_bom_source_transcodes_cjk_emoji_to_utf8() {
         let dir = temp_dir("utf16");
-        let (utf16_bytes, _, _) = encoding_rs::UTF_16LE.encode("姓名,备注\r\n张三,😀 東京\r\n");
         let mut raw = vec![0xFFu8, 0xFE];
-        raw.extend_from_slice(&utf16_bytes);
+        for unit in "姓名,备注\r\n张三,😀 東京\r\n".encode_utf16() {
+            raw.extend_from_slice(&unit.to_le_bytes());
+        }
         let path = dir.join("bom.csv");
         fs::write(&path, &raw).unwrap();
         let src = prepare_source(&path, None, None, &dir.join("cache"), 9).unwrap();
