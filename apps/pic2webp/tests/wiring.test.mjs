@@ -175,3 +175,12 @@ test("状态栏新键两种语言都在（旧 statusbar-done 已退役）", () =
   }
   assert.ok(!zh.includes('"statusbar-done"'), "旧键 statusbar-done 还在，已无人引用");
 });
+
+test("MAS 渠道的 ⋯ 菜单不给应用外更新入口，改显式购买入口（2.1(a)/2.1(b) 复审）", () => {
+  const i = SRC.indexOf("const masChannel");
+  assert.notEqual(i, -1, "找不到 masChannel 分支");
+  const b = SRC.slice(i, i + 400);
+  assert.match(b, /getLicenseInfo\(\)\?\.channel === "mas"/, "必须按 mas 渠道判断");
+  assert.match(b, /item\(t\("license\.buy"\),\s*\{\s*run:\s*\(\)\s*=>\s*openLicenseDialog\(\)\s*\}/, "MAS 菜单项必须打开内购许可弹窗");
+  assert.match(b, /:\s*item\(t\("update\.check"\)/, "仅在非 MAS 渠道保留检查更新");
+});

@@ -5,7 +5,7 @@ import { initLang, getLang, toggleLang, t, translateBackendMessage } from "./i18
 import { runUpdateCheck } from "./updates.js";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
-  initLicense, openLicenseDialog, isLicenseDialogOpen, isLicenseExpiredError,
+  initLicense, openLicenseDialog, isLicenseDialogOpen, isLicenseExpiredError, getLicenseInfo,
 } from "./license.js";
 import { DIALOG_IMAGE_EXTENSIONS, TEXT_EXPORT_FILTERS } from "./formats.js";
 import { hideProgressUi, resetResultUi } from "./result-ui.js";
@@ -1815,7 +1815,15 @@ function openMoreMenu() {
   );
   const sep = document.createElement("div");
   sep.className = "popup-sep";
-  menu.append(sep, item(t("update.check"), { run: () => runUpdateCheck() }));
+  /* MAS 版不提供应用外更新检查（2.4.5(vii)），也不该留一个点了没结果的按钮；
+     同一位置改为显式购买入口，让 App 审核和用户都能直接找到内购。 */
+  const masChannel = getLicenseInfo()?.channel === "mas";
+  menu.append(
+    sep,
+    masChannel
+      ? item(t("license.buy"), { run: () => openLicenseDialog() })
+      : item(t("update.check"), { run: () => runUpdateCheck() }),
+  );
 
   document.body.appendChild(menu);
   const r = moreBtn.getBoundingClientRect();
