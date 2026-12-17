@@ -183,3 +183,13 @@
 - **300×300 磁贴**：`store-tile-300.png` 已上传，重载后 `naturalWidth=300`。
 - **9:16 海报**：`apps/compressor/store-assets/` **无 `poster.png`**（其余 7 款有），该槽位为空；商店标「强烈建议使用」但非必填，未阻塞提交。
 - **提交**：overview 六项全部「完成」（定价和可用性 / 属性 / 年龄分级 / 包 Validated / Store 一览 / 软件包中支持的语言），真实点击「提交进行认证」→ 页面显示「正在认证」。
+
+---
+
+## 2026-12-17 · Microsoft Store 7 款认证结果核销 + Markdown 图标补传（Submission 6）
+
+- **7 款核销（Partner Center 实查）**：PDF Submission 5、Journal Submission 4、OCR Submission 7、Write Submission 6、CAD Viewer Submission 8、Pic2WebP Submission 7 均已发布/商店可见（v2 截图更新与 300×300 图标更新已上线，最新 Submission 状态为已发布）。Markdown Submission 5（v2 截图更新）已发布/商店已更新。
+- **Markdown 图标补传**：Sub 5 发布后新建 Submission 6 = `1152921505702747769`，上传 `apps/markdown/store-assets/store-tile-300.png`（300×300）→ 保存 → 点击「提交进行认证」；overview 显示「产品更新: 正在认证（Submission 6，上次修改时间 2026/12/17）」。
+- **Rocktier Compressor 新商品 `9NC925Q7HLCK`**：状态「在 Microsoft Store 中」，Submission 1 已发布；`poster.png`（9:16）仍为可选项，未补。
+- **待后续**：Markdown Submission 6 认证结果。
+
