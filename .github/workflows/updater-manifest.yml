@@ -1,0 +1,50 @@
+name: Updater manifest
+
+# 阶段 346：updater 骨架的 latest.json 生成入口。
+# 密钥就绪前：用 `unsigned: true` 只能产出联调清单，updater 客户端会拒绝安装。
+# 正式启用时：先在仓库 Secrets 配好 TAURI_SIGNING_PRIVATE_KEY，
+# 让发版工作流产出并上传 `.sig` 资产，再对目标 tag 跑本工作流。
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: '产品目录名（apps/ 下）'
+        required: true
+        type: string
+      tag:
+        description: '完整 tag，如 pdf/v1.3.6'
+        required: true
+        type: string
+      unsigned:
+        description: '仅联调：允许无签名清单'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Generate latest.json
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          extra=""
+          if [ "${{ inputs.unsigned }}" = "true" ]; then extra="--unsigned"; fi
+          node scripts/gen-updater-manifest.mjs \
+            --app "${{ inputs.app }}" \
+            --tag "${{ inputs.tag }}" \
+            $extra
+      - name: Upload manifest to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ inputs.tag }}" latest.json --clobber

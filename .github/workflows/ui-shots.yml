@@ -1,0 +1,178 @@
+name: UI shots
+
+# 八款前端在纯 Chromium 里渲染一遍，深色 / 浅色各一张（空态）；另外给
+# PDF / CAD Viewer / Pic2WebP 注入 fixture 再拍一轮工作态（3 × 2 × 2 = 12 张）。
+#
+# 为什么放在 CI 而不是本机装包：真机要签名、要挂 8 次 dmg、还要在应用之间来回切；
+# 而这些界面的 chrome（顶栏 / 工具栏 / 状态栏 / 玻璃材质 / 空态）全部由 CSS 决定，
+# Chromium 与 WKWebView 在静态渲染上一致。真机只剩两件事要看：系统 vibrancy 透光、
+# 原生菜单栏 —— 那两件仍需装包抽检，不归这里。
+#
+# 截图落在 `ui-shots` 分支（每次 force push，不留历史），job summary 里直接内嵌
+# raw.githubusercontent 的图 —— 公开仓匿名可读，不用下载 artifact 也能看。
+
+on:
+  workflow_dispatch:
+    inputs:
+      apps:
+        description: "空格分隔的应用 id（pdf write markdown journal cad-viewer pic2webp compressor ocr），留空=全部"
+        required: false
+        default: ""
+      themes:
+        description: "dark / light，空格分隔"
+        required: false
+        default: "dark light"
+  push:
+    branches: [main]
+    paths:
+      # 三份母版一动，8 款的观感全变，必须重拍
+      - "docs/rocktier/tokens.css"
+      - "docs/rocktier/glass.css"
+      - "docs/rocktier/motion.css"
+      - "docs/rocktier/tools/ui-shots.mjs"
+      - ".github/workflows/ui-shots.yml"
+      # 工作态样本：fixture / 生成器一动，12 张工作态截图就得重拍
+      - "apps/pdf/src-tauri/tests/fixtures/*.pdf"
+      - "apps/pdf/store-assets/*.pdf"
+      - "apps/cad-viewer/fixtures/*.dxf"
+      - "apps/cad-viewer/store-assets/*.dxf"
+      - "apps/pic2webp/tests/windows/make_fixtures.py"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ui-shots
+  cancel-in-progress: true
+
+jobs:
+  shots:
+    name: Render UI shots
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # 没有中文字体时所有汉字都会渲染成豆腐块 —— 而本家族界面默认中文。
+      - name: Install CJK fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+
+      # 完整版 puppeteer 自带 Chromium（约 150 MB），不用另外配 CHROME_PATH。
+      - name: Install puppeteer
+        run: npm i --no-save --no-audit --no-fund puppeteer
+
+      - name: Build frontends
+        run: |
+          set -e
+          for app in pdf write markdown journal cad-viewer pic2webp compressor; do
+            echo "── build $app"
+            cd "$GITHUB_WORKSPACE/apps/$app"
+            # --ignore-scripts：pdf 的 postinstall 会去拉 pdfium，构建前端用不上
+            npm ci --ignore-scripts --no-audit --no-fund
+            if grep -q '"sync:legal"' package.json; then npm run sync:legal; fi
+            npm run build
+          done
+
+      - name: Shoot (empty)
+        env:
+          APPS: ${{ inputs.apps }}
+          THEMES: ${{ inputs.themes }}
+        run: |
+          set -e
+          ARGS="--all"
+          if [ -n "$APPS" ]; then ARGS=""; for a in $APPS; do ARGS="$ARGS --app $a"; done; fi
+          TARGS=""
+          if [ -n "$THEMES" ]; then for t in $THEMES; do TARGS="$TARGS --theme $t"; done; fi
+          node docs/rocktier/tools/ui-shots.mjs $ARGS $TARGS --state empty \
+            --out ui-shots \
+            --summary /tmp/summary.md \
+            --repo "${{ github.repository }}"
+
+      # 工作态：PDF / CAD Viewer / Pic2WebP 各注入 fixture，本趟 3 × 2 = 6 张；
+      # 与空态那趟对这三款的 6 张合成 3 × 2 主题 × 2 状态 = 12 张对照矩阵。
+      # 写进同一个 ui-shots/（文件名带 -working 后缀，不覆盖空态那批）；
+      # 工具按目录重建 index.html，所以后跑的这趟也会列出前一趟的图。
+      - name: Shoot working state (6 shots)
+        env:
+          APPS: ${{ inputs.apps }}
+          THEMES: ${{ inputs.themes }}
+        run: |
+          set -e
+          ARGS="--all"
+          if [ -n "$APPS" ]; then ARGS=""; for a in $APPS; do ARGS="$ARGS --app $a"; done; fi
+          TARGS=""
+          if [ -n "$THEMES" ]; then for t in $THEMES; do TARGS="$TARGS --theme $t"; done; fi
+          node docs/rocktier/tools/ui-shots.mjs $ARGS $TARGS --state working \
+            --out ui-shots \
+            --summary /tmp/summary-working.md \
+            --repo "${{ github.repository }}"
+
+      # CM6 Live 视图：只有 Markdown 有；切到第四视图后拍深/浅各一张。
+      - name: Shoot live view (markdown, 2 shots)
+        env:
+          THEMES: ${{ inputs.themes }}
+        run: |
+          set -e
+          TARGS=""
+          if [ -n "$THEMES" ]; then for t in $THEMES; do TARGS="$TARGS --theme $t"; done; fi
+          node docs/rocktier/tools/ui-shots.mjs --app markdown $TARGS --state live \
+            --out ui-shots --repo "${{ github.repository }}"
+
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-shots
+          path: ui-shots/
+          retention-days: 30
+
+      # 单独一个分支只是为了让 job summary 能内嵌图。force push，不留历史，
+      # 也就不会让仓库随着截图越变越大。
+      - name: Publish shots branch
+        if: always()
+        run: |
+          set -e
+          cd ui-shots
+          git init -q -b ui-shots
+          git add -A
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "ui-shots ${GITHUB_SHA::7}"
+          git push -q -f \
+            "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" \
+            ui-shots
+
+      - name: Job summary
+        if: always()
+        # 两趟各写一份 summary：空态（含品牌 SVG 对比度说明）+ 工作态 12 张。
+        run: |
+          cat /tmp/summary.md /tmp/summary-working.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null \
+            || echo "没有生成 summary，看 Shoot 那步的日志。" >> "$GITHUB_STEP_SUMMARY"
+
+      # ── 对比度探针（2026-11-29 新增）────────────────────────────────
+      # 静态闸门 contrast-gate 算的是「令牌 × 表面」矩阵；它不知道屏幕上那行字
+      # 到底是 11px，也不知道它外面还有一层 0.03 的黑、再外面才是画布。
+      # 那一步补的是**实测**：在真渲染树里读 getComputedStyle，沿祖先链合成底色，
+      # 按 WCAG 逐元素算比值。Journal 那行红字（5.30:1 达标）与 Pic2WebP 的
+      # 状态栏小字（2.91:1 不达标）就是这么分开的。
+      #
+      # 放在「Publish shots branch」之后：探针红了也不会把这一轮的截图丢掉。
+      # --strict 才让不足项变成非零退出；不带它只是打印。
+      - name: Contrast probe (strict)
+        env:
+          APPS: ${{ inputs.apps }}
+          THEMES: ${{ inputs.themes }}
+        run: |
+          set -e
+          ARGS="--all"
+          if [ -n "$APPS" ]; then ARGS=""; for a in $APPS; do ARGS="$ARGS --app $a"; done; fi
+          TARGS=""
+          if [ -n "$THEMES" ]; then for t in $THEMES; do TARGS="$TARGS --theme $t"; done; fi
+          node docs/rocktier/tools/ui-shots.mjs $ARGS $TARGS --state empty \
+            --out /tmp/probe --measure --strict --scale 1
