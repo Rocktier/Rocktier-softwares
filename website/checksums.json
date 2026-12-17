@@ -1,109 +1,109 @@
 {
-  "generated": "2026-12-12T13:24:30.379Z",
+  "generated": "2026-12-17T15:15:36.909Z",
   "note": "SHA-256 digests as published by GitHub for each release asset. Verify with: Get-FileHash <file> -Algorithm SHA256  |  shasum -a 256 <file>",
   "products": {
     "pdf": {
       "repo": "Rocktier/Rocktier-softwares",
-      "version": "pdf/v1.3.7",
-      "published": "2026-12-12T08:14:57Z",
+      "version": "pdf/v1.3.8",
+      "published": "2026-12-15T15:07:42Z",
       "windows": {
-        "name": "Rocktier.PDF_1.3.7_x64-setup.exe",
-        "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/pdf/v1.3.7/Rocktier.PDF_1.3.7_x64-setup.exe",
-        "sha256": "10d6bc6fbaa0c151238da70ffbf40d542509e3b6cab08f5dcaf7a0ae20a0cf07"
+        "name": "Rocktier.PDF_1.3.8_x64-setup.exe",
+        "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/pdf/v1.3.8/Rocktier.PDF_1.3.8_x64-setup.exe",
+        "sha256": "3a04868477260c2199c595d54533c3207128092cc9ce3fe9a879c9705415a2b7"
       },
       "macos": {
         "aarch64": {
-          "name": "Rocktier.PDF_1.3.7_aarch64.dmg",
-          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/pdf/v1.3.7/Rocktier.PDF_1.3.7_aarch64.dmg",
-          "sha256": "7e7338ad6726bb003b3b3cdb9b47a9aced4eb67225a0439dc7898fd9814978e0"
+          "name": "Rocktier.PDF_1.3.8_aarch64.dmg",
+          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/pdf/v1.3.8/Rocktier.PDF_1.3.8_aarch64.dmg",
+          "sha256": "54f215bbfb1c0e073811b3ea9e441afc2ddfbac97c632833e000aa54a9065a4e"
         },
         "x64": {
-          "name": "Rocktier.PDF_1.3.7_x64.dmg",
-          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/pdf/v1.3.7/Rocktier.PDF_1.3.7_x64.dmg",
-          "sha256": "d1db686af99d262209dd6419505ddec014a934e22ee6d8457a007ab77163b233"
+          "name": "Rocktier.PDF_1.3.8_x64.dmg",
+          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/pdf/v1.3.8/Rocktier.PDF_1.3.8_x64.dmg",
+          "sha256": "b1ef5bb21afd9332135ab87ce813fe0888290dbab91b7c987a0faeac41bc48ed"
         }
       }
     },
     "pic2webp": {
       "repo": "Rocktier/Rocktier-softwares",
-      "version": "pic2webp/v1.10.10",
-      "published": "2026-12-12T07:05:44Z",
+      "version": "pic2webp/v1.10.11",
+      "published": "2026-12-16T16:33:30Z",
       "windows": {
-        "name": "Rocktier.Pic2WebP_1.10.10_x64-setup.exe",
-        "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/pic2webp/v1.10.10/Rocktier.Pic2WebP_1.10.10_x64-setup.exe",
-        "sha256": "9a08a6b63498b4d01fa60527f3fe4e69adbaa1060e606b8d44f170a1424315fd"
+        "name": "Rocktier.Pic2WebP_1.10.11_x64-setup.exe",
+        "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/pic2webp/v1.10.11/Rocktier.Pic2WebP_1.10.11_x64-setup.exe",
+        "sha256": "3a06035b37660fb00eafe3ef9d6e1aedc3738163303250d2611a284288e75963"
       },
       "macos": {
         "aarch64": {
-          "name": "Pic2WebP_1.10.10_aarch64.dmg",
-          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/pic2webp/v1.10.10/Pic2WebP_1.10.10_aarch64.dmg",
-          "sha256": "1395a752767f052b25da49d85cb0a544a7301b0c25bb83769501531f811e3f3e"
+          "name": "Pic2WebP_1.10.11_aarch64.dmg",
+          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/pic2webp/v1.10.11/Pic2WebP_1.10.11_aarch64.dmg",
+          "sha256": "914e23909eae73e8c9532983727c6a202bc3c03690320e356bef7f6e7fbb9617"
         },
         "x64": {
-          "name": "Pic2WebP_1.10.10_x64.dmg",
-          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/pic2webp/v1.10.10/Pic2WebP_1.10.10_x64.dmg",
-          "sha256": "a7f5e54a3ea9f0942c69f750b9fd720be67b1974f1aae27dc799d2d2444ef681"
+          "name": "Pic2WebP_1.10.11_x64.dmg",
+          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/pic2webp/v1.10.11/Pic2WebP_1.10.11_x64.dmg",
+          "sha256": "6ea978fdae2b6b5487cea954e2aa0fa1c93cd8b61fc735fecfd872741be18879"
         }
       }
     },
     "markdown": {
       "repo": "Rocktier/Rocktier-softwares",
-      "version": "markdown/v1.0.34",
-      "published": "2026-12-12T06:59:27Z",
+      "version": "markdown/v1.0.36",
+      "published": "2026-12-16T16:56:20Z",
       "windows": {
-        "name": "Rocktier.Markdown_1.0.34_x64-setup.exe",
-        "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/markdown/v1.0.34/Rocktier.Markdown_1.0.34_x64-setup.exe",
-        "sha256": "da6bc00df2ee78e4e73b84ab7dada6d40e7399fa66dcd7c3bf05175bbfc82d80"
+        "name": "Rocktier.Markdown_1.0.36_x64-setup.exe",
+        "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/markdown/v1.0.36/Rocktier.Markdown_1.0.36_x64-setup.exe",
+        "sha256": "f609142bad28c044f9bf1a02170f3350c36e322cc26c1feb054572bdaa30d2f0"
       },
       "macos": {
         "aarch64": {
-          "name": "Rocktier.Markdown_1.0.34_aarch64.dmg",
-          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/markdown/v1.0.34/Rocktier.Markdown_1.0.34_aarch64.dmg",
-          "sha256": "df5e605db14d4579f80d21d8ac47d90e9818df97af6fccc4d2bc23e730c576ba"
+          "name": "Rocktier.Markdown_1.0.36_aarch64.dmg",
+          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/markdown/v1.0.36/Rocktier.Markdown_1.0.36_aarch64.dmg",
+          "sha256": "ae654ab424f64d9a35802beeac0b2a847cd309cc189f03973db6aaa2366feb0a"
         },
         "x64": {
-          "name": "Rocktier.Markdown_1.0.34_x64.dmg",
-          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/markdown/v1.0.34/Rocktier.Markdown_1.0.34_x64.dmg",
-          "sha256": "25128cffd20f08e12a6193d88ec17e055499361b1338ac4b8db9c9421d6da5ce"
+          "name": "Rocktier.Markdown_1.0.36_x64.dmg",
+          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/markdown/v1.0.36/Rocktier.Markdown_1.0.36_x64.dmg",
+          "sha256": "4a1922e71884d0e82ffdadf27b0ab43f1de5737a48d688f67c0ddf39b2520db4"
         }
       }
     },
     "cad-viewer": {
       "repo": "Rocktier/Rocktier-softwares",
-      "version": "cad-viewer/v0.2.26",
-      "published": "2026-12-12T06:55:42Z",
+      "version": "cad-viewer/v0.2.27",
+      "published": "2026-12-16T16:57:21Z",
       "windows": {
-        "name": "Rocktier.CAD.Viewer_0.2.26_x64-setup.exe",
-        "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/cad-viewer/v0.2.26/Rocktier.CAD.Viewer_0.2.26_x64-setup.exe",
-        "sha256": "bcc7e730249af09a263da3541dfd5ea86c698fb245f3db0bbff300deec896a04"
+        "name": "Rocktier.CAD.Viewer_0.2.27_x64-setup.exe",
+        "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/cad-viewer/v0.2.27/Rocktier.CAD.Viewer_0.2.27_x64-setup.exe",
+        "sha256": "d6362c412ba88e1fc160a3d0b79fe4ff5d01d0f898501cfa0fe25ed4adeba965"
       },
       "macos": {
         "aarch64": {
-          "name": "Rocktier-CAD-Viewer_0.2.26_aarch64.dmg",
-          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/cad-viewer/v0.2.26/Rocktier-CAD-Viewer_0.2.26_aarch64.dmg",
-          "sha256": "92b4be2755b2b248ead786cb22111c0c9f7be43a96c706952df3c2c43b6ea80b"
+          "name": "Rocktier-CAD-Viewer_0.2.27_aarch64.dmg",
+          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/cad-viewer/v0.2.27/Rocktier-CAD-Viewer_0.2.27_aarch64.dmg",
+          "sha256": "9c7be29d1da1eae5064389eb200270146eab576f003a2cc9638e5ea2d9d35d08"
         },
         "x64": {
-          "name": "Rocktier-CAD-Viewer_0.2.26_x64.dmg",
-          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/cad-viewer/v0.2.26/Rocktier-CAD-Viewer_0.2.26_x64.dmg",
-          "sha256": "21fabdc6f0df44a2a2b6630ab9da77e80756e98f05ee9083cbe89dc6793e4251"
+          "name": "Rocktier-CAD-Viewer_0.2.27_x64.dmg",
+          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/cad-viewer/v0.2.27/Rocktier-CAD-Viewer_0.2.27_x64.dmg",
+          "sha256": "8536140cf8354451b1137628071c2d05c40ebac264fbccada021cac5c19487f9"
         }
       }
     },
     "ocr": {
       "repo": "Rocktier/Rocktier-softwares",
-      "version": "ocr/v1.0.9",
-      "published": "2026-12-12T06:58:50Z",
+      "version": "ocr/v1.0.10",
+      "published": "2026-12-15T14:33:02Z",
       "windows": {
-        "name": "Rocktier.OCR_1.0.9_x64-setup.exe",
-        "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/ocr/v1.0.9/Rocktier.OCR_1.0.9_x64-setup.exe",
-        "sha256": "cc45b6eaf2b60aba3c70514ef898bff646097fd859bf60a62d6d2f86ebfbad7e"
+        "name": "Rocktier.OCR_1.0.10_x64-setup.exe",
+        "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/ocr/v1.0.10/Rocktier.OCR_1.0.10_x64-setup.exe",
+        "sha256": "2bf6bd2f1f96368dcb81f075fccf57b7850eeb500d66e3b96008173e344a0eff"
       },
       "macos": {
         "aarch64": {
-          "name": "Rocktier.OCR_1.0.9_aarch64.dmg",
-          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/ocr/v1.0.9/Rocktier.OCR_1.0.9_aarch64.dmg",
-          "sha256": "57b9d368cae43a5faf3b67b4b32e5df7397821d63ae0fcfecdf57a09030e676e"
+          "name": "Rocktier.OCR_1.0.10_aarch64.dmg",
+          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/ocr/v1.0.10/Rocktier.OCR_1.0.10_aarch64.dmg",
+          "sha256": "762f03046e5abd9ebdd00866e847887e2d358e4b09b30511f4cb866922b1eca0"
         },
         "x64": {
           "note": "not published: this app ships no Intel macOS build"
@@ -112,67 +112,67 @@
     },
     "write": {
       "repo": "Rocktier/Rocktier-softwares",
-      "version": "write/v1.5.7",
-      "published": "2026-12-12T07:07:09Z",
+      "version": "write/v1.5.9",
+      "published": "2026-12-17T15:06:10Z",
       "windows": {
-        "name": "Rocktier.Write_1.5.7_x64-setup.exe",
-        "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/write/v1.5.7/Rocktier.Write_1.5.7_x64-setup.exe",
-        "sha256": "4a2763e0d309c328c70ae1d4cddbec60174121c75fef2295fb18bd3fea586de4"
+        "name": "Rocktier.Write_1.5.9_x64-setup.exe",
+        "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/write/v1.5.9/Rocktier.Write_1.5.9_x64-setup.exe",
+        "sha256": "ea3cc8b526533603547d7c240989d5dee709ec9e72b73c099f3285fc9e380ac5"
       },
       "macos": {
         "aarch64": {
-          "name": "Rocktier.Write_1.5.7_aarch64.dmg",
-          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/write/v1.5.7/Rocktier.Write_1.5.7_aarch64.dmg",
-          "sha256": "c327727e5861ab05cb28a9257a3efc8594b7c8715ca22eb03d60353ceb9498c0"
+          "name": "Rocktier.Write_1.5.9_aarch64.dmg",
+          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/write/v1.5.9/Rocktier.Write_1.5.9_aarch64.dmg",
+          "sha256": "97a5b1f6c792ca8c4a08109c5d71fd97fc8901a60a9580a14daab0750fefc554"
         },
         "x64": {
-          "name": "Rocktier.Write_1.5.7_x64.dmg",
-          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/write/v1.5.7/Rocktier.Write_1.5.7_x64.dmg",
-          "sha256": "86c3c0659436f3b8825f6f41b438d85a8cf91251c09ee678cdb96153b8ec2872"
+          "name": "Rocktier.Write_1.5.9_x64.dmg",
+          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/write/v1.5.9/Rocktier.Write_1.5.9_x64.dmg",
+          "sha256": "d7e02f6628c3fbc954312aad9ca8e3a20cdc17c9096ced0bbf762fb05a0b1070"
         }
       }
     },
     "journal": {
       "repo": "Rocktier/Rocktier-softwares",
-      "version": "journal/v0.2.26",
-      "published": "2026-12-12T07:07:20Z",
+      "version": "journal/v0.2.27",
+      "published": "2026-12-17T15:01:37Z",
       "windows": {
-        "name": "Rocktier.Journal_0.2.26_x64-setup.exe",
-        "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/journal/v0.2.26/Rocktier.Journal_0.2.26_x64-setup.exe",
-        "sha256": "0e19f6c9f73b6503b2829391ce9756299ad2d8d5c88cda267db896677eff56ba"
+        "name": "Rocktier.Journal_0.2.27_x64-setup.exe",
+        "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/journal/v0.2.27/Rocktier.Journal_0.2.27_x64-setup.exe",
+        "sha256": "d7daf483b0e324deaff70cdf0456fa8c7cb6d027b4d810cfcf40ad605e45f942"
       },
       "macos": {
         "aarch64": {
-          "name": "Rocktier.Journal_0.2.26_aarch64.dmg",
-          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/journal/v0.2.26/Rocktier.Journal_0.2.26_aarch64.dmg",
-          "sha256": "d134df81c4e17d6797adb6410623783211f0eae355d1f2b547885057abd9a602"
+          "name": "Rocktier.Journal_0.2.27_aarch64.dmg",
+          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/journal/v0.2.27/Rocktier.Journal_0.2.27_aarch64.dmg",
+          "sha256": "b20c1b785e737d226706e2150a35b5c008c14fa3ea6354dc45e2503bf8414153"
         },
         "x64": {
-          "name": "Rocktier.Journal_0.2.26_x64.dmg",
-          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/journal/v0.2.26/Rocktier.Journal_0.2.26_x64.dmg",
-          "sha256": "ccc0ac80b2dbd67005eb3bc13514b66d3b0bd22db89c283a8ce3d875c9fed6a8"
+          "name": "Rocktier.Journal_0.2.27_x64.dmg",
+          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/journal/v0.2.27/Rocktier.Journal_0.2.27_x64.dmg",
+          "sha256": "733bda9a6e9f6bea1c2c66c353ca7ef345851443af0b68083f59b6b580bb4010"
         }
       }
     },
     "compressor": {
       "repo": "Rocktier/Rocktier-softwares",
-      "version": "compressor/v0.1.24",
-      "published": "2026-12-12T07:20:49Z",
+      "version": "compressor/v0.1.25",
+      "published": "2026-12-15T15:24:23Z",
       "windows": {
-        "name": "Rocktier.Compressor_0.1.24_x64-setup.exe",
-        "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/compressor/v0.1.24/Rocktier.Compressor_0.1.24_x64-setup.exe",
-        "sha256": "408d8d33ca9e3056c3b4da7be2fb9b3038e99b0f2383b49f42ae8b811a1bbda4"
+        "name": "Rocktier.Compressor_0.1.25_x64-setup.exe",
+        "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/compressor/v0.1.25/Rocktier.Compressor_0.1.25_x64-setup.exe",
+        "sha256": "e1f09129c39ef4f70c8f659094224844b990c8b4ca7d2ee575c4d3f9ca41dde0"
       },
       "macos": {
         "aarch64": {
-          "name": "Rocktier.Compressor_0.1.24_aarch64.dmg",
-          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/compressor/v0.1.24/Rocktier.Compressor_0.1.24_aarch64.dmg",
-          "sha256": "c66e3e473bc5ecc6b4394782f224531fb29ac5ecd7b9c422d1e55fa0833d2c97"
+          "name": "Rocktier.Compressor_0.1.25_aarch64.dmg",
+          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/compressor/v0.1.25/Rocktier.Compressor_0.1.25_aarch64.dmg",
+          "sha256": "8e4c0f2f0941879ae2e81cf91d40d74d060ab741f3522f340837449200021bb8"
         },
         "x64": {
-          "name": "Rocktier.Compressor_0.1.24_x64.dmg",
-          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/compressor/v0.1.24/Rocktier.Compressor_0.1.24_x64.dmg",
-          "sha256": "d78c53e27ba7db296e1961be0e16da2c4efd77b9c2364dfd3769611d20c10ff5"
+          "name": "Rocktier.Compressor_0.1.25_x64.dmg",
+          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/compressor/v0.1.25/Rocktier.Compressor_0.1.25_x64.dmg",
+          "sha256": "8f5ffad09cd7e1aceac9f59fa2f34d1a0d07b91512a4ab3dda8def5007ff9cff"
         }
       }
     }
