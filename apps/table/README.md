@@ -8,6 +8,7 @@
 - 源文件只读永不改写；非 UTF-8 文件转码到应用缓存目录的临时文件再 mmap，退出或切换会话即删除。
 - 本机零编译：本地只跑 `npm test`（Node 内建测试）与仓库根 `node scripts/family-gate.mjs`；`cargo`/`vite`/`tsc`/`npm install` 均在 CI 执行。
 - 锁文件（`src-tauri/Cargo.lock`、`package-lock.json`）由 CI 的锁同步工作流生成并提交，不要手改或伪造。
+- Table 的 `Tests & Lints` CI 任务使用 `macos-15`（Intel）池，避开 `macos-latest`（arm64）的容量排队。
 
 ## 未完成（后续里程碑）
 
