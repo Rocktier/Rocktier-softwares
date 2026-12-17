@@ -12,6 +12,6 @@
 
 ## 未完成（后续里程碑）
 
-- M2：清洗流水线（去重/筛选/列操作/撤销）；魔鬼压测 1GB/1000 万行样本基线与性能记录。
+- M2：清洗流水线（去重/筛选/列操作/撤销）；魔鬼压测 1GB/1000 万行样本基线与性能记录（单测已覆盖脏格式 CSV、多编码、XLSX 文本保护与极端边界，5 组魔鬼样本的基准编排放待后续）。
 - M3：Excel/JSON/JSONL 导入与 JSON/JSONL/Markdown 导出；pipe (`|`) 分隔符导出。
 - M4：商店/MAS 产品化（含 MSIX 打包与发布）、Table 专属图标（当前 `public/favicon.*` 与 `src-tauri/icons/*` 复用 Compressor 占位）、`family-gate`/`icon-sync` 纳入 Table、官网支付 map `TB` 同步、商店文案与截图。
