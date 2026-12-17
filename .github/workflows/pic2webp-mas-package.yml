@@ -21,7 +21,8 @@ concurrency:
 jobs:
   pic2webp-pack:
     name: Build MAS-channel universal .app
-    runs-on: macos-latest
+    # macos-latest（arm64）容量紧张且排队 15 分钟后被取消，改用 Intel 池
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
