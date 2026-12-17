@@ -629,12 +629,19 @@ fn same_path(a: &Path, b: &Path) -> bool {
 async fn export_table(
     state: tauri::State<'_, AppState>,
     dest: String,
+    format: String,
     delimiter: String,
     scope: String,
     header: bool,
     formula_guard: bool,
+    overrides: Vec<engine::ColumnOverride>,
 ) -> Result<engine::ExportResult, String> {
-    let out_delim = delimiter_from_str(&delimiter)?;
+    let format = format.trim().to_ascii_lowercase();
+    let out_delim = match format.as_str() {
+        "csv" | "tsv" => Some(delimiter_from_str(&delimiter)?),
+        "xlsx" => None,
+        _ => return Err("INVALID_FORMAT".to_string()),
+    };
     let session = current_session(state.inner())?;
     let dest_path = PathBuf::from(&dest);
     if let Some(origin) = &session.origin {
@@ -642,8 +649,36 @@ async fn export_table(
             return Err("SAME_AS_SOURCE".to_string());
         }
     }
-    let row_limit = match scope.as_str() {
-        "preview" => Some(engine::FREE_ROW_LIMIT),
+    let row_limit = export_row_limit(&session, &scope)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let data = session.source.data();
+        match out_delim {
+            Some(d) => engine::export_csv(
+                data,
+                session.source.delimiter,
+                &dest_path,
+                d,
+                header,
+                row_limit,
+                formula_guard,
+            ),
+            None => engine::export_xlsx(
+                data,
+                session.source.delimiter,
+                &dest_path,
+                header,
+                row_limit,
+                &overrides,
+            ),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn export_row_limit(session: &Session, scope: &str) -> Result<Option<u64>, String> {
+    match scope {
+        "preview" => Ok(Some(engine::FREE_ROW_LIMIT)),
         "all" => {
             ensure_pro_allowed()?;
             let (complete, capped) = {
@@ -653,20 +688,27 @@ async fn export_table(
             if !complete {
                 return Err(if capped { "INDEX_LIMITED" } else { "INDEX_BUSY" }.to_string());
             }
-            None
+            Ok(None)
         }
-        _ => return Err("INVALID_SCOPE".to_string()),
-    };
+        _ => Err("INVALID_SCOPE".to_string()),
+    }
+}
+
+#[tauri::command]
+async fn plan_xlsx_export(
+    state: tauri::State<'_, AppState>,
+    scope: String,
+    overrides: Vec<engine::ColumnOverride>,
+) -> Result<engine::XlsxPlan, String> {
+    let session = current_session(state.inner())?;
+    let row_limit = export_row_limit(&session, &scope)?;
+    let scan_rows = row_limit.unwrap_or(1000).min(1000);
     tauri::async_runtime::spawn_blocking(move || {
-        let data = session.source.data();
-        engine::export_csv(
-            data,
+        engine::plan_xlsx(
+            session.source.data(),
             session.source.delimiter,
-            &dest_path,
-            out_delim,
-            header,
-            row_limit,
-            formula_guard,
+            &overrides,
+            scan_rows,
         )
     })
     .await
@@ -1020,6 +1062,7 @@ pub fn run() {
             reopen_session,
             get_rows,
             export_table,
+            plan_xlsx_export,
             find_cells,
             cancel_search,
             license_status,

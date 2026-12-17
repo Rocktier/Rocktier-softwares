@@ -46,17 +46,45 @@ export interface IndexProgress {
   capped: boolean;
 }
 
+export type ExportFormat = "csv" | "tsv" | "xlsx";
+
+export type ColumnType = "auto" | "text" | "number" | "date";
+
+export interface ColumnOverride {
+  column: number;
+  kind: ColumnType;
+}
+
+export interface ColumnPlan {
+  index: number;
+  name: string;
+  kind: string;
+  protected: boolean;
+  reasons: string[];
+  samples: string[];
+  precisionRisk: boolean;
+}
+
+export interface XlsxPlan {
+  columns: ColumnPlan[];
+  protectedColumns: number[];
+  maxDataRows: number;
+}
+
 export interface ExportOptions {
   scope: "preview" | "all";
+  format: ExportFormat;
   delimiter: "," | "\t";
   header: boolean;
   formulaGuard: boolean;
+  overrides: ColumnOverride[];
 }
 
 export interface ExportResult {
   path: string;
   rows: number;
   bytes: number;
+  files?: string[];
 }
 
 export interface SearchHit {

@@ -124,8 +124,20 @@ function stripExtension(name: string): string {
   return dot > 0 ? base.slice(0, dot) : base;
 }
 
-export function defaultExportName(sourceName: string, scope: "preview" | "all", outDelim: string): string {
-  const ext = outDelim === "\t" ? "tsv" : "csv";
+export const XLSX_MAX_DATA_ROWS = 1_048_575;
+
+export function xlsxVolumeCount(rows: number): number {
+  if (!Number.isFinite(rows) || rows <= 0) return 1;
+  return Math.max(1, Math.ceil(Math.trunc(rows) / XLSX_MAX_DATA_ROWS));
+}
+
+export function defaultExportName(
+  sourceName: string,
+  scope: "preview" | "all",
+  outDelim: string,
+  format?: "csv" | "tsv" | "xlsx",
+): string {
+  const ext = format === "xlsx" ? "xlsx" : outDelim === "\t" ? "tsv" : "csv";
   const stem = stripExtension(sourceName || "table");
   return `${stem}-${scope === "all" ? "export" : "preview"}.${ext}`;
 }

@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
+  ColumnOverride,
   ExportOptions,
   ExportResult,
   IndexProgress,
@@ -8,6 +9,7 @@ import type {
   OpenResult,
   RowsPage,
   SearchResult,
+  XlsxPlan,
 } from "../types";
 
 export const BUY_URL = "https://rocktier.com/table";
@@ -32,11 +34,17 @@ export function getRows(start: number, count: number): Promise<RowsPage> {
 export function exportTable(dest: string, options: ExportOptions): Promise<ExportResult> {
   return invoke<ExportResult>("export_table", {
     dest,
+    format: options.format,
     delimiter: options.delimiter,
     scope: options.scope,
     header: options.header,
     formulaGuard: options.formulaGuard,
+    overrides: options.overrides,
   });
+}
+
+export function planXlsxExport(scope: "preview" | "all", overrides: ColumnOverride[]): Promise<XlsxPlan> {
+  return invoke<XlsxPlan>("plan_xlsx_export", { scope, overrides });
 }
 
 export function findCells(query: string, fromRow: number, caseSensitive: boolean): Promise<SearchResult> {

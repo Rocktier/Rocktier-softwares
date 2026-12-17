@@ -1,5 +1,5 @@
 //! Rocktier Table 的纯逻辑引擎：源准备（mmap / 编码转码缓存）、RFC 4180 记录解析、
-//! 稀疏锚点索引、行读取、查找、CSV/TSV 导出与离线样本生成。
+//! 稀疏锚点索引、行读取、查找、CSV/TSV/XLSX 导出与离线样本生成。
 //!
 //! 刻意不依赖 Tauri：便于 `cargo test` 直接覆盖，也便于未来复用到其他入口。
 //! 所有导出与读取都按字节切片进行，不把整张表读进内存。
@@ -7,6 +7,9 @@
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
+
+use calamine::{Data, Reader};
+use rust_xlsxwriter::{ExcelDateTime, Format, Workbook, Worksheet};
 
 /// 免费预览的数据行数上限。
 pub const FREE_ROW_LIMIT: u64 = 10_000;
@@ -769,6 +772,8 @@ pub struct ExportResult {
     pub path: String,
     pub rows: u64,
     pub bytes: u64,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<String>,
 }
 
 pub fn needs_formula_guard(value: &str) -> bool {
@@ -888,6 +893,839 @@ pub fn export_csv(
         path: dest.to_string_lossy().into_owned(),
         rows,
         bytes,
+        files: Vec::new(),
+    })
+}
+
+// ── XLSX 导出（文本保护） ────────────────────────────────────────────
+
+/// Excel 单表最大数据行数（不含表头）。
+pub const XLSX_MAX_DATA_ROWS: u64 = 1_048_575;
+/// Excel 单表最大列数。
+const XLSX_MAX_COLUMNS: usize = 16_384;
+/// 回读校验保留的前 N 行。
+const XLSX_VERIFY_ROWS: usize = 200;
+/// 超过该行数跳过 calamine 整表回读（避免把百万行读入内存），写盘失败仍会报错。
+const XLSX_VERIFY_MAX_ROWS: u64 = 20_000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ColumnType {
+    Auto,
+    Text,
+    Number,
+    Date,
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ColumnOverride {
+    pub column: usize,
+    pub kind: ColumnType,
+}
+
+fn override_kind(overrides: &[ColumnOverride], column: usize) -> ColumnType {
+    overrides
+        .iter()
+        .rev()
+        .find(|item| item.column == column)
+        .map(|item| item.kind)
+        .unwrap_or(ColumnType::Auto)
+}
+
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ColumnPlan {
+    pub index: usize,
+    pub name: String,
+    pub kind: String,
+    pub protected: bool,
+    pub reasons: Vec<String>,
+    pub samples: Vec<String>,
+    pub precision_risk: bool,
+}
+
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct XlsxPlan {
+    pub columns: Vec<ColumnPlan>,
+    pub protected_columns: Vec<usize>,
+    pub max_data_rows: u64,
+}
+
+#[derive(Clone)]
+struct ColumnStats {
+    auto_locked: bool,
+    reasons: Vec<&'static str>,
+    samples: Vec<String>,
+    numeric_cells: u64,
+    text_cells: u64,
+    precision_risk: bool,
+}
+
+impl ColumnStats {
+    fn new() -> Self {
+        ColumnStats {
+            auto_locked: false,
+            reasons: Vec::new(),
+            samples: Vec::new(),
+            numeric_cells: 0,
+            text_cells: 0,
+            precision_risk: false,
+        }
+    }
+
+    fn add_reason(&mut self, reason: &'static str) {
+        if !self.reasons.contains(&reason) {
+            self.reasons.push(reason);
+        }
+    }
+}
+
+struct XlsxLayout {
+    header: Vec<String>,
+    columns: usize,
+    modes: Vec<ColumnType>,
+    stats: Vec<ColumnStats>,
+    rows: u64,
+    data_offset: usize,
+}
+
+/// 返回需要按文本保护的规则名；`None` 表示可按普通值处理。
+pub fn protection_reason(value: &str) -> Option<&'static str> {
+    let text = value.trim();
+    if text.is_empty() {
+        return None;
+    }
+    if text.len() >= 2 && text.starts_with('0') && text.bytes().all(|b| b.is_ascii_digit()) {
+        return Some("LEADING_ZERO");
+    }
+    if text.len() >= 16 && text.bytes().all(|b| b.is_ascii_digit()) {
+        return Some("LONG_DIGITS");
+    }
+    if is_plain_number(text) {
+        return None;
+    }
+    if looks_like_date_or_sci(text) {
+        return Some("DATE_OR_SCIENTIFIC");
+    }
+    None
+}
+
+fn numeric_literal_digits(value: &str) -> Option<usize> {
+    let text = value.trim();
+    let core = text
+        .strip_prefix('-')
+        .or_else(|| text.strip_prefix('+'))
+        .unwrap_or(text);
+    let mut parts = core.split('.');
+    let int_part = parts.next().unwrap_or("");
+    let frac_part = parts.next();
+    if parts.next().is_some() {
+        return None;
+    }
+    if !int_part.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let frac = match frac_part {
+        Some(part) => {
+            if part.is_empty() || !part.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            part
+        }
+        None => "",
+    };
+    if int_part.is_empty() && frac.is_empty() {
+        return None;
+    }
+    let int_sig = int_part.trim_start_matches('0').len();
+    let frac_sig = frac.trim_end_matches('0').trim_start_matches('0').len();
+    Some(int_sig + frac_sig)
+}
+
+fn has_precision_risk(value: &str) -> bool {
+    matches!(numeric_literal_digits(value), Some(digits) if digits > 15)
+}
+
+fn is_plain_number(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    if bytes.is_empty() {
+        return false;
+    }
+    let mut i = 0usize;
+    if bytes[0] == b'-' {
+        i = 1;
+    }
+    let int_start = i;
+    while i < bytes.len() && bytes[i].is_ascii_digit() {
+        i += 1;
+    }
+    if i == int_start {
+        return false;
+    }
+    let int_part = &value[int_start..i];
+    if int_part.len() > 1 && int_part.starts_with('0') {
+        return false;
+    }
+    let mut frac_part = "";
+    if i < bytes.len() && bytes[i] == b'.' {
+        i += 1;
+        let frac_start = i;
+        while i < bytes.len() && bytes[i].is_ascii_digit() {
+            i += 1;
+        }
+        if i == frac_start {
+            return false;
+        }
+        frac_part = &value[frac_start..i];
+    }
+    if i != bytes.len() {
+        return false;
+    }
+    let int_sig = int_part.trim_start_matches('0').len();
+    let frac_sig = frac_part.trim_end_matches('0').trim_start_matches('0').len();
+    int_sig + frac_sig <= 15
+}
+
+fn parse_plain_number(value: &str) -> Option<f64> {
+    if !is_plain_number(value) {
+        return None;
+    }
+    let parsed: f64 = value.parse().ok()?;
+    if parsed.is_finite() {
+        Some(parsed)
+    } else {
+        None
+    }
+}
+
+fn parse_override_number(value: &str) -> Option<f64> {
+    let text = value.trim();
+    if text.is_empty() {
+        return None;
+    }
+    let parsed: f64 = text.parse().ok()?;
+    if parsed.is_finite() {
+        Some(parsed)
+    } else {
+        None
+    }
+}
+
+fn parse_override_date(value: &str) -> Option<(ExcelDateTime, bool)> {
+    let text = value.trim();
+    if text.len() < 8 || !text.contains('-') {
+        return None;
+    }
+    let date_part = text.split([' ', 'T']).next().unwrap_or("");
+    let mut parts = date_part.split('-');
+    let year = parts.next()?;
+    let month = parts.next()?;
+    let day = parts.next()?;
+    if parts.next().is_some() || year.len() != 4 || month.is_empty() || day.is_empty() {
+        return None;
+    }
+    let all_digits = |part: &str| part.bytes().all(|b| b.is_ascii_digit());
+    if !all_digits(year) || !all_digits(month) || !all_digits(day) {
+        return None;
+    }
+    let has_time = text.contains(':');
+    ExcelDateTime::parse_from_str(text).ok().map(|dt| (dt, has_time))
+}
+
+fn looks_like_date_or_sci(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    if bytes.is_empty() {
+        return false;
+    }
+    let mut i = 0usize;
+    if matches!(bytes.get(i).copied(), Some(b'+') | Some(b'-')) {
+        i += 1;
+    }
+    let mant_start = i;
+    while i < bytes.len() && (bytes[i].is_ascii_digit() || bytes[i] == b'.') {
+        i += 1;
+    }
+    if i > mant_start && i < bytes.len() && (bytes[i] == b'e' || bytes[i] == b'E') {
+        let mantissa = &value[mant_start..i];
+        if mantissa.bytes().any(|b| b.is_ascii_digit()) {
+            i += 1;
+            if matches!(bytes.get(i).copied(), Some(b'+') | Some(b'-')) {
+                i += 1;
+            }
+            let exp_start = i;
+            while i < bytes.len() && bytes[i].is_ascii_digit() {
+                i += 1;
+            }
+            if i > exp_start && i == bytes.len() {
+                return true;
+            }
+        }
+    }
+    let mut groups = 1usize;
+    let mut separators = 0usize;
+    let mut digits = 0usize;
+    for &b in bytes {
+        if b.is_ascii_digit() {
+            digits += 1;
+            if digits > 4 {
+                return false;
+            }
+        } else if matches!(b, b'-' | b'/' | b'.' | b':') {
+            if digits == 0 {
+                return false;
+            }
+            separators += 1;
+            groups += 1;
+            digits = 0;
+            if groups > 3 {
+                return false;
+            }
+        } else {
+            return false;
+        }
+    }
+    separators > 0 && digits > 0
+}
+
+fn scan_xlsx_layout(
+    data: &[u8],
+    in_delimiter: u8,
+    row_limit: Option<u64>,
+    scan_limit: Option<u64>,
+    overrides: &[ColumnOverride],
+) -> Result<XlsxLayout, String> {
+    if data.is_empty() {
+        return Err("EMPTY_FILE".to_string());
+    }
+    let (raw_header, data_offset) =
+        parse_record(data, 0, in_delimiter).ok_or_else(|| "EMPTY_FILE".to_string())?;
+    let mut columns = raw_header.len();
+    let mut stats: Vec<ColumnStats> = (0..columns).map(|_| ColumnStats::new()).collect();
+    let limit = match (row_limit, scan_limit) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (Some(a), None) => Some(a),
+        (None, Some(b)) => Some(b),
+        (None, None) => None,
+    };
+    let mut offset = data_offset;
+    let mut rows = 0u64;
+    while offset < data.len() {
+        if limit.is_some_and(|max_rows| rows >= max_rows) {
+            break;
+        }
+        let Some((record, next)) = parse_record(data, offset, in_delimiter) else {
+            break;
+        };
+        if next <= offset {
+            break;
+        }
+        offset = next;
+        if is_blank_record(&record) {
+            continue;
+        }
+        if record.len() > columns {
+            columns = record.len();
+            stats.resize_with(columns, ColumnStats::new);
+        }
+        for (col, value) in record.iter().enumerate() {
+            let stat = &mut stats[col];
+            if value.is_empty() {
+                continue;
+            }
+            if stat.samples.len() < 3 {
+                stat.samples.push(value.clone());
+            }
+            if has_precision_risk(value) {
+                stat.precision_risk = true;
+            }
+            if let Some(reason) = protection_reason(value) {
+                stat.auto_locked = true;
+                stat.add_reason(reason);
+            }
+            if parse_plain_number(value).is_some() {
+                stat.numeric_cells += 1;
+            } else {
+                stat.text_cells += 1;
+            }
+        }
+        rows += 1;
+    }
+    if columns > XLSX_MAX_COLUMNS {
+        return Err("TOO_MANY_COLUMNS".to_string());
+    }
+    let mut header = raw_header;
+    header.resize(columns, String::new());
+    let modes: Vec<ColumnType> = stats
+        .iter()
+        .enumerate()
+        .map(|(col, stat)| match override_kind(overrides, col) {
+            ColumnType::Auto if stat.auto_locked => ColumnType::Text,
+            other => other,
+        })
+        .collect();
+    Ok(XlsxLayout {
+        header,
+        columns,
+        modes,
+        stats,
+        rows,
+        data_offset,
+    })
+}
+
+/// 导出前预检：抽样 `scan_rows` 行，返回每列的受保护状态与样本，供对话框展示与覆盖。
+pub fn plan_xlsx(
+    data: &[u8],
+    in_delimiter: u8,
+    overrides: &[ColumnOverride],
+    scan_rows: u64,
+) -> Result<XlsxPlan, String> {
+    let layout = scan_xlsx_layout(data, in_delimiter, None, Some(scan_rows), overrides)?;
+    let mut columns = Vec::with_capacity(layout.columns);
+    let mut protected_columns = Vec::new();
+    for (col, stat) in layout.stats.iter().enumerate() {
+        let mode = layout.modes[col];
+        let protected = mode == ColumnType::Text;
+        if protected {
+            protected_columns.push(col);
+        }
+        let kind = match mode {
+            ColumnType::Text => "text",
+            ColumnType::Number => "number",
+            ColumnType::Date => "date",
+            ColumnType::Auto => {
+                if stat.numeric_cells > 0 && stat.text_cells == 0 {
+                    "number"
+                } else if stat.numeric_cells > 0 {
+                    "mixed"
+                } else if stat.text_cells > 0 {
+                    "text"
+                } else {
+                    "empty"
+                }
+            }
+        };
+        let mut reasons: Vec<String> = if protected {
+            stat.reasons.iter().map(|r| r.to_string()).collect()
+        } else {
+            Vec::new()
+        };
+        if protected && reasons.is_empty() {
+            reasons.push("USER_TEXT".to_string());
+        }
+        columns.push(ColumnPlan {
+            index: col,
+            name: layout.header[col].clone(),
+            kind: kind.to_string(),
+            protected,
+            reasons,
+            samples: stat.samples.clone(),
+            precision_risk: stat.precision_risk,
+        });
+    }
+    Ok(XlsxPlan {
+        columns,
+        protected_columns,
+        max_data_rows: XLSX_MAX_DATA_ROWS,
+    })
+}
+
+struct XlsxFormats {
+    text: Format,
+    date: Format,
+    datetime: Format,
+}
+
+struct WrittenVolume {
+    tmp_path: PathBuf,
+    final_path: PathBuf,
+    rows: u64,
+    verify_rows: Vec<Vec<String>>,
+}
+
+struct VolumeExpectation<'a> {
+    header: &'a [String],
+    rows: &'a [Vec<String>],
+    modes: &'a [ColumnType],
+    include_header: bool,
+}
+
+fn volume_paths(dest: &Path, volumes: u64) -> Vec<PathBuf> {
+    if volumes <= 1 {
+        return vec![dest.to_path_buf()];
+    }
+    let parent = dest
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let stem = dest
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "export".to_string());
+    let ext = dest.extension().and_then(|e| e.to_str()).unwrap_or("xlsx");
+    (1..=volumes)
+        .map(|part| parent.join(format!("{stem}-part{part}.{ext}")))
+        .collect()
+}
+
+fn tmp_xlsx_path(target: &Path, volume: u64) -> PathBuf {
+    let parent = target
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let file_name = target
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "export.xlsx".to_string());
+    parent.join(format!(
+        ".{file_name}.rocktier-tmp-{}-{volume}.xlsx",
+        std::process::id()
+    ))
+}
+
+fn write_xlsx_row(
+    worksheet: &mut Worksheet,
+    sheet_row: u32,
+    values: &[String],
+    modes: &[ColumnType],
+    formats: &XlsxFormats,
+) -> Result<(), String> {
+    for (col, value) in values.iter().enumerate() {
+        if value.is_empty() {
+            continue;
+        }
+        let col_index = col as u16;
+        let mode = modes.get(col).copied().unwrap_or(ColumnType::Auto);
+        match mode {
+            ColumnType::Text => {
+                worksheet
+                    .write_string_with_format(sheet_row, col_index, value.as_str(), &formats.text)
+                    .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+            }
+            ColumnType::Number => {
+                if let Some(number) = parse_override_number(value) {
+                    worksheet
+                        .write_number(sheet_row, col_index, number)
+                        .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+                } else {
+                    worksheet
+                        .write_string(sheet_row, col_index, value.as_str())
+                        .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+                }
+            }
+            ColumnType::Date => {
+                if let Some((datetime, has_time)) = parse_override_date(value) {
+                    let format = if has_time {
+                        &formats.datetime
+                    } else {
+                        &formats.date
+                    };
+                    worksheet
+                        .write_datetime_with_format(sheet_row, col_index, datetime, format)
+                        .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+                } else {
+                    worksheet
+                        .write_string(sheet_row, col_index, value.as_str())
+                        .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+                }
+            }
+            ColumnType::Auto => {
+                if let Some(number) = parse_plain_number(value) {
+                    worksheet
+                        .write_number(sheet_row, col_index, number)
+                        .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+                } else {
+                    worksheet
+                        .write_string(sheet_row, col_index, value.as_str())
+                        .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn range_cell<'a>(range: &'a calamine::Range<Data>, row: usize, col: usize) -> Option<&'a Data> {
+    let (start_row, start_col) = range.start()?;
+    let start_row = start_row as usize;
+    let start_col = start_col as usize;
+    if row < start_row || col < start_col {
+        return None;
+    }
+    let (height, width) = range.get_size();
+    let rel_row = row - start_row;
+    let rel_col = col - start_col;
+    if rel_row >= height || rel_col >= width {
+        return None;
+    }
+    range.get((rel_row, rel_col))
+}
+
+fn data_as_number(data: &Data) -> Option<f64> {
+    match data {
+        Data::Float(value) => Some(*value),
+        Data::Int(value) => Some(*value as f64),
+        _ => None,
+    }
+}
+
+fn numbers_close(left: f64, right: f64) -> bool {
+    (left - right).abs() <= 1e-9 * left.abs().max(right.abs()).max(1.0)
+}
+
+fn verify_cell(
+    range: &calamine::Range<Data>,
+    row: usize,
+    col: usize,
+    expected: &str,
+    mode: ColumnType,
+) -> Result<(), String> {
+    let cell = range_cell(range, row, col);
+    if expected.is_empty() {
+        return match cell {
+            None | Some(Data::Empty) => Ok(()),
+            Some(Data::String(text)) if text.is_empty() => Ok(()),
+            _ => Err(format!("XLSX_VERIFY_FAILED: cell ({row},{col}) expected empty")),
+        };
+    }
+    let effective = match mode {
+        ColumnType::Auto => {
+            if parse_plain_number(expected).is_some() {
+                ColumnType::Number
+            } else {
+                ColumnType::Text
+            }
+        }
+        other => other,
+    };
+    match effective {
+        ColumnType::Text => match cell {
+            Some(Data::String(text)) if text.as_str() == expected => Ok(()),
+            _ => Err(format!(
+                "XLSX_VERIFY_FAILED: cell ({row},{col}) expected text {expected:?}"
+            )),
+        },
+        ColumnType::Number => {
+            let expected_number = if mode == ColumnType::Number {
+                parse_override_number(expected)
+            } else {
+                parse_plain_number(expected)
+            };
+            match expected_number {
+                Some(want) => match cell.and_then(data_as_number) {
+                    Some(got) if numbers_close(got, want) => Ok(()),
+                    _ => Err(format!(
+                        "XLSX_VERIFY_FAILED: cell ({row},{col}) expected number {expected:?}"
+                    )),
+                },
+                None => match cell {
+                    Some(Data::String(text)) if text.as_str() == expected => Ok(()),
+                    _ => Err(format!(
+                        "XLSX_VERIFY_FAILED: cell ({row},{col}) expected text fallback {expected:?}"
+                    )),
+                },
+            }
+        }
+        ColumnType::Date => {
+            if parse_override_date(expected).is_some() {
+                match cell {
+                    Some(Data::DateTime(_))
+                    | Some(Data::DateTimeIso(_))
+                    | Some(Data::Float(_))
+                    | Some(Data::Int(_)) => Ok(()),
+                    _ => Err(format!(
+                        "XLSX_VERIFY_FAILED: cell ({row},{col}) expected date {expected:?}"
+                    )),
+                }
+            } else {
+                match cell {
+                    Some(Data::String(text)) if text.as_str() == expected => Ok(()),
+                    _ => Err(format!(
+                        "XLSX_VERIFY_FAILED: cell ({row},{col}) expected text fallback {expected:?}"
+                    )),
+                }
+            }
+        }
+        ColumnType::Auto => Ok(()),
+    }
+}
+
+fn verify_xlsx_volume(path: &Path, expect: &VolumeExpectation) -> Result<(), String> {
+    let mut workbook = calamine::open_workbook_auto(path)
+        .map_err(|e| format!("XLSX_VERIFY_FAILED: {e}"))?;
+    let range = workbook
+        .worksheet_range_at(0)
+        .ok_or_else(|| "XLSX_VERIFY_FAILED: missing worksheet".to_string())?
+        .map_err(|e| format!("XLSX_VERIFY_FAILED: {e}"))?;
+    let mut sheet_row = 0usize;
+    if expect.include_header {
+        for (col, name) in expect.header.iter().enumerate() {
+            verify_cell(&range, sheet_row, col, name, ColumnType::Text)?;
+        }
+        sheet_row += 1;
+    }
+    for row in expect.rows {
+        for (col, value) in row.iter().enumerate() {
+            let mode = expect.modes.get(col).copied().unwrap_or(ColumnType::Auto);
+            verify_cell(&range, sheet_row, col, value, mode)?;
+        }
+        sheet_row += 1;
+    }
+    Ok(())
+}
+
+/// 将源表导出为 `.xlsx`：`constant_memory` 流式写出，受保护列写字符串 + `@` 文本格式，
+/// 超 1,048,575 数据行按 `name-partN.xlsx` 分卷；每卷写临时文件并用 calamine 回读校验，
+/// 全部通过后原子 rename，任一步失败清理临时/已落盘产物。
+pub fn export_xlsx(
+    data: &[u8],
+    in_delimiter: u8,
+    dest: &Path,
+    include_header: bool,
+    row_limit: Option<u64>,
+    overrides: &[ColumnOverride],
+) -> Result<ExportResult, String> {
+    let layout = scan_xlsx_layout(data, in_delimiter, row_limit, None, overrides)?;
+    let volumes = if layout.rows == 0 {
+        1
+    } else {
+        layout.rows.div_ceil(XLSX_MAX_DATA_ROWS)
+    };
+    let final_paths = volume_paths(dest, volumes);
+    let formats = XlsxFormats {
+        text: Format::new().set_num_format("@"),
+        date: Format::new().set_num_format("yyyy-mm-dd"),
+        datetime: Format::new().set_num_format("yyyy-mm-dd hh:mm:ss"),
+    };
+    let mut tmp_paths: Vec<PathBuf> = Vec::new();
+    let mut written: Vec<WrittenVolume> = Vec::new();
+    let mut offset = layout.data_offset;
+
+    let write_result = (|| -> Result<(), String> {
+        for (volume_index, final_path) in final_paths.iter().enumerate() {
+            let tmp_path = tmp_xlsx_path(final_path, volume_index as u64 + 1);
+            tmp_paths.push(tmp_path.clone());
+            let mut workbook = Workbook::new();
+            let mut verify_rows: Vec<Vec<String>> = Vec::new();
+            let mut volume_rows = 0u64;
+            {
+                let worksheet = workbook
+                    .add_worksheet_with_constant_memory()
+                    .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+                for (col, mode) in layout.modes.iter().enumerate() {
+                    if *mode == ColumnType::Text {
+                        worksheet
+                            .set_column_format(col as u16, &formats.text)
+                            .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+                    }
+                }
+                if include_header {
+                    for (col, name) in layout.header.iter().enumerate() {
+                        if !name.is_empty() {
+                            worksheet
+                                .write_string(0, col as u16, name.as_str())
+                                .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+                        }
+                    }
+                }
+                let sheet_row_offset = u32::from(include_header);
+                while offset < data.len() && volume_rows < XLSX_MAX_DATA_ROWS {
+                    let Some((record, next)) = parse_record(data, offset, in_delimiter) else {
+                        break;
+                    };
+                    if next <= offset {
+                        break;
+                    }
+                    offset = next;
+                    if is_blank_record(&record) {
+                        continue;
+                    }
+                    let mut row = record;
+                    row.resize(layout.columns, String::new());
+                    let sheet_row = sheet_row_offset + volume_rows as u32;
+                    write_xlsx_row(worksheet, sheet_row, &row, &layout.modes, &formats)?;
+                    if verify_rows.len() < XLSX_VERIFY_ROWS {
+                        verify_rows.push(row);
+                    }
+                    volume_rows += 1;
+                }
+            }
+            workbook
+                .save(&tmp_path)
+                .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+            written.push(WrittenVolume {
+                tmp_path,
+                final_path: final_path.clone(),
+                rows: volume_rows,
+                verify_rows,
+            });
+        }
+        Ok(())
+    })();
+
+    if let Err(error) = write_result {
+        for path in &tmp_paths {
+            let _ = fs::remove_file(path);
+        }
+        return Err(error);
+    }
+
+    for volume in &written {
+        if volume.rows > XLSX_VERIFY_MAX_ROWS {
+            continue;
+        }
+        let expect = VolumeExpectation {
+            header: &layout.header,
+            rows: &volume.verify_rows,
+            modes: &layout.modes,
+            include_header,
+        };
+        if let Err(error) = verify_xlsx_volume(&volume.tmp_path, &expect) {
+            for path in &tmp_paths {
+                let _ = fs::remove_file(path);
+            }
+            return Err(error);
+        }
+    }
+
+    let mut renamed: Vec<PathBuf> = Vec::new();
+    for volume in &written {
+        if let Err(error) = fs::rename(&volume.tmp_path, &volume.final_path) {
+            for other in &written {
+                let _ = fs::remove_file(&other.tmp_path);
+            }
+            for path in &renamed {
+                let _ = fs::remove_file(path);
+            }
+            return Err(format!("IO_ERROR: {error}"));
+        }
+        renamed.push(volume.final_path.clone());
+    }
+
+    let rows: u64 = written.iter().map(|volume| volume.rows).sum();
+    let bytes: u64 = written
+        .iter()
+        .map(|volume| {
+            fs::metadata(&volume.final_path)
+                .map(|meta| meta.len())
+                .unwrap_or(0)
+        })
+        .sum();
+    let files: Vec<String> = written
+        .iter()
+        .map(|volume| volume.final_path.to_string_lossy().into_owned())
+        .collect();
+    let path = files
+        .first()
+        .cloned()
+        .unwrap_or_else(|| dest.to_string_lossy().into_owned());
+    Ok(ExportResult {
+        path,
+        rows,
+        bytes,
+        files,
     })
 }
 
@@ -1245,6 +2083,243 @@ mod tests {
         let p = dir.join("empty.csv");
         fs::write(&p, b"").unwrap();
         assert_eq!(prepare_source(&p, None, None, &dir, 1).err().as_deref(), Some("EMPTY_FILE"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn read_sheet(path: &Path) -> calamine::Range<Data> {
+        let mut workbook = calamine::open_workbook_auto(path).unwrap();
+        workbook.worksheet_range_at(0).unwrap().unwrap()
+    }
+
+    #[test]
+    fn text_protection_classifier_matches_prd_rules() {
+        assert_eq!(protection_reason("001234"), Some("LEADING_ZERO"));
+        assert_eq!(protection_reason("0"), None);
+        assert_eq!(protection_reason("1234567890123456"), Some("LONG_DIGITS"));
+        assert_eq!(protection_reason("123456789012345"), None);
+        assert_eq!(protection_reason("1E5"), Some("DATE_OR_SCIENTIFIC"));
+        assert_eq!(protection_reason("0012-03"), Some("DATE_OR_SCIENTIFIC"));
+        assert_eq!(protection_reason("2025-01-02"), Some("DATE_OR_SCIENTIFIC"));
+        assert_eq!(protection_reason("hello"), None);
+        assert_eq!(protection_reason("1234.50"), None);
+        assert_eq!(parse_plain_number("1234.50"), Some(1234.5));
+        assert_eq!(parse_plain_number("001234"), None);
+        assert_eq!(parse_plain_number("1234567890123456"), None);
+        assert_eq!(parse_plain_number("0.5"), Some(0.5));
+        assert_eq!(parse_plain_number("1E5"), None);
+    }
+
+    #[test]
+    fn xlsx_export_protects_text_and_keeps_numbers_numeric() {
+        let dir = temp_dir("xlsx-protect");
+        let src = concat!(
+            "postcode,id_card,order_no,amount,joined,note,mixed\n",
+            "001234,110105194912310021,12345678901234567890,1234.50,2025-01-02,hello,1E5\n",
+            "00123,110105194912310022,12345678901234567891,89.99,2025-02-03,world,0012-03\n",
+        )
+        .as_bytes();
+        let plan = plan_xlsx(src, b',', &[], 1_000).unwrap();
+        assert_eq!(plan.protected_columns, vec![0, 1, 2, 4, 6]);
+        assert_eq!(plan.columns[0].kind, "text");
+        assert_eq!(plan.columns[3].kind, "number");
+        assert!(plan.columns[2].precision_risk);
+        assert!(!plan.columns[0].precision_risk);
+
+        let dest = dir.join("out.xlsx");
+        let res = export_xlsx(src, b',', &dest, true, None, &[]).unwrap();
+        assert_eq!(res.rows, 2);
+        assert_eq!(res.files, vec![dest.to_string_lossy().into_owned()]);
+        let range = read_sheet(&dest);
+        let cell = |row: usize, col: usize| range.get((row, col)).cloned().unwrap_or(Data::Empty);
+        assert_eq!(cell(0, 0), Data::String("postcode".to_string()));
+        assert_eq!(cell(1, 0), Data::String("001234".to_string()));
+        assert_eq!(cell(1, 1), Data::String("110105194912310021".to_string()));
+        assert_eq!(cell(1, 2), Data::String("12345678901234567890".to_string()));
+        assert!(numbers_close(data_as_number(&cell(1, 3)).unwrap(), 1234.5));
+        assert_eq!(cell(1, 4), Data::String("2025-01-02".to_string()));
+        assert_eq!(cell(1, 5), Data::String("hello".to_string()));
+        assert_eq!(cell(1, 6), Data::String("1E5".to_string()));
+        assert!(numbers_close(data_as_number(&cell(2, 3)).unwrap(), 89.99));
+        assert_eq!(cell(2, 6), Data::String("0012-03".to_string()));
+        assert!(res.bytes > 0);
+
+        let overrides = vec![
+            ColumnOverride { column: 0, kind: ColumnType::Number },
+            ColumnOverride { column: 3, kind: ColumnType::Text },
+            ColumnOverride { column: 4, kind: ColumnType::Date },
+        ];
+        let plan = plan_xlsx(src, b',', &overrides, 1_000).unwrap();
+        assert_eq!(plan.protected_columns, vec![1, 2, 3, 6]);
+        assert_eq!(plan.columns[0].kind, "number");
+        assert_eq!(plan.columns[3].kind, "text");
+        assert_eq!(plan.columns[4].kind, "date");
+        let over_dest = dir.join("override.xlsx");
+        let res = export_xlsx(src, b',', &over_dest, true, None, &overrides).unwrap();
+        assert_eq!(res.rows, 2);
+        let range = read_sheet(&over_dest);
+        let cell = |row: usize, col: usize| range.get((row, col)).cloned().unwrap_or(Data::Empty);
+        assert!(numbers_close(data_as_number(&cell(1, 0)).unwrap(), 1234.0));
+        assert_eq!(cell(1, 3), Data::String("1234.50".to_string()));
+        assert!(!matches!(cell(1, 4), Data::String(_)));
+        assert!(numbers_close(data_as_number(&cell(2, 0)).unwrap(), 123.0));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn xlsx_column_override_precision_warning_is_reported() {
+        let src = b"code,name\n110105194912310021,Alice\n";
+        let plan = plan_xlsx(src, b',', &[], 100).unwrap();
+        assert!(plan.columns[0].precision_risk);
+        assert_eq!(plan.columns[0].kind, "text");
+        let overrides = vec![ColumnOverride { column: 0, kind: ColumnType::Number }];
+        let plan = plan_xlsx(src, b',', &overrides, 100).unwrap();
+        assert!(plan.columns[0].precision_risk);
+        assert_eq!(plan.columns[0].kind, "number");
+        assert!(!plan.columns[0].protected);
+    }
+
+    #[test]
+    fn xlsx_export_survives_dirty_csv() {
+        let dir = temp_dir("xlsx-dirty");
+        let src = concat!(
+            "id,note,extra\r\n",
+            "1,\"line1\nline2\",a\n",
+            "2,\"said \"\"hi\"\"\",\r",
+            "3,short\r\n",
+            "4,\"unclosed",
+        )
+        .as_bytes();
+        let dest = dir.join("dirty.xlsx");
+        let res = export_xlsx(src, b',', &dest, true, None, &[]).unwrap();
+        assert_eq!(res.rows, 4);
+        let range = read_sheet(&dest);
+        let cell = |row: usize, col: usize| range.get((row, col)).cloned().unwrap_or(Data::Empty);
+        assert_eq!(cell(1, 1), Data::String("line1\nline2".to_string()));
+        assert_eq!(cell(2, 1), Data::String("said \"hi\"".to_string()));
+        assert_eq!(cell(3, 1), Data::String("short".to_string()));
+        assert_eq!(cell(4, 1), Data::String("unclosed".to_string()));
+        assert_eq!(cell(3, 2), Data::Empty);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn utf16le_bom_source_transcodes_cjk_emoji_to_utf8() {
+        let dir = temp_dir("utf16");
+        let (utf16_bytes, _, _) = encoding_rs::UTF_16LE.encode("姓名,备注\r\n张三,😀 東京\r\n");
+        let mut raw = vec![0xFFu8, 0xFE];
+        raw.extend_from_slice(&utf16_bytes);
+        let path = dir.join("bom.csv");
+        fs::write(&path, &raw).unwrap();
+        let src = prepare_source(&path, None, None, &dir.join("cache"), 9).unwrap();
+        let text = std::str::from_utf8(src.data()).unwrap();
+        assert!(text.starts_with("姓名,备注"));
+        assert!(text.contains("😀 東京"));
+        assert!(!text.contains('\u{feff}'));
+        assert!(src.encoding.starts_with("UTF-16"));
+        assert!(src.temp_path.is_some());
+        let temp = src.temp_path.clone().unwrap();
+        drop(src);
+        assert!(!temp.exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn xlsx_export_streams_rows_and_respects_limit_and_header_toggle() {
+        let dir = temp_dir("xlsx-stream");
+        let bytes = sample_csv(2_000);
+        let dest = dir.join("sample.xlsx");
+        let res = export_xlsx(&bytes, b',', &dest, true, None, &[]).unwrap();
+        assert_eq!(res.rows, 2_000);
+        let range = read_sheet(&dest);
+        assert_eq!(range.get((0, 0)).cloned(), Some(Data::String("Order ID".to_string())));
+
+        let limited = dir.join("limited.xlsx");
+        let res = export_xlsx(&bytes, b',', &limited, false, Some(100), &[]).unwrap();
+        assert_eq!(res.rows, 100);
+        let range = read_sheet(&limited);
+        assert_eq!(range.get_size().0, 100);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn xlsx_volume_naming_splits_over_excel_row_limit() {
+        assert_eq!(XLSX_MAX_DATA_ROWS, 1_048_575);
+        assert_eq!(1_048_575u64.div_ceil(XLSX_MAX_DATA_ROWS), 1);
+        assert_eq!(1_048_576u64.div_ceil(XLSX_MAX_DATA_ROWS), 2);
+        let dir = temp_dir("xlsx-volumes");
+        let dest = dir.join("orders.xlsx");
+        assert_eq!(volume_paths(&dest, 1), vec![dest.clone()]);
+        assert_eq!(
+            volume_paths(&dest, 3),
+            vec![
+                dir.join("orders-part1.xlsx"),
+                dir.join("orders-part2.xlsx"),
+                dir.join("orders-part3.xlsx"),
+            ]
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn xlsx_handles_header_only_wide_sheets_and_oversized_cells() {
+        let dir = temp_dir("xlsx-edge");
+        let dest = dir.join("header.xlsx");
+        let res = export_xlsx(b"id,name\n", b',', &dest, true, None, &[]).unwrap();
+        assert_eq!(res.rows, 0);
+        let range = read_sheet(&dest);
+        assert_eq!(range.get((0, 0)).cloned(), Some(Data::String("id".to_string())));
+        assert_eq!(range.get((0, 1)).cloned(), Some(Data::String("name".to_string())));
+
+        let mut wide = String::new();
+        for col in 0..1_050 {
+            if col > 0 {
+                wide.push(',');
+            }
+            wide.push_str(&format!("c{col}"));
+        }
+        wide.push('\n');
+        for col in 0..1_050 {
+            if col > 0 {
+                wide.push(',');
+            }
+            wide.push_str(&format!("{col}"));
+        }
+        wide.push('\n');
+        let wide_dest = dir.join("wide.xlsx");
+        let res = export_xlsx(wide.as_bytes(), b',', &wide_dest, true, None, &[]).unwrap();
+        assert_eq!(res.rows, 1);
+        let range = read_sheet(&wide_dest);
+        assert_eq!(range.get_size().1, 1_050);
+
+        let mut too_wide = String::new();
+        for col in 0..16_385 {
+            if col > 0 {
+                too_wide.push(',');
+            }
+            too_wide.push_str(&format!("c{col}"));
+        }
+        too_wide.push('\n');
+        let too_wide_dest = dir.join("too-wide.xlsx");
+        let err = export_xlsx(too_wide.as_bytes(), b',', &too_wide_dest, true, None, &[]).unwrap_err();
+        assert_eq!(err, "TOO_MANY_COLUMNS");
+        assert!(!too_wide_dest.exists());
+
+        let huge = format!("id,note\n1,{}\n", "x".repeat(33_000));
+        let huge_dest = dir.join("huge.xlsx");
+        let err = export_xlsx(huge.as_bytes(), b',', &huge_dest, true, None, &[]).unwrap_err();
+        assert!(err.starts_with("XLSX_WRITE_ERROR"));
+        assert!(!huge_dest.exists());
+        let leftovers: Vec<_> = fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|entry| entry.ok())
+            .filter(|entry| entry.file_name().to_string_lossy().contains("rocktier-tmp"))
+            .collect();
+        assert!(leftovers.is_empty());
+
+        let missing_dest = dir.join("missing-subdir").join("out.xlsx");
+        let err = export_xlsx(b"id\n1\n", b',', &missing_dest, true, None, &[]).unwrap_err();
+        assert!(err.starts_with("XLSX_WRITE_ERROR"));
+        assert!(!missing_dest.exists());
         let _ = fs::remove_dir_all(&dir);
     }
 }

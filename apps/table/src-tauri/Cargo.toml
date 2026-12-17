@@ -28,6 +28,8 @@ ed25519-dalek = "2"
 memmap2 = "0.9"
 encoding_rs = "0.8"
 chardetng = "0.1"
+rust_xlsxwriter = { version = "0.106", features = ["constant_memory"] }
+calamine = "0.40"
 
 [features]
 default = ["custom-protocol"]

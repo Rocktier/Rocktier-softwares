@@ -427,13 +427,14 @@ export default function App() {
           lang={lang}
           session={session}
           onClose={() => setExportOpen(false)}
-          onExported={(res) =>
+          onExported={(res) => {
+            const parts = res.files?.length ?? 1;
             showToast(
               zh
-                ? `已导出 ${formatCount(res.rows)} 行 · ${formatBytes(res.bytes)}`
-                : `Exported ${formatCount(res.rows)} rows · ${formatBytes(res.bytes)}`,
-            )
-          }
+                ? `已导出 ${formatCount(res.rows)} 行 · ${formatBytes(res.bytes)}${parts > 1 ? ` · ${parts} 个文件` : ""}`
+                : `Exported ${formatCount(res.rows)} rows · ${formatBytes(res.bytes)}${parts > 1 ? ` · ${parts} files` : ""}`,
+            );
+          }}
           onNeedLicense={openLicenseDialog}
         />
       )}

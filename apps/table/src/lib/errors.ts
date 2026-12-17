@@ -12,6 +12,16 @@ export function describeError(err: unknown, lang: Lang): string {
     const detail = raw.slice("MMAP_ERROR:".length).trim();
     return zh ? `无法映射文件：${detail}` : `Could not map the file: ${detail}`;
   }
+  if (raw.startsWith("XLSX_WRITE_ERROR")) {
+    const detail = raw.slice("XLSX_WRITE_ERROR:".length).trim();
+    return zh ? `导出 Excel 失败：${detail}` : `Couldn't write the Excel file: ${detail}`;
+  }
+  if (raw.startsWith("XLSX_VERIFY_FAILED")) {
+    const detail = raw.slice("XLSX_VERIFY_FAILED:".length).trim();
+    return zh
+      ? `Excel 回读校验未通过，已清理未完成的导出文件。${detail}`
+      : `Excel read-back check failed; unfinished export files were removed. ${detail}`;
+  }
   switch (raw) {
     case "EMPTY_FILE":
       return zh ? "这个文件是空的，没有可显示的内容。" : "This file is empty, so there is nothing to show.";
@@ -27,6 +37,12 @@ export function describeError(err: unknown, lang: Lang): string {
       return zh ? "导出路径无效。" : "The export path isn't valid.";
     case "INVALID_SCOPE":
       return zh ? "导出范围无效。" : "The export scope isn't valid.";
+    case "INVALID_FORMAT":
+      return zh ? "不支持这种导出格式。" : "That export format isn't supported.";
+    case "TOO_MANY_COLUMNS":
+      return zh
+        ? "列数超过 Excel 单表上限（16,384 列），请先拆分表格或改用 CSV 导出。"
+        : "This table has more than Excel's 16,384-column limit. Split it or export as CSV instead.";
     case "SAME_AS_SOURCE":
       return zh ? "导出目标不能覆盖源文件，请换一个文件名。" : "Choose a different file name — exporting can't overwrite the source file.";
     case "NO_SESSION":

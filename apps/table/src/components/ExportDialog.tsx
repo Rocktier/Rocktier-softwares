@@ -1,10 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { save } from "@tauri-apps/plugin-dialog";
 import type { Lang } from "../i18n";
-import type { ExportResult, SessionInfo } from "../types";
+import type {
+  ColumnOverride,
+  ColumnType,
+  ExportFormat,
+  ExportResult,
+  SessionInfo,
+  XlsxPlan,
+} from "../types";
 import * as api from "../services/api";
 import { describeError } from "../lib/errors";
-import { canExportScope, defaultExportName, formatCount } from "../lib/table-utils";
+import { canExportScope, defaultExportName, formatCount, xlsxVolumeCount } from "../lib/table-utils";
 
 interface ExportDialogProps {
   lang: Lang;
@@ -14,14 +21,84 @@ interface ExportDialogProps {
   onNeedLicense: () => void;
 }
 
+const REASON_LABELS: Record<string, { zh: string; en: string }> = {
+  LEADING_ZERO: { zh: "前导零编号", en: "Leading-zero code" },
+  LONG_DIGITS: { zh: "16 位以上长数字", en: "16+ digit number" },
+  DATE_OR_SCIENTIFIC: { zh: "日期/科学计数样式", en: "Date/scientific-like" },
+  USER_TEXT: { zh: "手动设为文本", en: "Manual text" },
+};
+
+function reasonLabel(code: string, zh: boolean): string {
+  const entry = REASON_LABELS[code];
+  if (!entry) return code;
+  return zh ? entry.zh : entry.en;
+}
+
 export function ExportDialog({ lang, session, onClose, onExported, onNeedLicense }: ExportDialogProps) {
   const zh = lang === "zh";
   const [scope, setScope] = useState<"preview" | "all">("preview");
-  const [outDelim, setOutDelim] = useState<"," | "\t">(session.delimiter === "\t" ? "\t" : ",");
+  const [format, setFormat] = useState<ExportFormat>(() => (session.delimiter === "\t" ? "tsv" : "csv"));
   const [header, setHeader] = useState(true);
   const [formulaGuard, setFormulaGuard] = useState(true);
+  const [overrides, setOverrides] = useState<Record<number, ColumnType>>({});
+  const [plan, setPlan] = useState<XlsxPlan | null>(null);
+  const [planLoading, setPlanLoading] = useState(false);
+  const [planError, setPlanError] = useState<string | null>(null);
+  const [precisionAck, setPrecisionAck] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const isXlsx = format === "xlsx";
+  const outDelim: "," | "\t" = format === "tsv" ? "\t" : ",";
+  const canAll = canExportScope("all", session.fullAccess) && !session.capped;
+  const allReady = session.complete;
+  const effectiveScope: "preview" | "all" = scope === "all" && canAll && allReady ? "all" : "preview";
+
+  const overrideList = useMemo<ColumnOverride[]>(() => {
+    const list: ColumnOverride[] = [];
+    for (const [key, kind] of Object.entries(overrides)) {
+      if (kind === "auto") continue;
+      const column = Number(key);
+      if (Number.isInteger(column)) list.push({ column, kind });
+    }
+    list.sort((a, b) => a.column - b.column);
+    return list;
+  }, [overrides]);
+
+  useEffect(() => {
+    if (!isXlsx) {
+      setPlan(null);
+      setPlanLoading(false);
+      setPlanError(null);
+      return;
+    }
+    let cancelled = false;
+    setPlanLoading(true);
+    setPlanError(null);
+    api
+      .planXlsxExport(effectiveScope, overrideList)
+      .then((next) => {
+        if (!cancelled) setPlan(next);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setPlan(null);
+          setPlanError(describeError(err, lang));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setPlanLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isXlsx, effectiveScope, overrideList, lang]);
+
+  const precisionRiskColumns = useMemo(() => {
+    if (!plan) return [];
+    return plan.columns.filter((col) => col.precisionRisk && overrides[col.index] === "number");
+  }, [plan, overrides]);
+  const needsPrecisionAck = precisionRiskColumns.length > 0;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -31,19 +108,33 @@ export function ExportDialog({ lang, session, onClose, onExported, onNeedLicense
     return () => window.removeEventListener("keydown", onKey);
   }, [busy, onClose]);
 
-  const canAll = canExportScope("all", session.fullAccess) && !session.capped;
-  const allReady = session.complete;
-  const ext = outDelim === "\t" ? "tsv" : "csv";
+  const setColumnOverride = (column: number, kind: ColumnType) => {
+    setPrecisionAck(false);
+    setOverrides((prev) => {
+      const next = { ...prev };
+      if (kind === "auto") delete next[column];
+      else next[column] = kind;
+      return next;
+    });
+  };
+
+  const volumes = isXlsx ? xlsxVolumeCount(effectiveScope === "all" ? session.totalRows : session.previewLimit) : 1;
+  const xlsxReady =
+    !isXlsx ||
+    (!planLoading && !planError && plan !== null && (!needsPrecisionAck || precisionAck));
+  const scopeReady = scope !== "all" || (canAll && allReady);
+  const exportEnabled = !busy && scopeReady && xlsxReady;
 
   const runExport = async () => {
-    if (busy) return;
-    if (scope === "all" && !allReady) return;
+    if (!exportEnabled) return;
     setError(null);
     let dest: string | null = null;
     try {
+      const ext = isXlsx ? "xlsx" : format === "tsv" ? "tsv" : "csv";
+      const filterName = isXlsx ? "Excel Workbook" : ext.toUpperCase();
       const picked = await save({
-        defaultPath: defaultExportName(session.name, scope, outDelim),
-        filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
+        defaultPath: defaultExportName(session.name, scope, outDelim, format),
+        filters: [{ name: filterName, extensions: [ext] }],
       });
       dest = typeof picked === "string" ? picked : null;
     } catch (e) {
@@ -53,7 +144,14 @@ export function ExportDialog({ lang, session, onClose, onExported, onNeedLicense
     if (!dest) return;
     setBusy(true);
     try {
-      const res = await api.exportTable(dest, { scope, delimiter: outDelim, header, formulaGuard });
+      const res = await api.exportTable(dest, {
+        scope,
+        format,
+        delimiter: outDelim,
+        header,
+        formulaGuard: isXlsx ? false : formulaGuard,
+        overrides: isXlsx ? overrideList : [],
+      });
       onExported(res);
       onClose();
     } catch (e) {
@@ -123,12 +221,16 @@ export function ExportDialog({ lang, session, onClose, onExported, onNeedLicense
           <div className="export-section-title">{zh ? "格式" : "Format"}</div>
           <div className="export-row">
             <label className="t-radio t-radio-inline">
-              <input type="radio" name="export-delim" checked={outDelim === ","} onChange={() => setOutDelim(",")} disabled={busy} />
+              <input type="radio" name="export-format" checked={format === "csv"} onChange={() => setFormat("csv")} disabled={busy} />
               <span>CSV</span>
             </label>
             <label className="t-radio t-radio-inline">
-              <input type="radio" name="export-delim" checked={outDelim === "\t"} onChange={() => setOutDelim("\t")} disabled={busy} />
+              <input type="radio" name="export-format" checked={format === "tsv"} onChange={() => setFormat("tsv")} disabled={busy} />
               <span>TSV</span>
+            </label>
+            <label className="t-radio t-radio-inline">
+              <input type="radio" name="export-format" checked={format === "xlsx"} onChange={() => setFormat("xlsx")} disabled={busy} />
+              <span>Excel (.xlsx)</span>
             </label>
           </div>
         </div>
@@ -139,11 +241,128 @@ export function ExportDialog({ lang, session, onClose, onExported, onNeedLicense
             <input type="checkbox" checked={header} onChange={(e) => setHeader(e.target.checked)} disabled={busy} />
             <span>{zh ? "包含表头" : "Include header row"}</span>
           </label>
-          <label className="t-check">
-            <input type="checkbox" checked={formulaGuard} onChange={(e) => setFormulaGuard(e.target.checked)} disabled={busy} />
-            <span>{zh ? "保护公式：以 = + - @ 开头的单元格前加单引号" : "Formula guard: prefix cells starting with = + - @"}</span>
-          </label>
+          {!isXlsx && (
+            <label className="t-check">
+              <input type="checkbox" checked={formulaGuard} onChange={(e) => setFormulaGuard(e.target.checked)} disabled={busy} />
+              <span>{zh ? "保护公式：以 = + - @ 开头的单元格前加单引号" : "Formula guard: prefix cells starting with = + - @"}</span>
+            </label>
+          )}
         </div>
+
+        {isXlsx && (
+          <div className="export-section">
+            <div className="export-section-title">{zh ? "Excel 文本保护" : "Excel text protection"}</div>
+            <p className="export-note">
+              {zh
+                ? "自动把以 0 开头的编号、16 位以上长数字、日期或科学计数样式的文本写为文本格式，避免 Excel 改写数据。"
+                : "Codes with leading zeros, 16+ digit numbers, and date/scientific-looking text are written as text so Excel can't rewrite them."}
+            </p>
+            {planLoading && <p className="export-note">{zh ? "正在分析列…" : "Analyzing columns…"}</p>}
+            {planError && (
+              <p className="license-error" role="alert">
+                {planError}
+              </p>
+            )}
+            {plan && !planLoading && (
+              <>
+                <div className="export-summary">
+                  <span>
+                    {zh
+                      ? `受保护列 ${plan.protectedColumns.length} / ${plan.columns.length}`
+                      : `${plan.protectedColumns.length} of ${plan.columns.length} columns protected`}
+                  </span>
+                  {effectiveScope === "all" && volumes > 1 && (
+                    <span className="export-tag">
+                      {zh ? `${volumes} 个分卷` : `${volumes} volumes`}
+                    </span>
+                  )}
+                </div>
+                {effectiveScope === "all" && volumes > 1 && (
+                  <p className="export-hint">
+                    {zh
+                      ? `超过 ${formatCount(plan.maxDataRows)} 行，将拆分为 name-part1.xlsx、name-part2.xlsx…`
+                      : `More than ${formatCount(plan.maxDataRows)} rows — split into name-part1.xlsx, name-part2.xlsx…`}
+                  </p>
+                )}
+                <div className="export-columns">
+                  {plan.columns.map((col) => {
+                    const value = overrides[col.index] ?? "auto";
+                    return (
+                      <div className="export-column-row" key={col.index}>
+                        <div className="export-column-main">
+                          <div className="export-column-name" title={col.name || `#${col.index + 1}`}>
+                            <span className="export-column-index">#{col.index + 1}</span>
+                            <span className="export-column-label">
+                              {col.name || (zh ? "未命名列" : `Column ${col.index + 1}`)}
+                            </span>
+                          </div>
+                          {col.samples.length > 0 && (
+                            <div className="export-column-samples" title={col.samples.join(" · ")}>
+                              {col.samples.join(" · ")}
+                            </div>
+                          )}
+                          <div className="export-column-tags">
+                            {col.protected && (
+                              <span className="export-tag">{zh ? "文本保护" : "Text protected"}</span>
+                            )}
+                            {col.reasons.map((reason) => (
+                              <span className="export-tag" key={reason}>
+                                {reasonLabel(reason, zh)}
+                              </span>
+                            ))}
+                            {col.precisionRisk && (
+                              <span className="export-tag">{zh ? ">15 位数字" : ">15 digits"}</span>
+                            )}
+                          </div>
+                        </div>
+                        <select
+                          className="t-select export-column-select"
+                          value={value}
+                          disabled={busy}
+                          onChange={(e) => setColumnOverride(col.index, e.target.value as ColumnType)}
+                          aria-label={
+                            zh
+                              ? `第 ${col.index + 1} 列导出类型`
+                              : `Export type for column ${col.index + 1}`
+                          }
+                        >
+                          <option value="auto">{zh ? "自动" : "Auto"}</option>
+                          <option value="text">{zh ? "文本" : "Text"}</option>
+                          <option value="number">{zh ? "数字" : "Number"}</option>
+                          <option value="date">{zh ? "日期" : "Date"}</option>
+                        </select>
+                      </div>
+                    );
+                  })}
+                </div>
+                {needsPrecisionAck && (
+                  <div className="export-warning">
+                    <p>
+                      {zh
+                        ? `以下列含超过 15 位有效数字的值，转为数字会丢失精度：${precisionRiskColumns
+                            .map((col) => col.name || `#${col.index + 1}`)
+                            .join("、")}`
+                        : `These columns contain values with more than 15 significant digits; exporting as numbers will lose precision: ${precisionRiskColumns
+                            .map((col) => col.name || `#${col.index + 1}`)
+                            .join(", ")}`}
+                    </p>
+                    <label className="t-check">
+                      <input
+                        type="checkbox"
+                        checked={precisionAck}
+                        onChange={(e) => setPrecisionAck(e.target.checked)}
+                        disabled={busy}
+                      />
+                      <span>
+                        {zh ? "我了解可能丢失精度，仍按数字导出" : "I understand precision may be lost and want to export as numbers"}
+                      </span>
+                    </label>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
 
         {scope === "all" && canAll && !allReady && (
           <p className="export-hint">{zh ? "仍在建立完整索引，完成后才能导出全量。" : "Full indexing is still running. Full export becomes available once it finishes."}</p>
@@ -155,7 +374,7 @@ export function ExportDialog({ lang, session, onClose, onExported, onNeedLicense
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
             {zh ? "取消" : "Cancel"}
           </button>
-          <button type="button" className="btn primary" onClick={() => void runExport()} disabled={busy || (scope === "all" && (!canAll || !allReady))}>
+          <button type="button" className="btn primary" onClick={() => void runExport()} disabled={!exportEnabled}>
             {busy ? (zh ? "导出中…" : "Exporting…") : zh ? "导出…" : "Export…"}
           </button>
         </div>

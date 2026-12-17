@@ -13,6 +13,8 @@ import {
   isCellSelected,
   needsFormulaGuard,
   normalizeSelection,
+  XLSX_MAX_DATA_ROWS,
+  xlsxVolumeCount,
 } from "../src/lib/table-utils.ts";
 import { describeError } from "../src/lib/errors.ts";
 
@@ -80,6 +82,18 @@ test("defaultExportName strips directories and extensions", () => {
   assert.equal(defaultExportName("data.v2.tsv", "all", "\t"), "data.v2-export.tsv");
   assert.equal(defaultExportName("C:\\data\\orders.csv", "all", ","), "orders-export.csv");
   assert.equal(defaultExportName("", "preview", ","), "table-preview.csv");
+  assert.equal(defaultExportName("orders.v2.csv", "all", ",", "xlsx"), "orders.v2-export.xlsx");
+  assert.equal(defaultExportName("orders.csv", "preview", ",", "xlsx"), "orders-preview.xlsx");
+});
+
+test("xlsx volume count splits past Excel row limit", () => {
+  assert.equal(XLSX_MAX_DATA_ROWS, 1048575);
+  assert.equal(xlsxVolumeCount(0), 1);
+  assert.equal(xlsxVolumeCount(10000), 1);
+  assert.equal(xlsxVolumeCount(1048575), 1);
+  assert.equal(xlsxVolumeCount(1048576), 2);
+  assert.equal(xlsxVolumeCount(3 * 1048575 + 1), 4);
+  assert.equal(xlsxVolumeCount(Number.NaN), 1);
 });
 
 test("canExportScope gates all rows on Pro", () => {
@@ -114,6 +128,10 @@ test("describeError maps backend error codes in both languages", () => {
   assert.match(describeError("LICENSE_EXPIRED", "zh"), /许可/);
   assert.match(describeError("IO_ERROR: disk full", "en"), /disk full/);
   assert.match(describeError("MMAP_ERROR: bad handle", "zh"), /bad handle/);
+  assert.match(describeError("INVALID_FORMAT", "en"), /format/i);
+  assert.match(describeError("TOO_MANY_COLUMNS", "zh"), /16,384/);
+  assert.match(describeError("XLSX_WRITE_ERROR: disk full", "en"), /disk full/);
+  assert.match(describeError("XLSX_VERIFY_FAILED: mismatch", "zh"), /校验/);
   assert.equal(describeError("weird thing", "en"), "weird thing");
   assert.equal(describeError("", "en"), "Something went wrong.");
   assert.equal(describeError("", "zh"), "操作失败。");
