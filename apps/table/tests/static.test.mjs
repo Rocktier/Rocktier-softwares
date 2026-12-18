@@ -143,6 +143,9 @@ test("engine enforces free preview limit and sample size", async () => {
   assert.match(engine, /fn protection_reason\(/);
   assert.match(engine, /XLSX_MAX_DATA_ROWS:\s*u64\s*=\s*1_048_575/);
   assert.match(engine, /verify_xlsx_volume\(/);
+  assert.match(engine, /SCAN_CHUNK_BYTES:\s*usize\s*=\s*4\s*\*\s*1024\s*\*\s*1024/);
+  assert.match(engine, /fn scan_record\(/);
+  assert.match(engine, /pub fn blocked_format\(/);
   const cargo = await read("src-tauri/Cargo.toml");
   assert.match(cargo, /rust_xlsxwriter/);
   assert.match(cargo, /calamine/);
@@ -150,6 +153,36 @@ test("engine enforces free preview limit and sample size", async () => {
   assert.match(lib, /fn plan_xlsx_export\(/);
   assert.match(lib, /plan_xlsx_export,/);
   assert.match(lib, /engine::export_xlsx\(/);
+});
+
+test("devil benchmark harness and workflow stay wired", async () => {
+  const bench = await read("src-tauri/examples/table-bench.rs");
+  assert.match(bench, /const BIG_ROWS:\s*u64\s*=\s*10_000_000/);
+  assert.match(bench, /THRESHOLD_FIRST_SCREEN_MS:\s*f64\s*=\s*200\.0/);
+  assert.match(bench, /THRESHOLD_INDEX_MS:\s*f64\s*=\s*10_000\.0/);
+  assert.match(bench, /THRESHOLD_PEAK_RSS_MB:\s*f64\s*=\s*300\.0/);
+  assert.match(bench, /THRESHOLD_JUMP_P95_MS:\s*f64\s*=\s*50\.0/);
+  assert.match(bench, /THRESHOLD_JUMP_MAX_MS:\s*f64\s*=\s*100\.0/);
+  assert.match(bench, /THRESHOLD_SINGLE_LINE_MS:\s*f64\s*=\s*2_000\.0/);
+  assert.match(bench, /pending_windows_manual/);
+  for (const name of [
+    "huge_csv_1gb_10m",
+    "dirty_csv",
+    "mixed_encodings",
+    "xlsx_data_protection",
+    "extreme_boundaries",
+  ]) {
+    assert.ok(bench.includes(`"${name}"`), `missing bench group ${name}`);
+  }
+  const workflow = await readFile(
+    path.join(root, "../../.github/workflows/table-bench.yml"),
+    "utf8",
+  );
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /--example table-bench/);
+  assert.match(workflow, /--locked/);
+  assert.match(workflow, /--work-dir/);
+  assert.match(workflow, /--report/);
 });
 
 test("frontend i18n, fonts and private theme tokens stay symmetric", async () => {

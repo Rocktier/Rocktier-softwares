@@ -17,6 +17,8 @@ pub const FREE_ROW_LIMIT: u64 = 10_000;
 pub const ANCHOR_STRIDE: u64 = 1_000;
 /// 首屏同步解析的数据行数。
 pub const HEAD_ROWS: usize = 200;
+/// 后台扫描每批处理的字节数。
+pub const SCAN_CHUNK_BYTES: usize = 4 * 1024 * 1024;
 /// Try Sample 生成的数据行数。
 pub const SAMPLE_ROWS: u64 = 100_000;
 
@@ -57,6 +59,114 @@ impl Source {
             temp_path: None,
         }
     }
+
+    /// 顺序后台扫描前提示内核读后可回收页，避免 1GB 映射把工作集堆满。
+    #[cfg(unix)]
+    pub fn hint_sequential(&self) {
+        if let Backing::Mmap(map) = &self.backing {
+            let _ = map.advise(memmap2::Advice::Sequential);
+        }
+    }
+
+    #[cfg(not(unix))]
+    pub fn hint_sequential(&self) {}
+
+    #[cfg(unix)]
+    pub fn hint_normal(&self) {
+        if let Backing::Mmap(map) = &self.backing {
+            let _ = map.advise(memmap2::Advice::Normal);
+        }
+    }
+
+    #[cfg(not(unix))]
+    pub fn hint_normal(&self) {}
+
+    /// 扫描推进后释放已读页：Unix 对已扫前缀 `madvise(MADV_DONTNEED)`，Windows 主动修剪工作集。
+    #[cfg(unix)]
+    pub fn release_scanned_prefix(&self, end: usize) {
+        const PAGE: usize = 4096;
+        if let Backing::Mmap(map) = &self.backing {
+            let len = end / PAGE * PAGE;
+            if len > 0 && len <= map.len() {
+                advise_dontneed(map.as_ptr(), len);
+            }
+        }
+    }
+
+    #[cfg(not(any(unix, windows)))]
+    pub fn release_scanned_prefix(&self, _end: usize) {}
+
+    /// 扫描推进后释放已读页：Unix 对已扫前缀 `madvise(MADV_DONTNEED)`，Windows 主动修剪工作集。
+    #[cfg(windows)]
+    pub fn release_scanned_prefix(&self, _end: usize) {
+        if matches!(self.backing, Backing::Mmap(_)) {
+            windows_memory::empty_working_set();
+        }
+    }
+}
+
+#[cfg(any(
+    target_os = "linux",
+    target_os = "android",
+    target_os = "macos",
+    target_os = "ios",
+    target_os = "freebsd"
+))]
+fn advise_dontneed(ptr: *const u8, len: usize) {
+    const MADV_DONTNEED: i32 = 4;
+
+    #[link(name = "c")]
+    extern "C" {
+        fn madvise(addr: *mut std::ffi::c_void, len: usize, advice: i32) -> i32;
+    }
+
+    // SAFETY: 调用方传入只读 mmap 的页对齐前缀；丢弃后再次访问只会从源文件重新缺页读入。
+    unsafe {
+        let _ = madvise(ptr as *mut std::ffi::c_void, len, MADV_DONTNEED);
+    }
+}
+
+#[cfg(all(
+    unix,
+    not(any(
+        target_os = "linux",
+        target_os = "android",
+        target_os = "macos",
+        target_os = "ios",
+        target_os = "freebsd"
+    ))
+))]
+fn advise_dontneed(_ptr: *const u8, _len: usize) {}
+
+#[cfg(windows)]
+mod windows_memory {
+    use std::ffi::c_void;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetCurrentProcess() -> *mut c_void;
+        fn K32EmptyWorkingSet(process: *mut c_void) -> i32;
+    }
+
+    pub fn empty_working_set() {
+        // SAFETY: pseudo handle always refers to the current process; failure is non-fatal.
+        unsafe {
+            let _ = K32EmptyWorkingSet(GetCurrentProcess());
+        }
+    }
+}
+
+/// 计划在 M3 才支持导入的格式，M2 阶段直接返回明确错误而不是尝试解析。
+pub fn blocked_format(path: &Path) -> bool {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    matches!(
+        ext.as_str(),
+        "xlsx" | "xls" | "xlsb" | "ods" | "json" | "jsonl"
+    )
 }
 
 impl Drop for Source {
@@ -119,21 +229,19 @@ pub fn prepare_source(
                 Some((bom_enc, n)) if bom_enc == encoding_rs::UTF_8 => n,
                 _ => 0,
             };
-            if std::str::from_utf8(&mmap[skip..]).is_ok() {
-                let delimiter = match forced_delimiter {
-                    Some(d) => d,
-                    None => sniff_delimiter(&mmap[skip..], delimiter_hint(path)),
-                };
-                return Ok(Source {
-                    backing: Backing::Mmap(mmap),
-                    skip,
-                    encoding: "UTF-8".to_string(),
-                    delimiter,
-                    size: file_size,
-                    temp_path: None,
-                });
-            }
-            drop(mmap);
+            let delimiter = match forced_delimiter {
+                Some(d) => d,
+                None => sniff_delimiter(&mmap[skip..], delimiter_hint(path)),
+            };
+            // 强制 UTF-8 不再整文件校验：首屏只读前缀，坏字节在解析时按 lossy 处理。
+            return Ok(Source {
+                backing: Backing::Mmap(mmap),
+                skip,
+                encoding: "UTF-8".to_string(),
+                delimiter,
+                size: file_size,
+                temp_path: None,
+            });
         }
         return transcode_source(path, enc, forced_delimiter, cache_dir, job);
     }
@@ -148,7 +256,7 @@ pub fn prepare_source(
     let whole = sample_len == raw.len();
 
     if let Some((bom_enc, bom_len)) = encoding_rs::Encoding::for_bom(raw) {
-        if bom_enc == encoding_rs::UTF_8 && looks_like_utf8(&raw[bom_len..], true) {
+        if bom_enc == encoding_rs::UTF_8 && looks_like_utf8(sample, whole) {
             let delimiter = match forced_delimiter {
                 Some(d) => d,
                 None => sniff_delimiter(&raw[bom_len..], delimiter_hint(path)),
@@ -287,17 +395,17 @@ pub fn sniff_delimiter(data: &[u8], hint: Option<u8>) -> u8 {
         let mut counts: Vec<usize> = Vec::new();
         let mut offset = 0usize;
         while offset < data.len() && counts.len() < 30 {
-            let Some((fields, next)) = parse_record(data, offset, delim) else {
+            let Some((field_count, next, blank)) = scan_record(data, offset, delim) else {
                 break;
             };
             if next <= offset {
                 break;
             }
             offset = next;
-            if fields.len() == 1 && fields[0].is_empty() {
+            if blank {
                 continue;
             }
-            counts.push(fields.len());
+            counts.push(field_count);
         }
         if counts.is_empty() {
             continue;
@@ -392,6 +500,66 @@ pub fn pad_row(mut row: Vec<String>, columns: usize) -> Vec<String> {
         row.resize(columns, String::new());
     }
     row
+}
+
+/// 与 `parse_record` 相同的状态机，但只返回 (字段数, 下一记录偏移, 是否空记录)，
+/// 后台扫描不再为每行/每字段分配 `String`。
+fn scan_record(bytes: &[u8], start: usize, delim: u8) -> Option<(usize, usize, bool)> {
+    if start >= bytes.len() {
+        return None;
+    }
+    let mut fields = 1usize;
+    let mut field_len = 0usize;
+    let mut i = start;
+    let mut in_quotes = false;
+    let mut at_field_start = true;
+    loop {
+        if i >= bytes.len() {
+            return Some((fields, i, fields == 1 && field_len == 0));
+        }
+        let b = bytes[i];
+        if in_quotes {
+            if b == b'"' {
+                if i + 1 < bytes.len() && bytes[i + 1] == b'"' {
+                    field_len += 1;
+                    i += 2;
+                } else {
+                    in_quotes = false;
+                    i += 1;
+                }
+            } else {
+                field_len += 1;
+                i += 1;
+            }
+            continue;
+        }
+        if at_field_start && b == b'"' {
+            in_quotes = true;
+            at_field_start = false;
+            i += 1;
+            continue;
+        }
+        if b == delim {
+            fields += 1;
+            field_len = 0;
+            at_field_start = true;
+            i += 1;
+            continue;
+        }
+        if b == b'\r' {
+            i += 1;
+            if i < bytes.len() && bytes[i] == b'\n' {
+                i += 1;
+            }
+            return Some((fields, i, fields == 1 && field_len == 0));
+        }
+        if b == b'\n' {
+            return Some((fields, i + 1, fields == 1 && field_len == 0));
+        }
+        field_len += 1;
+        at_field_start = false;
+        i += 1;
+    }
 }
 
 fn is_blank_record(fields: &[String]) -> bool {
@@ -516,9 +684,9 @@ pub fn build_seed(data: &[u8], delimiter: u8, limit: Option<u64>) -> Result<Seed
 
 fn has_more_records(data: &[u8], mut offset: usize, delimiter: u8) -> bool {
     while offset < data.len() {
-        match parse_record(data, offset, delimiter) {
-            Some((row, next)) => {
-                if !is_blank_record(&row) {
+        match scan_record(data, offset, delimiter) {
+            Some((_, next, blank)) => {
+                if !blank {
                     return true;
                 }
                 if next <= offset {
@@ -584,7 +752,7 @@ pub fn scan_chunk(
             break;
         }
         let record_start = offset;
-        let Some((row, next)) = parse_record(data, offset, delimiter) else {
+        let Some((row_len, next, blank)) = scan_record(data, offset, delimiter) else {
             complete = true;
             break;
         };
@@ -593,7 +761,7 @@ pub fn scan_chunk(
             break;
         }
         offset = next;
-        if is_blank_record(&row) {
+        if blank {
             continue;
         }
         if total_rows.is_multiple_of(ANCHOR_STRIDE) {
@@ -602,11 +770,11 @@ pub fn scan_chunk(
                 offset: record_start as u64,
             });
         }
-        if row.len() != header_len {
+        if row_len != header_len {
             warnings += 1;
         }
-        if row.len() > columns {
-            columns = row.len();
+        if row_len > columns {
+            columns = row_len;
         }
         total_rows += 1;
     }
@@ -1864,6 +2032,22 @@ mod tests {
         let (fields, next) = parse_record(b"a,,c,\n", 0, b',').unwrap();
         assert_eq!(fields, vec!["a", "", "c", ""]);
         assert_eq!(next, 6);
+    }
+
+    #[test]
+    fn scan_record_matches_parse_record_shapes() {
+        let data = b"\r\n\"\",x\n\"a\"\"b\",\"multi\nline\",\"\"\r\n\"unclosed,quote\nlast,,tail";
+        let mut offset = 0usize;
+        while offset < data.len() {
+            let (fields, next) = parse_record(data, offset, b',').unwrap();
+            let (count, scan_next, blank) = scan_record(data, offset, b',').unwrap();
+            assert_eq!(count, fields.len(), "field count at {offset}");
+            assert_eq!(scan_next, next, "next offset at {offset}");
+            assert_eq!(blank, is_blank_record(&fields), "blank flag at {offset}");
+            assert!(next > offset);
+            offset = next;
+        }
+        assert!(scan_record(data, data.len(), b',').is_none());
     }
 
     #[test]

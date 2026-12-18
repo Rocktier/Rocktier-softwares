@@ -415,8 +415,10 @@ fn install_session(
             let mut cols = start_columns;
             let mut warns = start_warnings;
             let mut last_emit = Instant::now() - Duration::from_millis(200);
+            s.source.hint_sequential();
             loop {
                 if s.scan_cancel.load(Ordering::Relaxed) {
+                    s.source.hint_normal();
                     return;
                 }
                 let (chunk, anchors) = {
@@ -430,13 +432,14 @@ fn install_session(
                         row,
                         cols,
                         warns,
-                        512 * 1024,
+                        engine::SCAN_CHUNK_BYTES,
                     )
                 };
                 off = chunk.next_offset;
                 row = chunk.total_rows;
                 cols = chunk.columns;
                 warns = chunk.warnings;
+                s.source.release_scanned_prefix(off);
                 let done = chunk.complete || chunk.capped;
                 {
                     let mut idx = s.index.write().unwrap_or_else(|e| e.into_inner());
@@ -455,6 +458,7 @@ fn install_session(
                     last_emit = Instant::now();
                 }
                 if done {
+                    s.source.hint_normal();
                     break;
                 }
                 std::thread::sleep(Duration::from_millis(1));
@@ -464,18 +468,6 @@ fn install_session(
     Ok(session)
 }
 
-fn blocked_format(path: &Path) -> bool {
-    let ext = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|s| s.to_ascii_lowercase())
-        .unwrap_or_default();
-    matches!(
-        ext.as_str(),
-        "xlsx" | "xls" | "xlsb" | "ods" | "json" | "jsonl"
-    )
-}
-
 #[tauri::command]
 async fn open_file(
     app: tauri::AppHandle,
@@ -483,7 +475,7 @@ async fn open_file(
     path: String,
 ) -> Result<OpenResult, String> {
     let p = PathBuf::from(&path);
-    if blocked_format(&p) {
+    if engine::blocked_format(&p) {
         return Err("FORMAT_NOT_YET_SUPPORTED".to_string());
     }
     let name = p

@@ -1,0 +1,128 @@
+name: Table Devil Benchmark
+
+# Table M2 五组魔鬼压测（1GB/1000 万行、脏 CSV、混合编码、XLSX 文本保护回读、极端边界）。
+# 同 Pic2WebP bench：只在手动与每周定时跑，不挂在 main push 上挤占 checks 的并发槽位；
+# 但它带 PRD §8 阈值门禁，超预算时 `table-bench run` 以非零退出码报红。
+on:
+  workflow_dispatch:
+  schedule:
+    # 每周一 04:00 UTC（北京时间 12:00），与 Pic2WebP bench 错开一小时
+    - cron: '0 4 * * 1'
+
+env:
+  CARGO_NET_RETRY: 10
+
+concurrency:
+  group: bench-table-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    name: Table bench (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # macos-15 与 Table Tests & Lints 一致走 Intel 池；Windows 腿覆盖 cfg(windows)
+        # 的工作集修剪路径，也是真实 Excel 人工回读门槛的目标平台。
+        os: [macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+          cache-dependency-path: apps/table/package-lock.json
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/table/src-tauri
+
+      - name: Install dependencies
+        working-directory: apps/table
+        run: npm ci
+
+      - name: Build frontend (tauri build.rs 需要 dist/)
+        working-directory: apps/table
+        run: npm run build
+
+      - name: Build benchmark binary
+        working-directory: apps/table/src-tauri
+        run: cargo build --release --locked --example table-bench
+
+      - name: Generate fixtures and run five groups
+        id: bench
+        shell: bash
+        run: |
+          set -euo pipefail
+          BIN="apps/table/src-tauri/target/release/table-bench"
+          if [ -f "$BIN.exe" ]; then BIN="$BIN.exe"; fi
+          WORK="$PWD/.table-bench-work"
+          REPORT="apps/table/bench-report/report-${RUNNER_OS}.json"
+          rm -rf "$WORK" "$REPORT"
+          mkdir -p "$WORK" "$(dirname "$REPORT")"
+          "$BIN" generate --work-dir "$WORK"
+          "$BIN" run --work-dir "$WORK" --report "$REPORT" > /dev/null
+          echo "report=$REPORT" >> "$GITHUB_OUTPUT"
+
+      - name: Cleanup fixtures
+        if: always()
+        shell: bash
+        run: rm -rf .table-bench-work
+
+      - name: Summarize in job page
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          REPORT="apps/table/bench-report/report-${RUNNER_OS}.json"
+          if [ ! -f "$REPORT" ]; then
+            echo "::warning::benchmark 没有产出 JSON 报告（看上游步骤日志）"
+            exit 0
+          fi
+          REPORT="$REPORT" node -e '
+          const fs = require("fs");
+          const r = JSON.parse(fs.readFileSync(process.env.REPORT, "utf8"));
+          const lines = [];
+          lines.push("## Table M2 devil benchmark (" + r.platform + "/" + r.arch + ")");
+          lines.push("");
+          lines.push("Result: " + (r.passed ? "PASS" : "FAIL"));
+          lines.push("");
+          for (const g of r.groups || []) {
+            lines.push("### Group " + g.id + " · " + g.name + " · " + (g.passed ? "PASS" : "FAIL"));
+            if (g.metrics && Object.keys(g.metrics).length) {
+              lines.push("```json");
+              lines.push(JSON.stringify(g.metrics, null, 2));
+              lines.push("```");
+            }
+            if (g.failures && g.failures.length) {
+              lines.push("Failures:");
+              for (const f of g.failures) lines.push("- " + f);
+            }
+            lines.push("");
+          }
+          const failures = r.failures || [];
+          if (failures.length) {
+            lines.push("### Failures");
+            for (const f of failures) lines.push("- " + f);
+            lines.push("");
+          }
+          lines.push("Manual gate: " + (r.manualGates || []).join("; "));
+          process.stdout.write(lines.join("\n") + "\n");
+          ' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: table-bench-${{ matrix.os }}-${{ github.run_number }}
+          path: apps/table/bench-report/report-*.json
+          if-no-files-found: warn

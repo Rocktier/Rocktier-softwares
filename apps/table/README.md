@@ -12,6 +12,12 @@
 
 ## 未完成（后续里程碑）
 
-- M2：清洗流水线（去重/筛选/列操作/撤销）；魔鬼压测 1GB/1000 万行样本基线与性能记录（单测已覆盖脏格式 CSV、多编码、XLSX 文本保护与极端边界，5 组魔鬼样本的基准编排放待后续）。
+- M2：清洗流水线（去重/筛选/列操作/撤销）；魔鬼压测 5 组基准已落 `src-tauri/examples/table-bench.rs` 并由 `.github/workflows/table-bench.yml` 手动/每周执行（1GB/1000 万行样本已纳入，基线数字待首次 CI 报告回填；`protect.xlsx` 用真实 Microsoft Excel 人工打开仍是 Windows 发版前硬门槛）。
 - M3：Excel/JSON/JSONL 导入与 JSON/JSONL/Markdown 导出；pipe (`|`) 分隔符导出。
 - M4：商店/MAS 产品化（含 MSIX 打包与发布）、Table 专属图标（当前 `public/favicon.*` 与 `src-tauri/icons/*` 复用 Compressor 占位）、`family-gate`/`icon-sync` 纳入 Table、官网支付 map `TB` 同步、商店文案与截图。
+
+## 魔鬼压测基准（M2）
+
+- 只在 CI 运行（`.github/workflows/table-bench.yml`：`workflow_dispatch` + 每周一），本机零编译。
+- 两步分离进程：`table-bench generate --work-dir <tmp>` 流式生成 1GB/1000 万行等夹具（临时目录，不入库）；`table-bench run --work-dir <tmp> --report <json>` 执行五组检查，超 PRD §8 预算时以退出码 1 报红。
+- 五组覆盖：1GB/10M CSV 首屏/索引/跳转/峰值内存、脏 CSV 解析与 CSV 往返、混合编码（UTF-8 BOM/GBK/UTF-16LE 短长文件）与转码缓存清理、XLSX 文本保护/列覆盖回读、极端边界（0 字节、仅表头、10MB 单行、1,050 列、16,385 列、损坏 xlsx、不可写目标）。
