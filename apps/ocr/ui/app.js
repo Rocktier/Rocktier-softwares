@@ -40,6 +40,13 @@ function baseName(p) {
   return (p || "").split(/[\\/]/).pop() || p || "";
 }
 
+/* 父目录名。界面只显它而不显整条绝对路径 —— 完整路径带用户名，既不该占首屏，
+   也是 UI 减法清单 P0-a 要堵的泄漏口。取不到目录段时返回空串，让 span 自然为空。 */
+function parentName(p) {
+  const parts = (p || "").split(/[\\/]/).filter(Boolean);
+  return parts.length >= 2 ? parts[parts.length - 2] : "";
+}
+
 /* 识别耗时。三位有效数字：这本 PDF 花 8.2 秒还是 8.24 秒，对用户没区别。 */
 function fmtDuration(ms) {
   if (ms === null || ms === undefined || !isFinite(ms) || ms < 0) return "—";
@@ -183,7 +190,8 @@ function render() {
   el("result").hidden = !job;
   if (job) {
     el("result-file").textContent = baseName(inputPath);
-    el("result-file").title = inputPath || "";
+    /* 不把完整路径塞进 title：悬停提示同样会泄露用户名与盘符。 */
+    el("result-file").title = "";
     el("stat-total").textContent = job.pages_total;
     el("stat-ocr").textContent = job.pages_ocr;
     el("stat-skip").textContent = job.pages_skipped;
@@ -203,8 +211,10 @@ function render() {
     const revealBtn = el("reveal-out");
     revealBtn.hidden = !outPath;
     if (outPath) {
-      out.textContent = outPath;
-      out.title = outPath;
+      /* 只显文件名：完整导出路径带用户名与盘符，不该出现在结果区；
+         定位交给旁边的「在 Finder 中显示」。 */
+      out.textContent = baseName(outPath);
+      out.removeAttribute("title");
       out.removeAttribute("data-state");
     } else {
       out.textContent = t("outputPending");
@@ -415,7 +425,11 @@ function setPath(p) {
   ui.total = 0;
   ui.error = "";
   el("file-name").textContent = baseName(p);
-  el("path").textContent = p;
+  /* 界面只显父目录名：完整绝对路径既含用户名又不该占首屏。
+     与上一行的文件名不重复，又保留「这份文件大概在哪」的位置感；
+     要看全路径悬停 title，「在 Finder 中显示」可直接定位（UI 减法清单 P0-a）。 */
+  el("path").textContent = parentName(p);
+  el("path").title = p;
   el("file").hidden = false;
   el("log").textContent = "";
   el("log-wrap").hidden = true;
@@ -606,7 +620,7 @@ el("go").addEventListener("click", async () => {
   el("log").textContent = "";
   el("log-wrap").hidden = true;
   render();
-  log(t('startLog') + inputPath);
+  log(t('startLog') + baseName(inputPath));
   try {
     const s = await invoke("ocr_process", { input: inputPath, dpi: 200, preprocess: prepOpts() });
     job = s;
@@ -655,7 +669,7 @@ el("docx").addEventListener("click", async () => {
   try {
     const r = await invoke("ocr_export_docx", { output: out });
     outPath = out;
-    log(t('finished') + out);
+    log(t('finished') + baseName(out));
     render();
     el("status").innerHTML = t('docxDone', r);
   } catch (err) {
@@ -678,7 +692,7 @@ el("txt").addEventListener("click", async () => {
     return;
   }
   if (!out) return;
-  log(t('startLog') + inputPath);
+  log(t('startLog') + baseName(inputPath));
   try {
     const s = await invoke("ocr_export_txt", { output: out });
     outPath = out;
@@ -743,7 +757,7 @@ el("pdf").addEventListener("click", async () => {
   try {
     const r = await invoke("ocr_export_pdf", { output: out });
     outPath = out;
-    log(t('finished') + out);
+    log(t('finished') + baseName(out));
     render();
     el("status").innerHTML = t('pdfDone', r);
   } catch (err) {

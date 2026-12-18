@@ -765,8 +765,8 @@
         <div class="result-out">
           <span class="out-label" data-i18n="outputLabel">Output</span>
           <span class="out-path" id="out-path" data-state="empty"></span>
-          <!-- 导出成功却找不到文件是这一步最常见的卡点：路径是一长串等宽字，
-               肉眼在一屏里认不出结尾。给一个直接跳过去的入口。 -->
+          <!-- 结果区只显文件名，导出到底落在哪，靠这个入口直接定位过去。
+               导出成功却找不到文件是这一步最常见的卡点。 -->
           <button id="reveal-out" data-i18n="revealOut" hidden>Show in Finder</button>
         </div>
         <div class="result-actions">
