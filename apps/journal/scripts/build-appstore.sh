@@ -337,6 +337,26 @@ cmd_sign() {
     done
 
     echo ""
+    # 出口合规：本款 Info.plist 声明 ITSAppUsesNonExemptEncryption=true（AES-GCM 日记），
+    # ASC 的加密声明批下来（CCATS/ERN）后要把编号写进 ITSEncryptionExportComplianceCode，
+    # 否则上传阶段直接 409「Invalid Export Compliance Code ... key value []」。
+    # 必须在 codesign 之前注入 —— 签名后改 plist 会破坏密封。
+    if [ -n "${EXPORT_COMPLIANCE_CODE:-}" ]; then
+        if [ "$(plist_str "$app/Contents/Info.plist" ITSAppUsesNonExemptEncryption)" = "true" ]; then
+            plutil -replace ITSEncryptionExportComplianceCode -string "$EXPORT_COMPLIANCE_CODE" \
+                "$app/Contents/Info.plist" >/dev/null 2>&1 \
+                || plutil -insert ITSEncryptionExportComplianceCode -string "$EXPORT_COMPLIANCE_CODE" \
+                    "$app/Contents/Info.plist" >/dev/null \
+                || die "写入 ITSEncryptionExportComplianceCode 失败"
+            got_code=$(plist_str "$app/Contents/Info.plist" ITSEncryptionExportComplianceCode)
+            [ "$got_code" = "$EXPORT_COMPLIANCE_CODE" ] \
+                || die "出口合规编号注入失败（期望 ${EXPORT_COMPLIANCE_CODE}，实际 ${got_code:-空}）"
+            say "出口合规编号: ${got_code}"
+        else
+            echo "⚠️  传了 EXPORT_COMPLIANCE_CODE 但本包未声明非豁免加密，忽略"
+        fi
+    fi
+
     # ASC 拒收带 com.apple.quarantine 的包内文件（下载的描述文件/素材常带）。
     # 必须在 codesign 之前清掉：签名后再删会破坏密封，verify 会报损坏。
     xattr -cr "$app" 2>/dev/null || true
