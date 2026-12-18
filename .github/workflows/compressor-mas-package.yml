@@ -89,8 +89,8 @@ jobs:
         # run_number 首次为 1，会撞历史被拒 build（PDF 1.2.2(6)、Write 1.4.19(1)）；
         # Actions 表达式不支持 + 运算，只能在 shell 里算：+100 保证首包就压过历史。
         run: |
-          echo "BUILD_NUM=$((BUILD_NUM + 100))" >> "$GITHUB_ENV"
-          bash apps/compressor/scripts/build-appstore.sh pack
+          # step 级 env: 优先于同步骤回写的 $GITHUB_ENV，所以偏移必须直接用在参数上
+          bash apps/compressor/scripts/build-appstore.sh pack --build-num $((BUILD_NUM + 100))
 
       - name: Upload .app artifact
         uses: actions/upload-artifact@v4
