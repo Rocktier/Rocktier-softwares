@@ -626,6 +626,7 @@ fn same_path(a: &Path, b: &Path) -> bool {
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 async fn export_table(
     state: tauri::State<'_, AppState>,
     dest: String,

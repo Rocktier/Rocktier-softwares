@@ -280,7 +280,7 @@ fn transcode_to_cache(
 /// 在前 30 条非空记录上比较 `, \t ; |`：字段数一致率为主、平均字段数为辅，
 /// 扩展名提示只作为轻微加权。
 pub fn sniff_delimiter(data: &[u8], hint: Option<u8>) -> u8 {
-    let candidates = [b',', b'\t', b';', b'|'];
+    let candidates = *b",\t;|";
     let mut best = hint.unwrap_or(b',');
     let mut best_score = -1.0f64;
     for &delim in &candidates {
@@ -481,7 +481,7 @@ pub fn build_seed(data: &[u8], delimiter: u8, limit: Option<u64>) -> Result<Seed
         if is_blank_record(&row) {
             continue;
         }
-        if total_rows % ANCHOR_STRIDE == 0 {
+        if total_rows.is_multiple_of(ANCHOR_STRIDE) {
             anchors.push(Anchor {
                 row: total_rows,
                 offset: record_start as u64,
@@ -544,6 +544,7 @@ pub struct ScanChunk {
 }
 
 /// 从 `start_offset` / `start_row` 续扫，直到 EOF、达到免费上限或超过 `max_bytes`。
+#[allow(clippy::too_many_arguments)]
 pub fn scan_chunk(
     data: &[u8],
     delimiter: u8,
@@ -595,7 +596,7 @@ pub fn scan_chunk(
         if is_blank_record(&row) {
             continue;
         }
-        if total_rows % ANCHOR_STRIDE == 0 {
+        if total_rows.is_multiple_of(ANCHOR_STRIDE) {
             anchors.push(Anchor {
                 row: total_rows,
                 offset: record_start as u64,
@@ -705,6 +706,7 @@ fn truncate_value(value: &str, max_chars: usize) -> String {
     out
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn find_cells(
     data: &[u8],
     index: &IndexState,
@@ -1447,7 +1449,7 @@ fn write_xlsx_row(
     Ok(())
 }
 
-fn range_cell<'a>(range: &'a calamine::Range<Data>, row: usize, col: usize) -> Option<&'a Data> {
+fn range_cell(range: &calamine::Range<Data>, row: usize, col: usize) -> Option<&Data> {
     let (start_row, start_col) = range.start()?;
     let start_row = start_row as usize;
     let start_col = start_col as usize;
