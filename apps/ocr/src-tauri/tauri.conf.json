@@ -67,7 +67,7 @@
     }
   },
   "productName": "Rocktier OCR",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "identifier": "Rocktier.RocktierOCR",
   "app": {
     "windows": [
