@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-17T15:15:36.909Z",
+  "generated": "2026-12-18T16:44:01.143Z",
   "note": "SHA-256 digests as published by GitHub for each release asset. Verify with: Get-FileHash <file> -Algorithm SHA256  |  shasum -a 256 <file>",
   "products": {
     "pdf": {
@@ -92,18 +92,18 @@
     },
     "ocr": {
       "repo": "Rocktier/Rocktier-softwares",
-      "version": "ocr/v1.0.10",
-      "published": "2026-12-15T14:33:02Z",
+      "version": "ocr/v1.0.11",
+      "published": "2026-12-18T16:25:23Z",
       "windows": {
-        "name": "Rocktier.OCR_1.0.10_x64-setup.exe",
-        "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/ocr/v1.0.10/Rocktier.OCR_1.0.10_x64-setup.exe",
-        "sha256": "2bf6bd2f1f96368dcb81f075fccf57b7850eeb500d66e3b96008173e344a0eff"
+        "name": "Rocktier.OCR_1.0.11_x64-setup.exe",
+        "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/ocr/v1.0.11/Rocktier.OCR_1.0.11_x64-setup.exe",
+        "sha256": "277ca595f158e644eb39a5c1791d99ec49b12f2b34b190ab0ea781631ebd540d"
       },
       "macos": {
         "aarch64": {
-          "name": "Rocktier.OCR_1.0.10_aarch64.dmg",
-          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/ocr/v1.0.10/Rocktier.OCR_1.0.10_aarch64.dmg",
-          "sha256": "762f03046e5abd9ebdd00866e847887e2d358e4b09b30511f4cb866922b1eca0"
+          "name": "Rocktier.OCR_1.0.11_aarch64.dmg",
+          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/ocr/v1.0.11/Rocktier.OCR_1.0.11_aarch64.dmg",
+          "sha256": "d5eea8f1fbb643d3d4e8712a4fe05304b024bb9a7ae2d482fedde1c6d81d13a3"
         },
         "x64": {
           "note": "not published: this app ships no Intel macOS build"
