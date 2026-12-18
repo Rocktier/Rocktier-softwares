@@ -1,11 +1,14 @@
 import { useTheme } from "../hooks/useTheme";
 import { useTranslation } from "../hooks/useTranslation";
+import type { LicenseInfo } from "../services/license";
 import JnLogo from "./JnLogo";
 
 interface Props {
   currentView: string;
   onViewChange: (view: any) => void;
   onLock: () => void;
+  license: LicenseInfo | null;
+  onLicenseClick: () => void;
 }
 
 /* 家族规范 §6.6：图标一律内联 SVG，currentColor 随主题。
@@ -91,6 +94,23 @@ export default function Sidebar({ currentView, onViewChange, onLock }: Props) {
           </li>
         ))}
       </ul>
+
+      {/* MAS 版没有 Help 菜单（2.4.5(vii)），这颗徽标是应用内唯一购买入口 ——
+          Pic2WebP 1.10.10 因 2.1(b)「审核员找不到内购」被拒。独占一行而不是塞进
+          底栏，避免和主题钮挤成 24px 小胶囊。直链与微软商店版不加：前者入口在
+          帮助菜单，后者由商店收款，应用内再提像引导站外购买。 */}
+      {license?.channel === "mas" && license.status !== "licensed" && (
+        <div className="sidebar-buy">
+          <button
+            type="button"
+            className="badge-license"
+            onClick={onLicenseClick}
+            title={t("license.masNote")}
+          >
+            {t("license.buyChip")}
+          </button>
+        </div>
+      )}
 
       <div className="sidebar-bottom">
         {/* 家族唯一主题按钮：.icon-btn（28×28 + 40×40 命中区）。

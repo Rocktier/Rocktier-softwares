@@ -452,6 +452,18 @@ body {
 
 /* 主题按钮改为家族统一的 .icon-btn 后，底栏从「整行文字按钮」改成
    「28px 图标钮 + 撑满的锁定钮」一行排布 —— 否则侧栏底部会空出一大片。 */
+/* MAS 轨的购买入口独占一行（审核 2.1(b)：内购必须找得到）。 */
+.sidebar-buy {
+  display: flex;
+  margin: 0 12px 8px;
+}
+
+.sidebar-buy .badge-license {
+  flex: 1;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
 .sidebar-bottom {
   display: flex;
   flex-direction: row;

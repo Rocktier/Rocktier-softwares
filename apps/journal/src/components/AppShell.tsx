@@ -52,13 +52,20 @@ export default function AppShell({ onLock }: Props) {
       });
   }, []);
 
+  /* 打开许可弹窗的唯一入口：侧栏购买徽标与 license-expired 事件共用，
+     打开时顺带刷新状态（购买成功后 StoreKit 回执要重新读一遍才落地）。 */
+  const openLicense = useCallback(() => {
+    refreshLicense();
+    setLicenseOpen(true);
+  }, [refreshLicense]);
+
   useEffect(() => {
     refreshLicense();
-    const un = onLicenseExpired(() => setLicenseOpen(true));
+    const un = onLicenseExpired(openLicense);
     return () => {
       void un.then((fn) => fn()).catch(() => {});
     };
-  }, [refreshLicense]);
+  }, [refreshLicense, openLicense]);
 
   /* 更新检查。状态只由用户点击推进 —— 没有任何 effect 会自动发起联网请求，
      这是「除非你要求，应用不会联网」这条承诺的落点。 */
@@ -148,6 +155,8 @@ export default function AppShell({ onLock }: Props) {
           currentView={view}
           onViewChange={navigate}
           onLock={onLock}
+          license={license}
+          onLicenseClick={openLicense}
         />
       )}
 

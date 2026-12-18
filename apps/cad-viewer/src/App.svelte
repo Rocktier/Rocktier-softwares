@@ -492,21 +492,25 @@
       <span class="grow"></span>
       <span class="status-item mono">v{VERSION}</span>
     {/if}
-    <!-- License chip (family L6): shown only for the direct channel before it is
-         activated — the Store build is charged by the Store, and an extra
-         trial/purchase hint there reads as out-of-store purchasing to review.
-         Activated builds render nothing; the Help menu keeps a permanent entry. -->
-    {#if app.license && app.license.channel === "direct" && app.license.status !== "licensed"}
+    <!-- License chip (family L6)：直链与 MAS 都常驻，已激活不占位。
+         微软商店版由商店收款，额外提示会被读成「引导站外购买」。
+         MAS 版没有 Help 菜单（2.4.5(vii)），这颗徽标是应用内唯一购买入口 ——
+         Pic2WebP 1.10.10 就是因 2.1(b)「找不到内购」被拒，措辞直接写「购买 — $价格」。 -->
+    {#if app.license && (app.license.channel === "direct" || app.license.channel === "mas") && app.license.status !== "licensed"}
       <!-- 徽标颜色统一由 .badge-license（母版 tokens.css）负责，试用/过期同色，
            不再用 expired 修饰类切品牌红（旧 3.98:1 不达 AA）。 -->
       <button
         class="badge-license"
-        title={app.license.status === "expired"
+        title={app.license.channel === "mas"
+          ? (app.lang === "zh" ? "一次买断，永久解锁导出" : "One-time purchase, unlocks exporting forever")
+          : app.license.status === "expired"
           ? (app.lang === "zh" ? "试用已结束 —— 点击激活" : "Trial ended — click to activate")
           : (app.lang === "zh" ? `免费试用中，还剩 ${app.license.daysLeft} 天` : `Free trial, ${app.license.daysLeft} day(s) left`)}
         onclick={openLicense}
       >
-        {app.license.status === "expired"
+        {app.license.channel === "mas"
+          ? (app.lang === "zh" ? "购买 — $14.99" : "Buy — $14.99")
+          : app.license.status === "expired"
           ? (app.lang === "zh" ? "未激活" : "Not activated")
           : (app.lang === "zh" ? `试用剩 ${app.license.daysLeft} 天` : `Trial · ${app.license.daysLeft}d`)}
       </button>

@@ -1245,6 +1245,27 @@ export default function App() {
       <footer className="statusbar">
         <span className="status-text" role="status" aria-live="polite" title={status || t("就绪", "Ready")}>{status || t("就绪", "Ready")}</span>
         <span className="spacer" />
+        {/* MAS 版没有 Help 菜单（2.4.5(vii)），也没有右下角悬浮入口，这颗徽标就是
+            应用内唯一购买入口 —— Pic2WebP 1.10.10 因 2.1(b)「找不到内购」被拒。
+            微软商店版仍不出现：由商店收款，应用内再提会被读成引导站外购买。 */}
+        {license && (license.channel === "direct" || license.channel === "mas") && license.status !== "licensed" && (
+          <button
+            type="button"
+            className="badge-license"
+            onClick={openLicense}
+            title={license.channel === "mas"
+              ? t("一次买断，永久解锁保存", "One-time purchase, unlocks saving forever")
+              : license.status === "expired"
+                ? t("试用已结束 —— 点击激活", "Trial ended — click to activate")
+                : t(`免费试用中，还剩 ${license.daysLeft} 天`, `Free trial, ${license.daysLeft} day(s) left`)}
+          >
+            {license.channel === "mas"
+              ? t("购买 — $9.99", "Buy — $9.99")
+              : license.status === "expired"
+                ? t("未激活", "Not activated")
+                : t(`试用 · ${license.daysLeft} 天`, `Trial · ${license.daysLeft}d`)}
+          </button>
+        )}
         {/* 取消只能在两个文件之间生效：正在跑的那个会做完。说「正在取消」
             会让用户以为当前文件立刻中止，等几秒没动静就以为按钮坏了。 */}
         {busy ? (
