@@ -289,24 +289,36 @@ export function Toolbar({
       </header>
 
       <div className="toolstrip tool-dock" role="toolbar" aria-label={t('toolbar.toolsLabel')}>
-        <button
-          className="tool"
-          onClick={onUndo}
-          disabled={!doc || busy}
-          title={t('toolbar.undo')}
-          aria-label={t('toolbar.undo')}
-        >
-          <IconUndo />
-        </button>
-        <button
-          className="tool"
-          onClick={onRedo}
-          disabled={!doc || busy}
-          title={t('toolbar.redo')}
-          aria-label={t('toolbar.redo')}
-        >
-          <IconRedo />
-        </button>
+        {(() => {
+          const undoTitle = doc?.undoLabel
+            ? t('toolbar.undoNamed', { action: t(`history.${doc.undoLabel}`) })
+            : t('toolbar.undo');
+          const redoTitle = doc?.redoLabel
+            ? t('toolbar.redoNamed', { action: t(`history.${doc.redoLabel}`) })
+            : t('toolbar.redo');
+          return (
+            <>
+              <button
+                className="tool"
+                onClick={onUndo}
+                disabled={!doc || busy || !doc.undoLabel}
+                title={undoTitle}
+                aria-label={undoTitle}
+              >
+                <IconUndo />
+              </button>
+              <button
+                className="tool"
+                onClick={onRedo}
+                disabled={!doc || busy || !doc.redoLabel}
+                title={redoTitle}
+                aria-label={redoTitle}
+              >
+                <IconRedo />
+              </button>
+            </>
+          );
+        })()}
 
         <span className="tool-sep" />
 

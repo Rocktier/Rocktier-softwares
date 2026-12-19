@@ -51,6 +51,10 @@ pub struct DocumentInfo {
     pub has_cryptographic_signature: bool,
     /// 已签名文件以只读方式打开：签名是对字节的承诺，整份重写等于作废。
     pub read_only: bool,
+    /// 最近一步可撤销操作的动作键（如 `rotatePages`）；空栈为 `None`。
+    pub undo_label: Option<String>,
+    /// 最近一步可重做操作的动作键；空栈为 `None`。
+    pub redo_label: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -226,6 +230,8 @@ pub fn doc_info(
         pages: page_infos(doc)?,
         has_cryptographic_signature: read_only,
         read_only,
+        undo_label: None,
+        redo_label: None,
     })
 }
 

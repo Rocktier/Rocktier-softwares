@@ -34,6 +34,8 @@ export const en = {
     extractPages: 'Extract pages',
     undo: 'Undo (Cmd/Ctrl+Z)',
     redo: 'Redo (Cmd/Ctrl+Shift+Z)',
+    undoNamed: 'Undo {action} (Cmd/Ctrl+Z)',
+    redoNamed: 'Redo {action} (Cmd/Ctrl+Shift+Z)',
     toolsLabel: 'Tools',
     find: 'Find',
     more: 'More',
@@ -41,6 +43,21 @@ export const en = {
     groupPages: 'Pages',
     groupDoc: 'Document',
     groupExport: 'Export',
+  },
+
+  history: {
+    deletePages: 'delete pages',
+    rotatePages: 'rotate pages',
+    movePage: 'reorder pages',
+    cropPages: 'crop pages',
+    setMetadata: 'edit metadata',
+    stamp: 'stamp',
+    redact: 'redact',
+    addMarkup: 'markup',
+    addNote: 'note',
+    addSignature: 'signature image',
+    setFormValues: 'form edit',
+    flatten: 'flatten',
   },
 
   cmdk: {

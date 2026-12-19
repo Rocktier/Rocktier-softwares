@@ -15,7 +15,7 @@ use crate::pdf::{
     rotation_of, DocumentInfo, FormFieldInfo, MarkupKind, MarkupRect, MergeResult, PathResult,
     RedactRegion, RenderedPage, SaveResult, SearchHit, SplitMode, StampKind,
 };
-use crate::state::{AppState, OpenDoc};
+use crate::state::{AppState, HistoryEntry, OpenDoc};
 
 type CmdResult<T> = Result<T, String>;
 
@@ -344,18 +344,28 @@ pub async fn close_document(state: State<'_, AppState>) -> CmdResult<()> {
 
 /* ── Undo / redo ─────────────────────────────────────────────────── */
 
+fn open_doc_info(doc: &OpenDoc, dirty: bool) -> CmdResult<DocumentInfo> {
+    let mut info = doc_info(&doc.document, &doc.path, dirty, doc.read_only)?;
+    info.undo_label = doc.undo.last().map(|e| e.label.clone());
+    info.redo_label = doc.redo.last().map(|e| e.label.clone());
+    Ok(info)
+}
+
 /// Snapshots the document before a mutation so it can be undone later.
 /// Keeps the history bounded — a 40-step buffer of a 20 MB PDF is enough.
-fn push_undo(doc: &mut OpenDoc) {
+fn push_undo(doc: &mut OpenDoc, label: &str) {
     if let Ok(bytes) = doc.document.save_to_bytes() {
-        push_undo_bytes(doc, bytes);
+        push_undo_bytes(doc, bytes, label);
     }
 }
 
 /// 已经拿到快照时的入口（走 lopdf 改写的命令都先自己存了一份旧字节，
 /// 再存一次等于把同一份 PDF 编码两遍 —— 大文件上是实打实的秒级浪费）。
-fn push_undo_bytes(doc: &mut OpenDoc, bytes: Vec<u8>) {
-    doc.undo.push(bytes);
+fn push_undo_bytes(doc: &mut OpenDoc, bytes: Vec<u8>, label: &str) {
+    doc.undo.push(HistoryEntry {
+        bytes,
+        label: label.to_string(),
+    });
     if doc.undo.len() > 40 {
         doc.undo.remove(0);
     }
@@ -367,7 +377,7 @@ fn push_undo_bytes(doc: &mut OpenDoc, bytes: Vec<u8>) {
 /// 顺序是刻意的：**先改写、先重载，最后才把旧字节推进撤销栈**。
 /// 任何一步失败，内存里的文档与撤销栈都还是原样 —— 用户看到的错误是
 /// 「裁剪失败」，而不是「裁剪失败，而且撤销多了一步什么都不做的历史」。
-fn rewrite_in_place<F>(app: &AppHandle, doc: &mut OpenDoc, rewrite: F) -> CmdResult<()>
+fn rewrite_in_place<F>(app: &AppHandle, doc: &mut OpenDoc, label: &str, rewrite: F) -> CmdResult<()>
 where
     F: FnOnce(&[u8]) -> Result<Vec<u8>, String>,
 {
@@ -381,7 +391,7 @@ where
         .load_pdf_from_byte_vec(after, None)
         .map_err(|e| format!("Cannot reload the edited PDF: {e}"))?;
 
-    push_undo_bytes(doc, before);
+    push_undo_bytes(doc, before, label);
     doc.document = reloaded;
     doc.dirty = true;
     Ok(())
@@ -396,15 +406,19 @@ pub async fn undo(app: AppHandle, state: State<'_, AppState>) -> CmdResult<Docum
     let Some(previous) = doc.undo.pop() else {
         return Err("Nothing to undo".to_string());
     };
+    let label = previous.label;
     if let Ok(current) = doc.document.save_to_bytes() {
-        doc.redo.push(current);
+        doc.redo.push(HistoryEntry {
+            bytes: current,
+            label,
+        });
     }
 
     doc.document = pdfium
-        .load_pdf_from_byte_vec(previous, None)
+        .load_pdf_from_byte_vec(previous.bytes, None)
         .map_err(|e| e.to_string())?;
     doc.dirty = true;
-    doc_info(&doc.document, &doc.path, true, doc.read_only)
+    open_doc_info(doc, true)
 }
 
 #[tauri::command]
@@ -416,15 +430,19 @@ pub async fn redo(app: AppHandle, state: State<'_, AppState>) -> CmdResult<Docum
     let Some(next) = doc.redo.pop() else {
         return Err("Nothing to redo".to_string());
     };
+    let label = next.label;
     if let Ok(current) = doc.document.save_to_bytes() {
-        doc.undo.push(current);
+        doc.undo.push(HistoryEntry {
+            bytes: current,
+            label,
+        });
     }
 
     doc.document = pdfium
-        .load_pdf_from_byte_vec(next, None)
+        .load_pdf_from_byte_vec(next.bytes, None)
         .map_err(|e| e.to_string())?;
     doc.dirty = true;
-    doc_info(&doc.document, &doc.path, true, doc.read_only)
+    open_doc_info(doc, true)
 }
 
 /* ── Rendering ───────────────────────────────────────────────────── */
@@ -456,7 +474,7 @@ pub async fn delete_pages(state: State<'_, AppState>, indices: Vec<i32>) -> CmdR
     if indices.len() as i32 >= total {
         return Err("Cannot delete every page".to_string());
     }
-    push_undo(doc);
+    push_undo(doc, "deletePages");
 
     let mut sorted = indices;
     sorted.sort_unstable();
@@ -475,7 +493,7 @@ pub async fn delete_pages(state: State<'_, AppState>, indices: Vec<i32>) -> CmdR
     }
 
     doc.dirty = true;
-    doc_info(&doc.document, &doc.path, true, doc.read_only)
+    open_doc_info(doc, true)
 }
 
 #[tauri::command]
@@ -493,7 +511,7 @@ pub async fn rotate_pages(
     if indices.is_empty() {
         return Err("No pages selected".to_string());
     }
-    push_undo(doc);
+    push_undo(doc, "rotatePages");
 
     let mut sorted = indices;
     sorted.sort_unstable();
@@ -511,7 +529,7 @@ pub async fn rotate_pages(
     }
 
     doc.dirty = true;
-    doc_info(&doc.document, &doc.path, true, doc.read_only)
+    open_doc_info(doc, true)
 }
 
 #[tauri::command]
@@ -531,9 +549,9 @@ pub async fn move_page(
         return Err("Page index out of range".to_string());
     }
     if from == to {
-        return doc_info(&doc.document, &doc.path, doc.dirty, doc.read_only);
+        return open_doc_info(doc, doc.dirty);
     }
-    push_undo(doc);
+    push_undo(doc, "movePage");
 
     let mut order: Vec<i32> = (0..total).collect();
     let moved = order.remove(from as usize);
@@ -557,7 +575,7 @@ pub async fn move_page(
         }
     }
     doc.dirty = true;
-    doc_info(&doc.document, &doc.path, true, doc.read_only)
+    open_doc_info(doc, true)
 }
 
 /* ── Page box & document properties（lopdf 改写，见 pagemeta.rs）───── */
@@ -591,12 +609,12 @@ pub async fn crop_pages(
     let pages = page_numbers(&indices, total)?;
     // 四边都是 0 等于没裁：别为一次空操作留一步撤销记录。
     if margins.top == 0.0 && margins.right == 0.0 && margins.bottom == 0.0 && margins.left == 0.0 {
-        return doc_info(&doc.document, &doc.path, doc.dirty, doc.read_only);
+        return open_doc_info(doc, doc.dirty);
     }
-    rewrite_in_place(&app, doc, |bytes| {
+    rewrite_in_place(&app, doc, "cropPages", |bytes| {
         crate::pagemeta::apply_crop(bytes, &pages, margins)
     })?;
-    doc_info(&doc.document, &doc.path, true, doc.read_only)
+    open_doc_info(doc, true)
 }
 
 /// 读 Info 字典里的四个标准字段。
@@ -623,10 +641,10 @@ pub async fn set_document_metadata(
     let doc = guard.as_mut().ok_or_else(|| "No document is open".to_string())?;
     ensure_editable(doc)?;
 
-    rewrite_in_place(&app, doc, |bytes| {
+    rewrite_in_place(&app, doc, "setMetadata", |bytes| {
         crate::pagemeta::write_metadata(bytes, &metadata)
     })?;
-    doc_info(&doc.document, &doc.path, true, doc.read_only)
+    open_doc_info(doc, true)
 }
 
 /* ── Save / export ───────────────────────────────────────────────── */
@@ -991,10 +1009,10 @@ pub async fn stamp_document(
     let doc = guard.as_mut().ok_or_else(|| "No document is open".to_string())?;
     ensure_editable(doc)?;
 
-    push_undo(doc);
+    push_undo(doc, "stamp");
     crate::pdf::apply_stamp(&mut doc.document, kind, &text, font_size, margin, opacity)?;
     doc.dirty = true;
-    doc_info(&doc.document, &doc.path, true, doc.read_only)
+    open_doc_info(doc, true)
 }
 
 /* ── Redaction ───────────────────────────────────────────────────── */
@@ -1032,14 +1050,14 @@ pub async fn redact_regions(
     let doc = guard.as_mut().ok_or_else(|| "No document is open".to_string())?;
     ensure_editable(doc)?;
 
-    push_undo(doc);
+    push_undo(doc, "redact");
     let summary = crate::pdf::redact_regions(&mut doc.document, &regions)?;
     doc.dirty = true;
     Ok(RedactOutcome {
         removed: summary.removed,
         crossed: summary.crossed,
         residual_regions: summary.residual_regions,
-        info: doc_info(&doc.document, &doc.path, true, doc.read_only)?,
+        info: open_doc_info(doc, true)?,
     })
 }
 
@@ -1065,10 +1083,10 @@ pub async fn add_markup(
         *color.get(2).unwrap_or(&59),
     );
 
-    push_undo(doc);
+    push_undo(doc, "addMarkup");
     crate::pdf::add_markup(&mut doc.document, kind, rect, c, opacity)?;
     doc.dirty = true;
-    doc_info(&doc.document, &doc.path, true, doc.read_only)
+    open_doc_info(doc, true)
 }
 
 /// Adds a sticky note at the given point.
@@ -1092,10 +1110,10 @@ pub async fn add_note(
         *color.get(2).unwrap_or(&0),
     );
 
-    push_undo(doc);
+    push_undo(doc, "addNote");
     crate::pdf::add_note(&mut doc.document, page, x, y, &text, c)?;
     doc.dirty = true;
-    doc_info(&doc.document, &doc.path, true, doc.read_only)
+    open_doc_info(doc, true)
 }
 
 /// Places a signature image at the given point on a page.
@@ -1113,10 +1131,10 @@ pub async fn add_signature(
     let doc = guard.as_mut().ok_or_else(|| "No document is open".to_string())?;
     ensure_editable(doc)?;
 
-    push_undo(doc);
+    push_undo(doc, "addSignature");
     crate::pdf::add_signature(&mut doc.document, page, x, y, width, &image_path)?;
     doc.dirty = true;
-    doc_info(&doc.document, &doc.path, true, doc.read_only)
+    open_doc_info(doc, true)
 }
 
 /* ── Import / export images ──────────────────────────────────────── */
@@ -1238,7 +1256,7 @@ pub async fn set_form_values(
     let doc = guard.as_mut().ok_or_else(|| "No document is open".to_string())?;
     ensure_editable(doc)?;
 
-    push_undo(doc);
+    push_undo(doc, "setFormValues");
     crate::pdf::set_form_values(&mut doc.document, &values)?;
 
     // pdfium 能把 radio 组选中，却没有"取消选中"的能力（原委见 formclear.rs）。
@@ -1254,7 +1272,7 @@ pub async fn set_form_values(
         }
     }
     doc.dirty = true;
-    doc_info(&doc.document, &doc.path, true, doc.read_only)
+    open_doc_info(doc, true)
 }
 
 /// 压平命令的返回：文档新状态 + 「哪些东西被压死、哪些没保住」的账面。
@@ -1294,11 +1312,11 @@ pub async fn flatten_document(
         .load_pdf_from_byte_vec(after, None)
         .map_err(|e| format!("Cannot reload the flattened PDF: {e}"))?;
 
-    push_undo_bytes(doc, before);
+    push_undo_bytes(doc, before, "flatten");
     doc.document = reloaded;
     doc.dirty = true;
 
-    let info = doc_info(&doc.document, &doc.path, true, doc.read_only)?;
+    let info = open_doc_info(doc, true)?;
     Ok(FlattenOutcome { info, report })
 }
 

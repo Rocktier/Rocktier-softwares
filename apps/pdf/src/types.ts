@@ -23,6 +23,10 @@ export interface DocumentInfo {
   readOnly: boolean;
   /** 由后端签名探测决定，不再是恒 false。 */
   hasCryptographicSignature: boolean;
+  /** 最近一步可撤销操作的动作键（如 `rotatePages`）；空栈为 null。 */
+  undoLabel?: string | null;
+  /** 最近一步可重做操作的动作键；空栈为 null。 */
+  redoLabel?: string | null;
 }
 
 export interface RenderedPage {

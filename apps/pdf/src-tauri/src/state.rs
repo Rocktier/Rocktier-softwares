@@ -9,6 +9,12 @@ use std::sync::Mutex;
 
 use pdfium_render::prelude::*;
 
+/// Single undo/redo snapshot paired with a stable action key for UI labels.
+pub struct HistoryEntry {
+    pub bytes: Vec<u8>,
+    pub label: String,
+}
+
 pub struct OpenDoc {
     /// `'static` because it borrows the process-wide `Pdfium` instance.
     pub document: PdfDocument<'static>,
@@ -27,9 +33,9 @@ pub struct OpenDoc {
     /// 打开时检出签名对象的个数（不是验签结果，验签在验证页按需跑）。
     pub signature_count: usize,
     /// Byte snapshots taken before each mutation (newest last).
-    pub undo: Vec<Vec<u8>>,
+    pub undo: Vec<HistoryEntry>,
     /// Snapshots popped by undo, available again via redo (newest last).
-    pub redo: Vec<Vec<u8>>,
+    pub redo: Vec<HistoryEntry>,
     /// Radio groups the user explicitly cleared, by field name.
     ///
     /// pdfium cannot unselect a radio button (see `formclear.rs` for why, and
