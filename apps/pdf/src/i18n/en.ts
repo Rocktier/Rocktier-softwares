@@ -23,6 +23,8 @@ export const en = {
     extractImages: 'Extract embedded images',
     crop: 'Crop pages',
     metadata: 'Document properties',
+    reveal: 'Reveal in Finder / Explorer',
+    reopenLast: 'Reopen last closed (Cmd/Ctrl+Shift+T)',
     sign: 'Stamp',
     digitalSign: 'Digital signature',
     security: 'Password protection',

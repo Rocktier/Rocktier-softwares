@@ -1519,17 +1519,56 @@
 
 /* 当前文件：与品牌之间用 1px 细线隔开；长名截断，完整路径在 title 里。
    文件名/路径是唯一会被粘贴出去的内容，放开选中。 */
-.topbar-file {
-  font-size: 13px;
-  color: var(--text-secondary);
+.topbar-file-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   padding-left: 12px;
   border-left: 1px solid var(--border);
   margin-left: 2px;
+}
+
+.topbar-file {
+  font-size: 13px;
+  color: var(--text-secondary);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   user-select: text;
+}
+
+.topbar-dirty {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--warning);
+  flex: none;
+}
+
+.topbar-reveal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: var(--radius-6);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  flex: none;
+  opacity: 0;
+  transition: opacity var(--dur-hover) var(--ease), background-color var(--dur-hover) var(--ease), color var(--dur-hover) var(--ease);
+}
+.topbar-file-wrap:hover .topbar-reveal,
+.topbar-file-wrap:focus-within .topbar-reveal {
+  opacity: 1;
+}
+.topbar-reveal:hover {
+  color: var(--text-primary);
+  background: var(--bg-card-hover);
 }
 
 .topbar-spacer {

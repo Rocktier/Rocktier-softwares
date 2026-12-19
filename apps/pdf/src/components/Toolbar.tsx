@@ -60,6 +60,9 @@ interface ToolbarProps {
   onImagesToPdf: () => void;
   onCrop: () => void;
   onMetadata: () => void;
+  onReveal: () => void;
+  canReopenLast: boolean;
+  onReopenLast: () => void;
   onSign: () => void;
   /** 数字签名（密码学）—— 与上面那个图片印章是两回事。 */
   onDigitalSign: () => void;
@@ -110,6 +113,9 @@ export function Toolbar({
   onImagesToPdf,
   onCrop,
   onMetadata,
+  onReveal,
+  canReopenLast,
+  onReopenLast,
   onSign,
   onDigitalSign,
   signEngineAvailable,
@@ -209,9 +215,35 @@ export function Toolbar({
         <span className="brand-tagline">{t('tagline')}</span>
 
         {doc ? (
-          <span className="topbar-file" title={doc.path}>
-            {doc.name}
-          </span>
+          <div className="topbar-file-wrap">
+            <span className="topbar-file" title={doc.path}>
+              {doc.name}
+            </span>
+            {doc.dirty ? (
+              <span
+                className="topbar-dirty"
+                role="img"
+                aria-label={t('status.unsaved')}
+                title={t('status.unsaved')}
+              />
+            ) : null}
+            {doc.path ? (
+              <button
+                type="button"
+                className="topbar-reveal"
+                onClick={onReveal}
+                disabled={busy}
+                title={t('toolbar.reveal')}
+                aria-label={t('toolbar.reveal')}
+              >
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                  <polyline points="15 3 21 3 21 9" />
+                  <line x1="10" y1="14" x2="21" y2="3" />
+                </svg>
+              </button>
+            ) : null}
+          </div>
         ) : null}
 
         <div className="topbar-spacer" />
@@ -592,6 +624,24 @@ export function Toolbar({
                 >
                   <IconInfo />
                   {t('toolbar.metadata')}
+                </button>
+                <button
+                  className="menu-item"
+                  role="menuitem"
+                  onClick={pick(onReveal)}
+                  disabled={!doc || !doc.path || busy}
+                >
+                  <IconOpen />
+                  {t('toolbar.reveal')}
+                </button>
+                <button
+                  className="menu-item"
+                  role="menuitem"
+                  onClick={pick(onReopenLast)}
+                  disabled={!canReopenLast || busy}
+                >
+                  <IconUndo />
+                  {t('toolbar.reopenLast')}
                 </button>
               </div>
 

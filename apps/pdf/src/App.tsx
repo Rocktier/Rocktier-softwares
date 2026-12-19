@@ -140,6 +140,10 @@ export function App() {
 
   const [theme, setTheme] = useState<Theme>(() => readTheme());
   const [recent, setRecent] = useState<string[]>(readRecent);
+  /** 上一次被替换/关闭的文档路径，供 Cmd/Ctrl+Shift+T 与菜单「重开上一个文档」使用。 */
+  const [lastClosedPath, setLastClosedPath] = useState<string | null>(null);
+  const docPathRef = useRef<string | null>(null);
+  docPathRef.current = pdf.doc?.path ?? null;
   const [zoom, setZoom] = useState(1);
   const [current, setCurrent] = useState(0);
   const [jump, setJump] = useState<{ index: number; token: number } | null>(null);
@@ -293,6 +297,10 @@ export function App() {
       // 进行中指示抹掉。挂起不返回时这一行永远跑不到 —— 兜底见 OPEN_STALL_MS。
       setOpeningPath((cur) => (cur === path ? null : cur));
       if (info) {
+        const prevPath = docPathRef.current;
+        if (prevPath && prevPath !== path) {
+          setLastClosedPath(prevPath);
+        }
         setCurrent(0);
         setZoom(1);
         setFindQuery('');
@@ -325,6 +333,16 @@ export function App() {
     },
     [pdf.doc?.dirty, runOpen]
   );
+
+  const reopenTarget =
+    lastClosedPath && lastClosedPath !== pdf.doc?.path
+      ? lastClosedPath
+      : (recent.find((p) => p !== pdf.doc?.path) ?? null);
+
+  const reopenLast = useCallback(() => {
+    if (!reopenTarget) return;
+    requestOpen(reopenTarget);
+  }, [reopenTarget, requestOpen]);
 
   /* 打开挂起的兜底，理由见 OPEN_STALL_MS。到点做两件事：把进行中状态解除（Recent
      立刻重新可点，用户不用重启应用就能重试），再留一条不自动消失、路径可选中复制
@@ -532,6 +550,9 @@ export function App() {
       } else if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         void pdf.stepHistory(e.shiftKey ? 'redo' : 'undo');
+      } else if (mod && e.shiftKey && e.key.toLowerCase() === 't') {
+        e.preventDefault();
+        reopenLast();
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && pdf.selected.length > 0) {
         // 守卫对话框开着时，退格归对话框（决定保不保存），不许穿透删页。
         if (guard) return;
@@ -559,7 +580,7 @@ export function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pdf.selected, pdf.doc, pdf.stepHistory, guard, redactMode, redactConfirm]);
+  }, [pdf.selected, pdf.doc, pdf.stepHistory, guard, redactMode, redactConfirm, reopenLast]);
 
   /* ── Find ───────────────────────────────────────────────────── */
   useEffect(() => {
@@ -1164,6 +1185,11 @@ export function App() {
         onExtractImages={extractEmbeddedImages}
         onCrop={() => setDialog('crop')}
         onMetadata={() => setDialog('metadata')}
+        onReveal={() => {
+          if (pdf.doc?.path) void revealInFinder(pdf.doc.path);
+        }}
+        canReopenLast={reopenTarget !== null}
+        onReopenLast={reopenLast}
             onImageify={runImageify}
         onImagesToPdf={runImagesToPdf}
         onSign={chooseSignature}

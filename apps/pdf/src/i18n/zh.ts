@@ -25,6 +25,8 @@ export const zh: Strings = {
     extractImages: '提取内嵌图片',
     crop: '裁剪页面',
     metadata: '文档属性',
+    reveal: '在文件管理器中显示',
+    reopenLast: '重开上一个文档（Cmd/Ctrl+Shift+T）',
     sign: '印章',
     digitalSign: '数字签名',
     security: '密码保护',
