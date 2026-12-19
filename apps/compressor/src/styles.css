@@ -289,6 +289,34 @@ body {
 .row:last-child {
   border-bottom: 0;
 }
+/* §二-2 ②：行内展开的 Before/After。跨满三列（.row 是三列网格），
+   复用模态的 .cmp-canvas / .cmp-img / .cmp-range，只是把高度收进行内。 */
+.row-cmp {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.row-cmp .cmp-canvas {
+  height: 240px;
+  border-radius: var(--radius-sm);
+}
+.row-cmp-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+.cmp-loading {
+  margin: 0;
+  padding: 24px 0;
+  font-size: 12px;
+  color: var(--text-tertiary);
+  text-align: center;
+}
 .row:hover {
   background: var(--bg-card-hover);
 }
@@ -520,6 +548,11 @@ body {
   align-self: center;
   margin-top: 10px;
 }
+/* §二-2 ②：试用样张是次要入口，紧跟主按钮，不抢它的宽度 */
+.empty .empty-sample {
+  align-self: center;
+  margin-top: 6px;
+}
 
 /* ---------- Settings rail ---------- */
 .rail {
@@ -655,27 +688,70 @@ body {
   height: 1px;
   background: var(--border);
 }
-.summary {
+/* ---------- 主画布聚合读数带（§二-2 ②）----------
+   这批数字原来住在右栏 .summary，主画布因此白着六成面积：用户看的是列表，
+   「省了多少」必须就在列表旁边。原 .summary 的三个类随之下线，不再两处各说一遍。 */
+.band {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex: none;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
 }
-.summary .big {
+.band-hero {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.band-big {
   font-family: var(--font-mono);
   font-size: 22px;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.summary .cap {
+.band-cap {
   font-size: 12px;
   line-height: 1.45;
+  color: var(--text-tertiary);
+  min-width: 0;
+}
+.band-flow {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  flex: none;
+}
+.band-num {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.band-arrow {
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+.band-pct {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  color: var(--red-ink);
+}
+.band-pct.flat {
+  font-weight: 400;
   color: var(--text-tertiary);
 }
 
 /* ---------- 本轮结果（R3 §三.4）----------
    跑完之后的账：原始 → 输出 + 省了多少 + 耗时 + 打开目录。
-   与上面 .summary 的分工：.summary 是「这批文件目前省了多少」（随行数据实时算），
+   与主画布 .band 的分工：.band 是「这批文件目前省了多少」（随行数据实时算），
    这里是「上一轮那次运行干了什么」—— 后者带耗时与产物落点，前者没有。
    两者同时存在是对的：一个是存量，一个是这一次的动作。 */
 .run-summary {

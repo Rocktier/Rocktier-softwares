@@ -187,6 +187,33 @@ export default function App() {
   const [compareOutUrl, setCompareOutUrl] = useState<string | null>(null);
   const [compareSplit, setCompareSplit] = useState(50);
 
+  /* §二-2 ②：对比先行内展开，模态降级成「放大查看」—— 弹层会盖住列表，
+     而用户是在逐行核对时才想看的。位图按 900px 取（模态才用 1600），
+     一次只展开一行，不批量解码。请求用 token 对齐，切行后旧回执不落盘。 */
+  const [expandPath, setExpandPath] = useState<string | null>(null);
+  const [expandSplit, setExpandSplit] = useState(50);
+  const [expandUrls, setExpandUrls] = useState<{ src: string | null; out: string | null }>({
+    src: null,
+    out: null,
+  });
+  const cmpReq = useRef(0);
+  const toggleRowCompare = useCallback((srcPath: string, outPath: string) => {
+    if (expandPath === srcPath) {
+      setExpandPath(null);
+      return;
+    }
+    const token = ++cmpReq.current;
+    setExpandPath(srcPath);
+    setExpandSplit(50);
+    setExpandUrls({ src: null, out: null });
+    void Promise.all([
+      invoke<string>("generate_thumbnail", { path: srcPath, size: 900 }).catch(() => null),
+      invoke<string>("generate_thumbnail", { path: outPath, size: 900 }).catch(() => null),
+    ]).then(([src, out]) => {
+      if (cmpReq.current === token) setExpandUrls({ src, out });
+    });
+  }, [expandPath]);
+
   const openCompare = useCallback((srcPath: string, outPath: string) => {
     setCompareSrc(srcPath);
     setCompareSrcUrl(null);
@@ -795,6 +822,12 @@ export default function App() {
     if (f.status !== "done" || !r?.outputPath) return sum;
     return sum + Math.max(0, r.originalSize - r.compressedSize);
   }, 0);
+  /* §二-2 ②：聚合读数带要的是「总量 → 总量」，与 savedBytes 同一判据
+     （已写出产物的行才算，预览项没落盘不计），免得带上的数字和列表对不上。 */
+  const written = files.filter((f) => f.status === "done" && f.result?.outputPath);
+  const totalIn = written.reduce((s, f) => s + (f.result?.originalSize ?? 0), 0);
+  const totalOut = written.reduce((s, f) => s + (f.result?.compressedSize ?? 0), 0);
+  const savedPct = totalIn > 0 ? Math.max(0, Math.round((1 - totalOut / totalIn) * 100)) : 0;
 
   // 压缩前的预估：官网承诺「批量到底能省多少空间」，这是它的兑现。
   // 压缩率依内容差异很大（一份纯扫描 PDF 和一份文字 PDF 能差三倍），所以给区间
@@ -925,6 +958,36 @@ export default function App() {
             </div>
           ) : null}
 
+          {/* §二-2 ②：聚合读数带落在主画布头部，与列表同屏 —— 此前「省了多少」
+              只写在右栏 .summary，而视线 90% 在列表上。数字与行数据同源（同一
+              written 判据），不另记一份，避免两套数打架。 */}
+          {files.length > 0 ? (
+            <div className="band" aria-live="polite">
+              <div className="band-hero">
+                <span className="band-big">
+                  {savedBytes > 0
+                    ? `−${fmtBytes(savedBytes)}`
+                    : estimate
+                      ? `~${fmtBytes(estimate.lo)}–${fmtBytes(estimate.hi)}`
+                      : "—"}
+                </span>
+                <span className="band-cap">{summaryCap}</span>
+              </div>
+              {totalIn > 0 ? (
+                <div className="band-flow">
+                  <span className="band-num">{fmtBytes(totalIn)}</span>
+                  <span className="band-arrow" aria-hidden="true">
+                    →
+                  </span>
+                  <span className="band-num">{fmtBytes(totalOut)}</span>
+                  <span className={"band-pct" + (savedPct > 0 ? "" : " flat")}>
+                    {savedPct > 0 ? `−${savedPct}%` : t("持平", "even")}
+                  </span>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           {/* 空表头同理：没有文件时这一行只是「空表格的壳」，与中心空态并存会
               让人以为列表加载失败。 */}
           {files.length > 0 ? (
@@ -956,7 +1019,9 @@ export default function App() {
                         type="button"
                         className="compare-btn"
                         title={t("之前 / 之后", "Before / After")}
-                        onClick={() => openCompare(f.path, r!.outputPath)}
+                        aria-label={t("展开之前 / 之后对比", "Show before / after")}
+                        aria-expanded={expandPath === f.path}
+                        onClick={() => toggleRowCompare(f.path, r!.outputPath)}
                       >
                         ↔
                       </button>
@@ -1039,6 +1104,43 @@ export default function App() {
                       </button>
                     </div>
                   </div>
+                  {expandPath === f.path ? (
+                    <div className="row-cmp">
+                      {expandUrls.src && expandUrls.out ? (
+                        <div className="cmp-canvas">
+                          <img className="cmp-img" src={expandUrls.src} alt="" />
+                          <img
+                            className="cmp-img"
+                            src={expandUrls.out}
+                            alt=""
+                            style={{ clipPath: `inset(0 0 0 ${expandSplit}%)` }}
+                          />
+                          <span className="cmp-label cmp-label-left">{t("之前", "Before")}</span>
+                          <span className="cmp-label cmp-label-right">{t("之后", "After")}</span>
+                          <input
+                            className="cmp-range"
+                            type="range"
+                            min={0}
+                            max={100}
+                            value={expandSplit}
+                            aria-label={t("之前 / 之后对比", "Before / After split")}
+                            onChange={(e) => setExpandSplit(Number(e.target.value))}
+                          />
+                        </div>
+                      ) : (
+                        <p className="cmp-loading">{t("正在载入对比图…", "Loading the comparison…")}</p>
+                      )}
+                      <div className="row-cmp-foot">
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => openCompare(f.path, r!.outputPath)}
+                        >
+                          {t("放大查看", "Zoom in")}
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
                 </li>
               );
             })}
@@ -1058,6 +1160,19 @@ export default function App() {
               </p>
               <button className="primary empty-cta" onClick={openAdd} disabled={busy}>
                 {t("添加文件", "Add files")}
+              </button>
+              {/* §二-2 ②：没有文件时也要能「先看一眼效果」。与 Pic2WebP 的
+                  #try-sample 同形：内置样张写进缓存目录再入列，不落用户文件夹。 */}
+              <button
+                className="secondary empty-sample"
+                disabled={busy}
+                onClick={() => {
+                  void invoke<string>("sample_image")
+                    .then((p) => addPaths([p]))
+                    .catch(() => {});
+                }}
+              >
+                {t("试用样张", "Try a sample")}
               </button>
             </div>
           ) : null}
@@ -1164,16 +1279,8 @@ export default function App() {
 
           <div className="rule" />
 
-          <section className="summary" aria-live="polite">
-            <span className="big">
-              {savedBytes > 0
-                ? fmtBytes(savedBytes)
-                : estimate
-                  ? `~${fmtBytes(estimate.lo)}–${fmtBytes(estimate.hi)}`
-                  : "—"}
-            </span>
-            <span className="cap">{summaryCap}</span>
-          </section>
+          {/* 原来的 .summary 已上移为主画布的 .band（§二-2 ②）：省了多少要和列表同屏，
+              留在右栏等于没有。这里只留「本轮结果」——耗时与产物目录是另一批信息。 */}
 
           {/* R3 §三.4：这一轮的总览。状态栏那条消息会在下一次操作时被冲掉，
               而「到底省了多少、花了多久、产物在哪」是用户回头还想看的三件事。

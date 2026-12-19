@@ -171,6 +171,20 @@ fn license_info() -> LicenseInfo {
     }
 }
 
+/// §二-2 ②：空态的 Try Sample —— 把内置样张写到缓存目录并回传路径，
+/// 用户不必先去找文件就能看到真实读数。与 Pic2WebP 的 `sample_image` 同形
+/// （同一张样张，家族「试一试」的入口应当是同一个东西）。
+/// 同样**不能加 `pub`**（E0255，理由见 `mas_purchase` 上方那条注释）。
+#[tauri::command]
+fn sample_image(app: tauri::AppHandle) -> Result<String, String> {
+    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join("sample-image.png");
+    std::fs::write(&path, include_bytes!("../../src/sample-image.png"))
+        .map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
 /// 供界面展示：剩余试用天数 / 是否已激活 / 当前渠道。
 ///
 /// ⚠️ 不能加 `pub`：Compressor 的命令都定义在 crate 根（lib.rs），而 `#[tauri::command]`
@@ -1007,6 +1021,7 @@ pub fn run() {
             report_machine_fingerprint,
             store_receipt,
             generate_thumbnail,
+            sample_image,
             share::share_items,
         ]);
 
