@@ -137,6 +137,25 @@
           </div>
         </div>
 
+        <!-- §二-2 ②：选中瓦片就地比，不必先双击跳整屏浮层——「转换完长啥样」是
+             看完就想看的东西。分割与浮层共用 compare.js 里同一份绑定。 -->
+        <div class="cmp-inline" id="cmp-inline" hidden>
+          <div class="cmp-inline-head">
+            <span class="cmp-inline-name" id="cmpi-name"></span>
+            <span class="cmp-inline-hint" data-i18n="cmp-inline-hint">Drag the slider to compare</span>
+            <button class="cmp-inline-close" id="cmpi-close" type="button"
+                    data-i18n-aria="cmp-inline-close">×</button>
+          </div>
+          <div class="cmp-canvas">
+            <img id="cmpi-before" alt="" />
+            <img id="cmpi-after" alt="" />
+            <span class="cmp-label cmp-label-left" data-i18n="cmp-before">Before</span>
+            <span class="cmp-label cmp-label-right" data-i18n="cmp-after">After</span>
+            <input id="cmpi-range" class="cmp-range" type="range" min="0" max="100" value="50"
+                   data-i18n-aria="cmp-split" />
+          </div>
+        </div>
+
         <div id="file-list" class="file-list">
           <div class="empty-state" id="empty-state">
             <div class="empty-icon">
@@ -259,9 +278,10 @@
         <div class="cmp-canvas">
           <img id="cmp-before" alt="" />
           <img id="cmp-after" alt="" />
-          <span class="cmp-label cmp-label-left">Before</span>
-          <span class="cmp-label cmp-label-right">After</span>
-          <input id="cmp-range" class="cmp-range" type="range" min="0" max="100" value="50" aria-label="Before / After split" />
+          <span class="cmp-label cmp-label-left" data-i18n="cmp-before">Before</span>
+          <span class="cmp-label cmp-label-right" data-i18n="cmp-after">After</span>
+          <input id="cmp-range" class="cmp-range" type="range" min="0" max="100" value="50"
+                 data-i18n-aria="cmp-split" />
         </div>
       </div>
     </div>

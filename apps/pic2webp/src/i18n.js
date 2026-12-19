@@ -111,6 +111,11 @@ const dict = {
     "folder-tip": "Scan a folder and add the images inside it",
     "band-cap": "saved this batch",
     "band-count": "{n} file(s)",
+    "cmp-before": "Before",
+    "cmp-after": "After",
+    "cmp-split": "Before / After split",
+    "cmp-inline-hint": "Drag the slider to compare",
+    "cmp-inline-close": "Hide comparison",
     /* 目录行：后端把目录展开成若干实际文件，目录行自己收不到进度事件，
        这三句是它唯一的说明文字（见 app.js finalizeFolderRows）。 */
     "folder-files": "{n} file(s) inside",
@@ -307,6 +312,11 @@ const dict = {
     "folder-tip": "扫描文件夹并添加其中的图片",
     "band-cap": "本轮已节省",
     "band-count": "{n} 个文件",
+    "cmp-before": "之前",
+    "cmp-after": "之后",
+    "cmp-split": "之前 / 之后 分割线",
+    "cmp-inline-hint": "拖动滑杆对比",
+    "cmp-inline-close": "收起对比",
     "folder-files": "内含 {n} 个文件",
     "folder-files-failed": "内含 {n} 个文件 · {m} 个失败",
     "folder-empty": "内无可转换文件",

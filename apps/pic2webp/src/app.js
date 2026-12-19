@@ -102,6 +102,11 @@ const band = $("#band");
 const bandSaved = $("#band-saved");
 const bandCount = $("#band-count");
 const bandOut = $("#band-out");
+// §二-2 ②：行内 Before/After 的三件状态。compare.inline 要到 init 才拿得到，
+// 所以是 let；tileClickTimer 用来给双击让路（见 fileList 的 click 委托）。
+let inlineCompare = null;
+let cmpPath = null;
+let tileClickTimer = null;
 /* 右栏「本轮结果」两件：耗时行与打开输出目录。都是跑完才出现。 */
 const kvElapsed = $("#kv-elapsed");
 const statElapsed = $("#stat-elapsed");
@@ -443,6 +448,8 @@ function renderFiles() {
     updateStatusbar();
     updateStatusMeta();
     updateInspector();
+    cmpPath = null;
+    inlineCompare?.hide();
     return;
   }
 
@@ -535,6 +542,13 @@ function renderFiles() {
   updateStatusbar();
   updateStatusMeta();
   updateInspector();
+  // 重渲染会重建所有瓦片：选中环要补回来；那张图已不在列表或产物被清掉时，
+  // 行内面板也必须跟着收，否则它会留在网格上方指向一个不存在的文件。
+  if (cmpPath && !files.find((f) => f.path === cmpPath && f.outputPath)) {
+    cmpPath = null;
+    inlineCompare?.hide();
+  }
+  markSelectedTile();
 }
 
 // ─── 状态栏 / 列表摘要：只说真实状态 ─────────────────────────────────
@@ -695,6 +709,32 @@ function updateBand() {
     const dir = runOutputDir() || selectedDir;
     bandOut.textContent = dir ? shortDir(dir) : t("same-dir");
     bandOut.title = dir || "";
+  }
+}
+
+/* 瓦片的选中环与行内面板必须一起变：只剩一个的话，界面会在说
+   「这张正在对比」而那块面板已经不在，或反过来。 */
+function markSelectedTile() {
+  for (const el of fileList.querySelectorAll(".file-item")) {
+    el.classList.toggle("selected", el.dataset.path === cmpPath);
+  }
+}
+
+/** 单击：展开这张的对比，再点同一张收起。没有产物的瓦片不响应（不骗人）。 */
+async function toggleTileCompare(path) {
+  if (!inlineCompare) return;
+  const shown = await inlineCompare.toggle(path);
+  cmpPath = shown ? path : null;
+  markSelectedTile();
+}
+
+/** 双击：先让行内面板落在这张上，再放大——关掉浮层后眼前还是这张的对比。 */
+async function showTileCompare(path) {
+  if (!inlineCompare) return;
+  if (inlineCompare.current && inlineCompare.current() !== path) {
+    const ok = await inlineCompare.toggle(path);
+    cmpPath = ok ? path : null;
+    markSelectedTile();
   }
 }
 
@@ -1391,6 +1431,18 @@ fileList.addEventListener("click", (e) => {
       .catch((err) => console.warn("sample_image failed:", err));
     return;
   }
+  // 单击瓦片 = 就地展开 Before/After（§二-2 ②）。延迟一拍再动：双击的第一次
+  // 单击也会落进这里，不等等的话「放大查看」会顺手把刚要展开的面板关掉。
+  const tile = e.target.closest(".file-item");
+  if (tile) {
+    const path = tile.dataset.path || "";
+    if (tileClickTimer) clearTimeout(tileClickTimer);
+    tileClickTimer = setTimeout(() => {
+      tileClickTimer = null;
+      void toggleTileCompare(path);
+    }, 220);
+    return;
+  }
   if (e.target.closest(".empty-state, .add-tile")) pickFiles();
 });
 
@@ -1407,6 +1459,8 @@ function clearAllFiles() {
   retryBase = null;
   folderSkipped = false;
   syncFolderTip();
+  cmpPath = null;
+  inlineCompare?.hide();
   batchPaths = [];
   totalTasks = 0;
   resetBatchLedger();
@@ -1949,10 +2003,14 @@ async function init() {
   initQuickLook({ getPaths: () => files.map((f) => f.path) });
   // 分屏对比：双击产物入口，读实时 files 数组里的 outputPath
   const compare = initCompare({ getFile: (p) => files.find((f) => f.path === p) });
+  inlineCompare = compare.inline;
   document.getElementById("file-list")?.addEventListener("dblclick", (e) => {
     const item = e.target.closest(".file-item");
     if (!item) return;
-    compare.open(item.dataset.path || "");
+    if (tileClickTimer) { clearTimeout(tileClickTimer); tileClickTimer = null; }
+    const path = item.dataset.path || "";
+    void showTileCompare(path);
+    compare.open(path);
   });
 
   // 授权（家族 L6）：启动拉状态更新胶囊；订阅 license-expired 开激活对话框

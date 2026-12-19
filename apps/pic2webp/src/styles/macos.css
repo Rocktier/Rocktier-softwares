@@ -1291,6 +1291,58 @@ button:active:not(:disabled),
   pointer-events: auto;
 }
 
+/* ---------- 网格里就地对比（§二-2 ②）----------
+   浮层是「放大细看」，这块是「转换完顺手一瞥」：点完瓦片就在列表上方出现，
+   画布与浮层共用 .cmp-canvas 的裁切规则，只给它一个自身高度（height:100%
+   在自适应高的父级里会塌成 0）。 */
+.cmp-inline {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-card-hover);
+}
+.cmp-inline[hidden] { display: none; }
+.cmp-inline .cmp-canvas { height: min(280px, 34vh); }
+.cmp-inline-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 2px;
+}
+.cmp-inline-name {
+  font-size: 12px;
+  font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cmp-inline-hint { font-size: 11px; color: var(--text-tertiary); flex: none; }
+.cmp-inline-close {
+  margin-left: auto;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-tertiary);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color var(--dur-hover) var(--ease);
+}
+.cmp-inline-close:hover { background: var(--accent-muted); color: var(--text-primary); }
+.cmp-inline-close:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
 /* ── 分段平铺控件（替代原生 <select> 下拉框，直接一屏展现）── */
 .seg-group {
   display: inline-flex;
