@@ -123,6 +123,19 @@
             <button id="clear-btn" class="link-btn" hidden data-i18n="clear">Clear</button>
           </span>
         </div>
+        <!-- §二-2 ②：这批省了多少是这款工具的主结果，原本只住在右栏 Batch 里，
+             用户盯着一片瓦片却看不到账。数字与右栏同源（见 app.js updateBand）。 -->
+        <div class="band" id="band" hidden>
+          <div class="band-hero">
+            <span class="band-big" id="band-saved">0 B</span>
+            <span class="band-cap" id="band-cap" data-i18n="band-cap">saved this batch</span>
+          </div>
+          <div class="band-flow">
+            <span class="band-num" id="band-count" data-i18n="band-count" data-i18n-params='{"n":0}'>0 files</span>
+            <span class="band-arrow" aria-hidden="true">·</span>
+            <span class="band-out" id="band-out" data-i18n="same-dir">Same as source</span>
+          </div>
+        </div>
 
         <div id="file-list" class="file-list">
           <div class="empty-state" id="empty-state">
@@ -168,16 +181,21 @@
         <div class="insp-divider"></div>
 
         <div class="insp-section">
-          <div class="insp-title" data-i18n="section-batch">Batch</div>
-          <div class="kv"><span class="k" data-i18n="section-images">Images</span><span class="v" id="insp-images">0</span></div>
-          <div class="kv"><span class="k" data-i18n="section-source">Source</span><span class="v" id="insp-source">—</span></div>
-          <div class="kv"><span class="k" data-i18n="saved">Saved</span><span class="v" id="stat-saved">—</span></div>
-          <div class="kv"><span class="k" data-i18n="success">Done</span><span class="v" id="stat-success">0</span></div>
-          <div class="kv"><span class="k" data-i18n="skip">Skip</span><span class="v" id="stat-skip">0</span></div>
-          <div class="kv"><span class="k" data-i18n="fail">Failed</span><span class="v" id="stat-fail">0</span></div>
-          <!-- 耗时：状态栏那条会在下一次操作时被冲掉，右栏这份留着。
-               只在跑完一轮之后出现 —— 空着的 "— · Elapsed" 是噪音。 -->
-          <div class="kv" id="kv-elapsed" hidden><span class="k" data-i18n="elapsed">Elapsed</span><span class="v" id="stat-elapsed">—</span></div>
+          <!-- §二-2 ②：逐条计数上移成主画布的 .band，这里退成按需展开的明细。
+               刻意用 <details>：折叠态是浏览器原生的，读屏与键盘都认，
+               不需要再造一个 aria-expanded 的手动开关。 -->
+          <details class="insp-fold">
+            <summary class="insp-title" data-i18n="section-batch">Batch</summary>
+            <div class="kv"><span class="k" data-i18n="section-images">Images</span><span class="v" id="insp-images">0</span></div>
+            <div class="kv"><span class="k" data-i18n="section-source">Source</span><span class="v" id="insp-source">—</span></div>
+            <div class="kv"><span class="k" data-i18n="saved">Saved</span><span class="v" id="stat-saved">—</span></div>
+            <div class="kv"><span class="k" data-i18n="success">Done</span><span class="v" id="stat-success">0</span></div>
+            <div class="kv"><span class="k" data-i18n="skip">Skip</span><span class="v" id="stat-skip">0</span></div>
+            <div class="kv"><span class="k" data-i18n="fail">Failed</span><span class="v" id="stat-fail">0</span></div>
+            <!-- 耗时：状态栏那条会在下一次操作时被冲掉，右栏这份留着。
+                 只在跑完一轮之后出现 —— 空着的 "— · Elapsed" 是噪音。 -->
+            <div class="kv" id="kv-elapsed" hidden><span class="k" data-i18n="elapsed">Elapsed</span><span class="v" id="stat-elapsed">—</span></div>
+          </details>
           <!-- 打开输出目录：底栏那个路径按钮是**选**目录，转换完想去看产物还是得自己找。
                只在真有成功产物时出现（全是「已跳过」时没有可看的东西）。 -->
           <button id="open-out-dir" class="btn-secondary" hidden data-i18n="open-out-dir">Open output folder</button>

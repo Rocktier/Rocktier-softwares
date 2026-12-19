@@ -97,6 +97,11 @@ const statusText = $("#status-text");
 const statusMeta = $("#status-meta");
 const formatNotice = $("#format-notice");
 const fileSummary = $("#file-summary");
+// §二-2 ②：主画布顶部的聚合读数带（数字抄自右栏那几处真值，见 updateBand）
+const band = $("#band");
+const bandSaved = $("#band-saved");
+const bandCount = $("#band-count");
+const bandOut = $("#band-out");
 /* 右栏「本轮结果」两件：耗时行与打开输出目录。都是跑完才出现。 */
 const kvElapsed = $("#kv-elapsed");
 const statElapsed = $("#stat-elapsed");
@@ -641,6 +646,11 @@ function updateStatusbar() {
   statusText.textContent = t("statusbar-ready", { n: files.length });
 }
 
+/** 路径只留末两段：整条绝对路径既挤爆窄条，又把用户的目录结构摊给截屏看。 */
+function shortDir(p) {
+  return String(p || "").split(/[/\\]/).filter(Boolean).slice(-2).join("/");
+}
+
 // 状态栏右侧等宽摘要：当前质量档 · 有损/无损 · 本机处理（全部是真实设置）
 function updateStatusMeta() {
   if (!statusMeta) return;
@@ -652,10 +662,7 @@ function updateStatusMeta() {
   parts.push(t("statusbar-local"));
   // 选了自定义输出目录才回显（默认「与源文件同目录」天天念是噪音）。
   // 状态栏比底栏窄得多，只取末两段路径，避免把整行挤成省略号。
-  if (selectedDir) {
-    const shortDir = selectedDir.split(/[/\\]/).filter(Boolean).slice(-2).join("/");
-    parts.push(t("statusbar-output-dir", { dir: shortDir }));
-  }
+  if (selectedDir) parts.push(t("statusbar-output-dir", { dir: shortDir(selectedDir) }));
   statusMeta.textContent = parts.filter(Boolean).join(" · ");
 }
 
@@ -668,11 +675,27 @@ function updateStatusMeta() {
  */
 function updateInspector() {
   if (inspImages) inspImages.textContent = String(files.length);
+  updateBand(); // 带上的张数与右栏同源，同一次刷新里写完，不留半新半旧
   if (!inspSource) return;
   const known = files.filter((f) => f.size > 0);
   inspSource.textContent = known.length === 0
     ? "—"
     : formatBytes(known.reduce((sum, f) => sum + f.size, 0));
+}
+
+/* 聚合读数带：**一律抄**既有那几处的成品文本（stat-saved 的累计串、files.length），
+   不在这里重新算一遍。同一个数字算两次，早晚会在界面上打架。 */
+function updateBand() {
+  if (!band) return;
+  band.hidden = files.length === 0;
+  if (band.hidden) return;
+  if (bandSaved) bandSaved.textContent = statSaved ? statSaved.textContent : "—";
+  if (bandCount) bandCount.textContent = t("band-count", { n: files.length });
+  if (bandOut) {
+    const dir = runOutputDir() || selectedDir;
+    bandOut.textContent = dir ? shortDir(dir) : t("same-dir");
+    bandOut.title = dir || "";
+  }
 }
 
 function statusLabel(s) {
@@ -942,6 +965,7 @@ function updateStats(s) {
   statSkip.textContent = (b.skip_count || 0) + (s.skip_count || 0);
   statFail.textContent = (b.fail_count || 0) + (s.fail_count || 0);
   statSaved.textContent = formatBytes((b.saved || 0) + (s.saved || 0));
+  updateBand();
   updateStatusbar();
 }
 
@@ -1514,6 +1538,7 @@ function applyOutputDir(dir) {
   if (dir) localStorage.setItem(OUTPUT_DIR_KEY, dir);
   else localStorage.removeItem(OUTPUT_DIR_KEY);
   updateStatusMeta(); // 目录变了，状态栏的「存至 …」同步刷新
+  updateBand(); // 带上那截输出落点也是同一件事
 }
 
 pathBtn?.addEventListener("click", async (e) => {

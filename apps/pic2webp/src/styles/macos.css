@@ -342,6 +342,48 @@ button:focus-visible, select:focus-visible, input:focus-visible,
 }
 .link-btn:hover { background: var(--accent-muted); color: var(--text-primary); }
 
+/* ---------- 主画布聚合读数带（§二-2 ②）----------
+   这批省了多少原本只写在右栏 Batch 里，主画布一片瓦片却没有账。
+   带子排在列表头之下、网格之上：第一眼就看到，数字与右栏同源。 */
+.band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex: none;
+  padding: 9px 13px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-card-hover);
+}
+.band[hidden] { display: none; }
+.band-hero { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.band-big {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--red-ink);
+  white-space: nowrap;
+}
+.band-cap { font-size: 12px; color: var(--text-tertiary); min-width: 0; }
+.band-flow { display: flex; align-items: baseline; gap: 7px; flex: none; }
+.band-num {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+.band-arrow { font-size: 12px; color: var(--text-tertiary); }
+.band-out {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  max-width: 30vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ───────── 瓦片网格 ───────── */
 .file-list {
   flex: 1;
@@ -593,6 +635,34 @@ button:focus-visible, select:focus-visible, input:focus-visible,
   font-size: 12px;
   font-weight: 500;
   color: var(--text-tertiary);
+}
+/* Batch 计数上移成主画布 .band 后，右栏这份退成按需展开的明细。
+   自绘三角：原生 marker 在暗色下看不见，也压不出 12px 的字级。 */
+.insp-fold { display: flex; flex-direction: column; gap: 8px; }
+.insp-fold summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.insp-fold summary::-webkit-details-marker { display: none; }
+.insp-fold summary::before {
+  content: "";
+  width: 0;
+  height: 0;
+  flex: none;
+  border-left: 4px solid currentColor;
+  border-top: 3.5px solid transparent;
+  border-bottom: 3.5px solid transparent;
+  transition: transform var(--dur-hover) var(--ease);
+}
+.insp-fold[open] summary::before { transform: rotate(90deg); }
+.insp-fold summary:hover { color: var(--text-secondary); }
+.insp-fold summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+  border-radius: var(--radius-sm);
 }
 .insp-row {
   display: flex;
