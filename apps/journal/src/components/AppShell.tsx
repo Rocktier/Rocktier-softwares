@@ -150,6 +150,7 @@ export default function AppShell({ onLock }: Props) {
 
   return (
     <div className={`app-shell${sidebarVisible ? "" : " sidebar-hidden"}`}>
+      <div className="mac-drag-strip" data-tauri-drag-region="deep" aria-hidden="true" />
       {sidebarVisible && (
         <Sidebar
           currentView={view}

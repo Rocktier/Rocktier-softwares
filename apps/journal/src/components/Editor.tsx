@@ -252,7 +252,10 @@ export default function Editor({ date, licenseExpired = false, onDone, onOpenDat
   return (
     <div className="editor">
       <div className="editor-header">
-        <h2 className="editor-date">{formatDate(date, locale)}</h2>
+        <div className="editor-date-stack">
+          <span className="editor-weekday">{formatWeekday(date, locale)}</span>
+          <h2 className="editor-date">{formatDateHeading(date, locale)}</h2>
+        </div>
         {/* 心情此前直接接 setMood，不置 dirty —— 只改心情不动正文时，
             记录不会落盘，刷新后心情丢失。 */}
         <MoodPicker
@@ -360,9 +363,14 @@ function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-function formatDate(iso: string, locale: string): string {  const d = new Date(iso + "T00:00:00");
+function formatWeekday(iso: string, locale: string): string {
+  const d = new Date(iso + "T00:00:00");
+  return d.toLocaleDateString(locale, { weekday: "long" });
+}
+
+function formatDateHeading(iso: string, locale: string): string {
+  const d = new Date(iso + "T00:00:00");
   return d.toLocaleDateString(locale, {
-    weekday: "long",
     year: "numeric",
     month: "long",
     day: "numeric",

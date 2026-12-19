@@ -10,6 +10,11 @@ import "./styles/global.css";
 // 启动时同步 <html lang>：屏幕阅读器要用对应语言的语音引擎
 syncHtmlLang();
 
+// 平台标记：让 CSS 只在 macOS 上避开 Overlay 红绿灯安全区（同 Write）。
+if (/Mac/i.test(navigator.userAgent)) {
+  document.documentElement.classList.add("is-mac");
+}
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ErrorBoundary>

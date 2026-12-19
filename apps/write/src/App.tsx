@@ -1065,8 +1065,37 @@ export default function App() {
     setRecentItems([]);
   }, []);
 
+  /* 打字隐退外框（对标 iA Writer / Ulysses）：直写 DOM 属性避免打字期触发 React 重渲染。 */
+  const shellRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const shell = shellRef.current;
+    if (!shell) return;
+    const wake = () => shell.removeAttribute("data-typing");
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.key === "Escape") {
+        wake();
+        return;
+      }
+      if (e.key.length !== 1 && e.key !== "Enter" && e.key !== "Backspace") return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest(".editor-pane-wrap, .rich-pane-wrap")) {
+        shell.setAttribute("data-typing", "true");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("pointermove", wake, { passive: true });
+    window.addEventListener("pointerdown", wake, { passive: true });
+    window.addEventListener("blur", wake);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("pointermove", wake);
+      window.removeEventListener("pointerdown", wake);
+      window.removeEventListener("blur", wake);
+    };
+  }, []);
+
   return (
-    <div className="app-shell">
+    <div className="app-shell" ref={shellRef}>
       <Toolbar
         words={stats.words}
         onNew={doNew}

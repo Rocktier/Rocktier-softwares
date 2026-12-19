@@ -29,3 +29,13 @@ test("源码编辑器底部留足 42vh 呼吸空间", () => {
   const editor = read("src/components/Editor.tsx");
   assert.match(editor, /padding:\s*"68px 48px 42vh"/);
 });
+
+test("打字隐退外框零重渲染且不引起布局抖动，侧栏圆角走令牌", () => {
+  const app = read("src/App.tsx");
+  assert.match(app, /data-typing/);
+  assert.match(app, /ref=\{shellRef\}/);
+  const appCss = read("src/styles/app.css");
+  assert.match(appCss, /\.app-shell\[data-typing="true"\] \.topbar/);
+  assert.match(appCss, /\.chapter-row\[aria-current="true"\] \.chapter-item\s*\{[^}]*border-radius:\s*var\(--radius-8\);/s);
+  assert.match(appCss, /overscroll-behavior:\s*contain/);
+});

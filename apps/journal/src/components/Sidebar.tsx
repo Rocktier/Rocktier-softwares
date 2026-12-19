@@ -72,7 +72,7 @@ export default function Sidebar({ currentView, onViewChange, onLock }: Props) {
 
   return (
     <nav className="sidebar">
-      <div className="sidebar-header">
+      <div className="sidebar-header" data-tauri-drag-region="deep">
         <JnLogo size={28} />
         <span className="sidebar-brand">Rocktier Journal</span>
         <span className="breath-lamp" data-state="idle" aria-hidden="true">

@@ -347,18 +347,34 @@ body {
   display: none;
 }
 
+.mac-drag-strip {
+  display: none;
+}
+html.is-mac .mac-drag-strip {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 24px;
+  z-index: 30;
+}
+
 .sidebar {
   display: flex;
   flex-direction: column;
-  width: 200px;
-  min-width: 200px;
+  width: 232px;
+  min-width: 232px;
   height: 100%;
   /* drawer 玻璃（D-158 §1）：侧栏浮在柔光底上，内侧发丝边代替实线边框 */
   background: linear-gradient(180deg, var(--glass-drawer-a) 0%, var(--glass-drawer-b) 100%);
   box-shadow: inset 0 0 0 0.5px var(--glass-hairline-strong), inset -1px 0 0 0 var(--glass-hairline);
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  padding: 16px 0;
+  padding: 18px 0 16px;
+}
+html.is-mac .sidebar {
+  padding-top: 40px;
 }
 
 /* 深色档侧栏分隔增强：#000 主背景与 #0a0a0a 侧栏的亮度差肉眼几乎为 0，
@@ -422,12 +438,11 @@ body {
 }
 
 .sidebar-item.active {
-  /* 选定框（Lenso 设计稿 .outline-item.on）：中性低强度底 + 500 字重的安静方框；
-     不再用 accent 文字与行尾红点 —— 选中是状态，不是强调/警示。 */
+  /* Apple Sidebar 语义：柔和中性圆角底 + 500 字重 */
   background: var(--accent-muted);
   color: var(--text-primary);
   font-weight: 500;
-  border-radius: 8px;
+  border-radius: var(--radius-8);
 }
 
 /* 选中态改用 Lenso 选定框（中性软底 + 500 字重），行尾红点随旧方案一并退役 */
@@ -498,7 +513,44 @@ body {
   flex: 1;
   height: 100%;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 40px 48px;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.app-main:hover {
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+.app-main::-webkit-scrollbar,
+.jeditor-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.app-main::-webkit-scrollbar-track,
+.jeditor-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.app-main::-webkit-scrollbar-thumb,
+.jeditor-scroll::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: var(--radius-pill);
+}
+.app-main:hover::-webkit-scrollbar-thumb,
+.jeditor-scroll:hover::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+}
+html.is-mac .app-main {
+  padding-top: 48px;
+}
+
+@keyframes jn-view-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .placeholder {
@@ -517,6 +569,7 @@ body {
   max-width: 740px;
   margin: 0 auto;
   gap: 14px;
+  animation: jn-view-in var(--dur-normal) var(--ease);
 }
 
 .editor-loading {
@@ -531,6 +584,19 @@ body {
   align-items: center;
   gap: 16px;
   flex-wrap: wrap;
+}
+
+.editor-date-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.editor-weekday {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--text-tertiary);
 }
 
 .editor-date {
@@ -869,9 +935,15 @@ body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   cursor: text;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.jeditor-scroll:hover {
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 /* Tiptap's ProseMirror root */
@@ -1021,6 +1093,7 @@ body {
   max-width: 740px;
   margin: 0 auto;
   position: relative;
+  animation: jn-view-in var(--dur-normal) var(--ease);
 }
 
 .calendar-header {
@@ -1317,6 +1390,7 @@ body {
   max-width: 740px;
   margin: 0 auto;
   position: relative;
+  animation: jn-view-in var(--dur-normal) var(--ease);
 }
 
 .timeline-view h2 {

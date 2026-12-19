@@ -29,3 +29,19 @@ test("正文采用衬线排版且工具条常态轻声退后", () => {
   assert.match(css, /\.ProseMirror\s*\{[^}]*font-family:\s*var\(--font-serif\);/s);
   assert.match(css, /\.jeditor-toolbar:hover,\s*\.jeditor-toolbar:focus-within\s*\{\s*opacity:\s*1;/);
 });
+
+test("Journal 开启 Overlay 原生无边框顶栏、拖拽权限、平台留白与星期眉标", () => {
+  const conf = read("src-tauri/tauri.conf.json");
+  assert.match(conf, /"titleBarStyle":\s*"Overlay"/);
+  assert.match(conf, /"hiddenTitle":\s*true/);
+  const cap = read("src-tauri/capabilities/default.json");
+  assert.match(cap, /"core:window:allow-start-dragging"/);
+  const main = read("src/main.tsx");
+  assert.match(main, /classList\.add\("is-mac"\)/);
+  const ed = read("src/components/Editor.tsx");
+  assert.match(ed, /className="editor-weekday"/);
+  const css = read("src/styles/global.css");
+  assert.match(css, /width:\s*232px;/);
+  assert.match(css, /html\.is-mac \.sidebar/);
+  assert.match(css, /@keyframes jn-view-in/);
+});
