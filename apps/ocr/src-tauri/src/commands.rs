@@ -633,6 +633,86 @@ pub fn ocr_blocks(state: State<'_, AppState>) -> Result<Vec<serde_json::Value>, 
         .unwrap_or_default())
 }
 
+/// 校对面板里的一行改动。`page` / `index` 就是 `blocks` 的两级下标 —— 前端
+/// 把它展平行列表时用的那个键（`FamilyProofread.flattenBlocks` 的 `"p:i"`）拆回来，
+/// 所以界面与内存里的数据永远指同一行，不靠"第几条文本"猜。
+#[derive(Debug, Deserialize)]
+pub struct LineEdit {
+    pub page: usize,
+    pub index: usize,
+    pub text: String,
+}
+
+/// 把校对改过的行写回内存里那份 Job，返回真正落下的行数。
+///
+/// 三条导出路（TXT／复制、Word、可搜索 PDF）都从 `state.last` 这一份出：改这一处，
+/// 三条同时生效。否则界面说"我改过了"，导出的文件里还是原文 —— 那是最坏的一种
+/// 静默失败。
+///
+/// `words` 一并压成一条：write-searchable 优先用引擎量的逐词框与逐词文字
+/// （writer/src/lib.rs 的 measured 分支），只改行 `text` 的话 PDF 文字层照旧吐原词。
+/// 合成一条整行词组，行框就是它的框——宁可宽度粗一点，也不要把旧词留在新句子里。
+#[tauri::command]
+pub fn ocr_apply_edits(state: State<'_, AppState>, edits: Vec<LineEdit>) -> Result<usize, String> {
+    let mut guard = state.last.lock().map_err(|e| e.to_string())?;
+    let job = guard
+        .as_mut()
+        .ok_or_else(|| "还没有转换完成的文档。".to_string())?;
+    let mut dirty: Vec<usize> = Vec::new();
+
+    for e in edits {
+        let hit = {
+            let lines = match job.blocks.get_mut(e.page) {
+                Some(serde_json::Value::Array(lines)) if e.index < lines.len() => lines,
+                // 越界 = 这一行已经不在（重跑过识别）。丢掉这条，比把它塞进
+                // 另一页的同一序号诚实。
+                _ => continue,
+            };
+            let Some(line) = lines[e.index].as_object_mut() else {
+                continue;
+            };
+            let quad = line.get("box").cloned().unwrap_or(serde_json::Value::Null);
+            line.insert("text".into(), serde_json::Value::String(e.text.clone()));
+            line.insert(
+                "words".into(),
+                serde_json::json!([{ "text": e.text.clone(), "box": quad }]),
+            );
+            true
+        }; // 可变借用到此结束，下面才轮得到 line_boxes 与 page_text
+        if !hit {
+            continue;
+        }
+        if let Some(boxed) = job
+            .line_boxes
+            .get_mut(e.page)
+            .and_then(|page| page.get_mut(e.index))
+        {
+            boxed.text = e.text;
+        }
+        if !dirty.contains(&e.page) {
+            dirty.push(e.page);
+        }
+    }
+
+    // page_text 是 TXT 与「复制全文」的源，按行序重建；没被改过的页一个字都不动
+    //（原生文字层的页根本不在校对列表里，重建会把文档自带的文字换成识别草稿）。
+    for p in dirty.iter() {
+        let joined = match job.blocks.get(*p) {
+            Some(serde_json::Value::Array(lines)) => lines
+                .iter()
+                .filter_map(|l| l.get("text").and_then(serde_json::Value::as_str))
+                .collect::<Vec<_>>()
+                .join("\n"),
+            _ => continue,
+        };
+        if let Some(text) = job.page_text.get_mut(*p) {
+            *text = joined;
+        }
+    }
+
+    Ok(dirty.len())
+}
+
 /// 空态「Try a sample」：把内置示例图写到缓存目录并返回路径。
 #[tauri::command]
 pub fn sample_image(app: tauri::AppHandle) -> Result<String, String> {

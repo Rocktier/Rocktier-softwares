@@ -331,6 +331,7 @@ fn main() {
             commands::sample_image,
             commands::ocr_process,
             commands::ocr_blocks,
+            commands::ocr_apply_edits,
             commands::ocr_preprocess_preview,
             commands::ocr_source_image,
             commands::ocr_export_pdf,

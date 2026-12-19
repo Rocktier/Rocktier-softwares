@@ -304,7 +304,26 @@
     .proofread-lines li[data-tier="fair"] { border-color: var(--warning); }
     .proofread-lines li[data-tier="low"] { border-color: var(--red); }
     .proofread-lines li[aria-current="true"] { background: var(--accent-muted, rgba(10,132,255,.12)); color: var(--text-primary); }
-    .proofread-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    /* 校对行现在就地可改：<input> 平时长得像正文，聚焦才浮出框——
+       满屏输入框会把「读」的成本加回来。 */
+    .proofread-input {
+      flex: 1; min-width: 0; font: inherit; color: inherit;
+      background: none; border: 1px solid transparent;
+      border-radius: var(--radius-sm, 6px); padding: 2px 4px; margin: -2px -4px;
+      transition: border-color var(--dur-state) var(--ease), background-color var(--dur-state) var(--ease);
+    }
+    .proofread-input:hover { border-color: var(--border-hover, var(--border)); }
+    .proofread-input:focus {
+      outline: none; border-color: var(--accent);
+      background: var(--bg-input, rgba(0, 0, 0, .15));
+    }
+    .proofread-lines li[data-edited] { color: var(--text-primary); }
+    .proofread-lines li[data-edited] .proofread-tier { color: var(--accent); }
+    .proofread-edited {
+      font-size: 12px; color: var(--accent);
+      font-variant-numeric: tabular-nums; flex: none;
+    }
+    .proofread-edited[hidden] { display: none; }
     .proofread-tier { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-tertiary); }
     .proofread-lines li[data-tier="low"] .proofread-tier { color: var(--red); }
     .log-wrap { width: 100%; max-width: 680px; font-size: 12px; color: var(--text-tertiary); }
@@ -784,6 +803,9 @@
         <div class="proofread-head">
           <h2 id="proofread-title" data-i18n="proofread">Proofread</h2>
           <span id="proofread-note" class="proofread-note"></span>
+          <!-- 改过几行是导出前唯一的凭据：改动只在导出那一刻才落到后端，
+               这里得让用户看得见「还有没交出去的编辑」。 -->
+          <span id="proofread-edited" class="proofread-edited" hidden></span>
         </div>
         <p class="result-note" id="proofread-hint"></p>
         <div class="proofread-body">

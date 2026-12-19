@@ -27,6 +27,9 @@ let lampSettleTimer = null;
 /* 图文校对的行列表与当前选中行。数据来自 ocr_blocks，不是重新识别。 */
 let proofLines = [];
 let proofSelected = null;
+// 校对面板里改过、还没写回后端的行：key = "页:行"，value = 新文本。
+// 攒着不立刻发：导出前一次 flush，中途反悔还能接着改。
+const proofEdits = new Map();
 
 // phase: idle（未选文件）| ready（已选）| running | done | cancelled | failed
 const ui = { phase: "idle", page: 0, total: 0, error: "" };
@@ -144,7 +147,7 @@ function render() {
   // 语言切换后校对的说明与「待查」徽标也要跟着重渲染；
   // 只有已经展开过的面板才动，没结果时保持隐藏。
   if (!el("proofread").hidden) {
-    el("proofread-hint").textContent = t("proofreadHint");
+    el("proofread-hint").textContent = `${t("proofreadHint")} ${t("proofreadEditHint")}`;
     renderProofread();
   }
 
@@ -236,13 +239,14 @@ async function loadProofread() {
   section.hidden = true;
   proofLines = [];
   proofSelected = null;
+  proofEdits.clear();
   if (!job) return;
   try {
     const pages = await invoke("ocr_blocks");
     proofLines = globalThis.FamilyProofread.flattenBlocks(pages);
     if (!proofLines.length) return;
     section.hidden = false;
-    el("proofread-hint").textContent = t("proofreadHint");
+    el("proofread-hint").textContent = `${t("proofreadHint")} ${t("proofreadEditHint")}`;
     const note = `${proofLines.length} ${t("proofreadLines")}`;
     const stage = el("proofread-stage");
     if (job.kind === "image" && inputPath) {
@@ -275,21 +279,67 @@ function renderProofread() {
     li.dataset.tier = line.tier;
     li.dataset.key = line.key;
     li.setAttribute("aria-current", String(proofSelected === line.key));
-    const text = document.createElement("span");
-    text.className = "proofread-text";
-    text.textContent = line.text;
+    if (proofEdits.has(line.key)) li.dataset.edited = "1";
+    // 就地改一行是这款工具欠的那一步：识别错一个字不该整篇重跑。
+    // 用 <input> 而不是 contenteditable —— 单行、粘不进富文本、系统撤销原生可用。
+    const text = document.createElement("input");
+    text.className = "proofread-input";
+    text.type = "text";
+    text.value = proofEdits.has(line.key) ? proofEdits.get(line.key) : line.text;
+    text.setAttribute("aria-label", t("proofreadEditAria"));
+    text.addEventListener("focus", () => selectProofLine(line.key));
+    text.addEventListener("input", () => {
+      const v = text.value;
+      if (v === line.text) proofEdits.delete(line.key);
+      else proofEdits.set(line.key, v);
+      if (proofEdits.has(line.key)) li.dataset.edited = "1";
+      else delete li.dataset.edited;
+      markProofEdited();
+    });
     const pct = Math.round(line.score * 100);
     const badge = document.createElement("span");
     badge.className = "proofread-tier";
     badge.textContent = line.tier === "good" ? `${pct}%` : `${t("proofreadCheck")} ${pct}%`;
     li.append(text, badge);
-    li.addEventListener("click", () => {
-      proofSelected = line.key;
-      renderProofread();
-    });
+    // 点行的任意处都能定位；输入框自己那一下由 focus 接管。
+    li.addEventListener("click", () => selectProofLine(line.key));
     ul.appendChild(li);
   }
+  markProofEdited();
   updateProofBox();
+}
+
+/* 选行只翻标记，不重建列表：重建会把正在输入的那一格连光标一起换掉。 */
+function selectProofLine(key) {
+  if (proofSelected === key) return;
+  proofSelected = key;
+  for (const node of el("proofread-lines").children) {
+    node.setAttribute("aria-current", String(node.dataset.key === key));
+  }
+  updateProofBox();
+}
+
+function markProofEdited() {
+  const box = el("proofread-edited");
+  if (!box) return;
+  box.hidden = proofEdits.size === 0;
+  if (proofEdits.size) box.textContent = t("proofreadEdited", { n: proofEdits.size });
+}
+
+/* 导出前把改动落到后端那份 Job：TXT／Word／可搜索 PDF 全从它出，写一次三条路
+   同时生效。写失败就中止导出 —— 交付一个「你以为改过」的原件比不交付更糟。 */
+async function flushProofEdits() {
+  if (proofEdits.size === 0) return 0;
+  const edits = [...proofEdits.entries()].map(([key, text]) => {
+    const [page, index] = key.split(":").map(Number);
+    return { page, index, text };
+  });
+  const applied = await invoke("ocr_apply_edits", { edits });
+  proofEdits.clear();
+  for (const node of el("proofread-lines").children) delete node.dataset.edited;
+  markProofEdited();
+  if (applied) log(t("proofApplied", { n: applied }));
+  return applied;
 }
 
 function updateProofBox() {
@@ -612,6 +662,8 @@ el("go").addEventListener("click", async () => {
   lastRunMs = null;
   proofLines = [];
   proofSelected = null;
+  proofEdits.clear();
+  markProofEdited();
   el("proofread").hidden = true;
   ui.phase = "running";
   ui.page = 0;
@@ -644,6 +696,21 @@ el("go").addEventListener("click", async () => {
   render();
 });
 
+/* 导出与剪贴板共用的一道闸：先把校对改动落到后端，落不下去就别交件。
+   返回 false 表示已经报过状态，调用方直接 return。 */
+async function applyProofEditsOrAbort() {
+  if (proofEdits.size === 0) return true;
+  try {
+    await flushProofEdits();
+    return true;
+  } catch (err) {
+    const msg = errMsg(err);
+    log(t("proofApplyFailed") + msg);
+    el("status").textContent = t("failed") + msg;
+    return false;
+  }
+}
+
 // 复制到剪贴板必须走原生插件：webview 跑在 tauri:// 源上，
 // 既不是安全上下文（navigator.clipboard 被拒），execCommand 也被拒。
 async function copyToClipboard(text) {
@@ -666,6 +733,7 @@ el("docx").addEventListener("click", async () => {
     return;
   }
   if (!out) return;
+  if (!(await applyProofEditsOrAbort())) return;
   try {
     const r = await invoke("ocr_export_docx", { output: out });
     outPath = out;
@@ -692,6 +760,7 @@ el("txt").addEventListener("click", async () => {
     return;
   }
   if (!out) return;
+  if (!(await applyProofEditsOrAbort())) return;
   log(t('startLog') + baseName(inputPath));
   try {
     const s = await invoke("ocr_export_txt", { output: out });
@@ -709,6 +778,7 @@ el("txt").addEventListener("click", async () => {
 // 复制全文：同一份文本进剪贴板。
 el("copy").addEventListener("click", async () => {
   if (!job || running) return;
+  if (!(await applyProofEditsOrAbort())) return;
   try {
     const s = await invoke("ocr_export_txt", {});
     await copyToClipboard(s.text);
@@ -754,6 +824,7 @@ el("pdf").addEventListener("click", async () => {
     return;
   }
   if (!out) return;
+  if (!(await applyProofEditsOrAbort())) return;
   try {
     const r = await invoke("ocr_export_pdf", { output: out });
     outPath = out;
