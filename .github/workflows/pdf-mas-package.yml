@@ -22,8 +22,12 @@ concurrency:
 jobs:
   pdf-pack:
     name: Build MAS-channel universal .app
-    # macos-latest（arm64）容量紧张且出现过运行中被回收的情况，改用 Intel 池
-    runs-on: macos-15-intel
+    # Intel 池曾为躲 arm64 排队回收而用过，实测**不可用**：`brew install qpdf`、
+    # Go 侧车与 `fetch-pdfium.mjs` 都按构建机 arch 取物，Intel 机只会产出 x86_64-thin
+    # 的 libpdfium/qpdf/sign-engine（1.3.8 包实测：主程序 universal，全部原生依赖
+    # 仅 x86_64）——MAS 要求 Apple Silicon 原生，且 arm64 片在 M 系机器上直接起不来。
+    # 排队被回收时重新 dispatch 即可，正确性优先。
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
