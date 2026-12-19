@@ -1,0 +1,31 @@
+// Write 沉静写作台排版契约（对标 iA Writer / Ulysses）。
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const APP = join(here, "..");
+const read = (p) => readFileSync(join(APP, p), "utf8");
+
+test("三视图统一为 720px 黄金稿纸栏", () => {
+  const appCss = read("src/styles/app.css");
+  const mdCss = read("src/styles/markdown.css");
+  assert.match(appCss, /\.editor-scroll > \.cm-root\s*\{[^}]*max-width:\s*720px;/s);
+  assert.match(appCss, /\.rich-editor\s*\{[^}]*max-width:\s*720px;/s);
+  assert.match(mdCss, /\.md-viewer\s*\{[^}]*max-width:\s*720px;/s);
+});
+
+test("富文本正文改用左对齐避免英文白河，工具条与状态条常态轻声退后", () => {
+  const appCss = read("src/styles/app.css");
+  assert.match(appCss, /\.rich-editor p\s*\{[^}]*text-align:\s*start;/s);
+  assert.doesNotMatch(appCss, /\.rich-editor p\s*\{[^}]*text-align:\s*justify;/s);
+  assert.match(appCss, /\.rt-toolbar:hover,\s*\.rt-toolbar:focus-within\s*\{\s*opacity:\s*1;/);
+  assert.match(appCss, /\.status-bar:hover,\s*\.status-bar:focus-within\s*\{\s*opacity:\s*1;/);
+});
+
+test("源码编辑器底部留足 42vh 呼吸空间", () => {
+  const editor = read("src/components/Editor.tsx");
+  assert.match(editor, /padding:\s*"68px 48px 42vh"/);
+});

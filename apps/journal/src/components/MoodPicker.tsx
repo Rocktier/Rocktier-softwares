@@ -21,6 +21,7 @@ export default function MoodPicker({ selected, onSelect }: Props) {
         <button
           key={m.key}
           className={`mood-btn ${selected === m.key ? "active" : ""}`}
+          aria-pressed={selected === m.key}
           onClick={() => onSelect(selected === m.key ? null : m.key)}
           title={t("mood." + m.key)}
         >

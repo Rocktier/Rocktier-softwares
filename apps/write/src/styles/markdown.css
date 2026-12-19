@@ -5,14 +5,14 @@
 
 .md-viewer {
   font-family: var(--font-serif);
-  font-size: 16px;
-  /* 1.9 而不是常见的 1.6-1.7：正文是中文长文，CJK 字面高、需要更多行距 */
-  line-height: 1.9;
+  font-size: 17px;
+  /* 1.88 宽松行距：兼顾英文长文与 CJK 字面高度 */
+  line-height: 1.88;
   color: var(--text-primary);
-  /* 2026-12-15：65ch 在 1920 宽窗实测正文过窄，放宽阅读栏。 */
-  max-width: 920px;
+  /* 与编辑态统一为 720px 黄金稿纸栏，切换视图不重排视线 */
+  max-width: 720px;
   margin: 0 auto;
-  padding: 48px 52px 120px;
+  padding: 56px 52px 140px;
   word-wrap: break-word;
 }
 

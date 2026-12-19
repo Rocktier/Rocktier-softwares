@@ -81,7 +81,7 @@ const rocktierKeymap = keymap.of([
 const rocktierTheme = EditorView.theme({
   "&": {
     height: "100%",
-    fontSize: "15px",
+    fontSize: "15.5px",
     fontFamily: "var(--font-mono)",
     color: "var(--text-primary)",
     backgroundColor: "transparent",
@@ -90,9 +90,9 @@ const rocktierTheme = EditorView.theme({
   ".cm-content": {
     // 居中不在这一层做：cm-content 是 CM 弹性布局的一部分，宽度约束会被
     // flex-grow 吃掉；居中在宿主 .cm-root 上做（见 app.css）。
-    // padding-top 56px clears the floating Edit/Preview switch (~38px tall at top:10px)
-    padding: "56px 48px 96px",
-    lineHeight: "1.8",
+    // 顶部留白避开悬浮视图切换，底部 42vh 让文末行始终落在视口中段（同 iA Writer）。
+    padding: "68px 48px 42vh",
+    lineHeight: "1.85",
     whiteSpace: "pre-wrap",
     wordWrap: "break-word",
     tabSize: "4",

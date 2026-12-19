@@ -729,8 +729,9 @@ html.is-mac .topbar {
 /* 编辑与预览共用同一条居中阅读栏：同一份稿子，不该有两种边距。
    居中放在宿主层——cm-content 受 CM 弹性布局支配，约束会被吃掉。 */
 .editor-scroll > .cm-root {
-  /* 2026-12-15：随窗口放宽（原 65ch 在 1920 宽窗正文仅 542px），与预览同一节奏。 */
-  max-width: clamp(680px, 68%, 1320px);
+  /* 黄金阅读栏（对齐 iA Writer / Ulysses）：过宽会导致宽屏单行 120+ 字符，打断沉浸感。 */
+  max-width: 720px;
+  width: 100%;
   margin: 0 auto;
 }
 
@@ -790,13 +791,20 @@ html.is-mac .topbar {
   align-items: center;
   gap: 2px;
   flex: none;
-  padding: 4px 12px;
-  border-bottom: 1px solid var(--line);
-  background: var(--desk);
+  padding: 5px 14px;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  /* 沉静模式：工具栏常态退居背景，悬停或键盘聚焦时柔和浮现，让纸面始终占主角。 */
+  opacity: 0.62;
+  transition: opacity var(--dur-normal) var(--ease);
   /* 窄面板时横向滚动而不是换行：换行会把正文往下顶，编辑时视线一直在跳。
      overflow-x 让它可横向滚，但隐藏滚动条以免多一条视觉噪音。 */
   overflow-x: auto;
   scrollbar-width: none;
+}
+.rt-toolbar:hover,
+.rt-toolbar:focus-within {
+  opacity: 1;
 }
 .rt-toolbar::-webkit-scrollbar { height: 0; }
 
@@ -1020,27 +1028,27 @@ html.is-mac .topbar {
 .rich-editor {
   flex: 1;
   overflow-y: auto;
-  padding: 40px 56px 40vh; /* 底部留白：滚到文末时最后一行能到视口中部，
-                              否则光标贴着下边缘 —— 与源码视图同款体验 */
-  font-family: var(--font);
-  font-size: var(--fs-md);
-  line-height: 1.7;
+  padding: 56px 52px 42vh; /* 顶部留出纸面呼吸感，底部留白让文末行始终落在视口中段 */
+  scroll-padding-block: 72px;
+  font-family: var(--font-serif);
+  font-size: 17.5px;
+  line-height: 1.88;
   color: var(--text-primary);
-  /* 宽度上限：与 Preview 的正文栏同宽，两视图切换时行不会突然重排 */
-  max-width: clamp(680px, 68%, 1320px);
+  /* 黄金阅读栏：与源码 / 预览三视图同宽（720px），切换时不重排视线 */
+  max-width: 720px;
   margin: 0 auto;
   width: 100%;
   min-height: 100%;
 }
 
-/* 稿纸正文（设计稿 .sheet）：衬线、1.9 行距、两端对齐。不引入新字体文件，
-   沿用 tokens.css 的 --font-serif 家族衬线栈（预览视图早已同源）。 */
+/* 稿纸正文：衬线、宽松行距、左对齐避免英文无连字符时出现刺眼白河。 */
 .rich-editor p {
-  margin: 0 0 0.85em;
+  margin: 0 0 0.95em;
   font-family: var(--font-serif);
-  font-size: 17px;
-  line-height: 1.9;
-  text-align: justify;
+  font-size: 17.5px;
+  line-height: 1.88;
+  letter-spacing: 0.004em;
+  text-align: start;
 }
 
 /* 编辑区本体是 contenteditable（Tiptap 把 attributes.class 挂在 ProseMirror
@@ -1061,9 +1069,10 @@ html.is-mac .topbar {
 .rich-editor h2,
 .rich-editor h3,
 .rich-editor h4 {
-  margin: 1.4em 0 0.5em;
-  line-height: 1.25;
-  font-weight: 550;
+  margin: 1.65em 0 0.55em;
+  line-height: 1.28;
+  font-weight: 560;
+  letter-spacing: -0.02em;
   color: var(--text-primary);
   /* 稿纸标题也走衬线（设计稿 .sheet h1） */
   font-family: var(--font-serif);
@@ -1085,10 +1094,11 @@ html.is-mac .topbar {
 }
 
 .rich-editor blockquote {
-  margin: 0 0 0.85em;
-  padding-left: 1em;
+  margin: 1.2em 0;
+  padding: 0.15em 0 0.15em 1.25em;
   border-left: 2px solid var(--border-strong);
   color: var(--text-secondary);
+  font-style: italic;
 }
 
 .rich-editor code {
@@ -1493,6 +1503,12 @@ html.is-mac .topbar {
   gap: 8px;
   flex-shrink: 0;
   user-select: none;
+  opacity: 0.78;
+  transition: opacity var(--dur-normal) var(--ease);
+}
+.status-bar:hover,
+.status-bar:focus-within {
+  opacity: 1;
 }
 
 .status-bar .sep {
@@ -1679,6 +1695,7 @@ html.is-mac .topbar {
 .cm-host .cm-scroller {
   overflow-y: auto !important;
   overflow-x: hidden !important;
+  scroll-padding-block: 72px;
 }
 
 /* Placeholder: CM uses .cm-placeholder attribute on content */
