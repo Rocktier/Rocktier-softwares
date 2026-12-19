@@ -47,9 +47,15 @@ test("压缩对话框透传底层错误，不吞成单一失败文案", () => {
   const dialog = read("src/components/CompressDialog.tsx");
   assert.match(
     dialog,
-    /onRun: \(profile: CompressProfile, output: string\) => Promise<string \| null>/,
-    "onRun 必须返回底层错误字符串",
+    /onRun: \(profile: CompressProfile, output: string\) => Promise<CompressRunResult>/,
+    "onRun 必须把底层错误原文带回来（CompressRunResult.error），失败与产物分开",
   );
-  assert.match(dialog, /failure === null/, "成功判定必须与错误原文区分");
-  assert.match(dialog, /setError\(failure \|\| t\('compress\.failed'\)\)/);
+  // 成功判定不能是「返回了点什么」：错误分支先走，产物分支只在 error 为空时生效。
+  assert.match(dialog, /if \(failure\) \{/, "失败分支必须先判");
+  assert.match(dialog, /setError\(failure\)/, "错误原文必须直接上屏");
+  assert.match(
+    read("src/App.tsx"),
+    /return \{ error: raw \}/,
+    "App 侧必须把 localizeError 的结果交回去，而不是笼统文案",
+  );
 });

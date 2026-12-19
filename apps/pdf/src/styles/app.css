@@ -1845,6 +1845,42 @@ html[data-scrolling='1'] .toolstrip.tool-dock:not(:focus-within) {
   min-width: 0;
 }
 
+/* 生成新文件后的收尾条（压缩 / 合并 / 拆分共用）。
+   它是这一轮操作的**结论**，所以要像一个结果，而不像又一行提示：
+   实底边框把数字圈起来，接力按钮直接跟在数字后面，不必回头找工具栏。 */
+.result-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+}
+
+.result-sizes {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 6px;
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+/* 变小是用户想要的方向，用成功色；变大必须换个语气，不能一律报「节省」。 */
+.result-delta {
+  color: var(--success);
+}
+
+.result-delta.is-up {
+  color: var(--warning);
+}
+
+.result-count {
+  color: var(--text-tertiary);
+}
+
 .cert-radio-list {
   display: flex;
   flex-direction: column;

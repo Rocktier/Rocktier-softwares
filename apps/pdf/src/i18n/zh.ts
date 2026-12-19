@@ -98,6 +98,14 @@ export const zh: Strings = {
     close: '关闭面板',
   },
 
+  /* 生成新文件之后的收尾条（压缩 / 合并 / 拆分共用）。 */
+  result: {
+    /** 只在产物多于一个文件时出现，所以永远是复数。 */
+    files: '{count} 个文件',
+    relay: '在当前窗口打开结果继续编辑',
+    done: '完成',
+  },
+
   status: {
     ready: '就绪',
     working: '处理中',
@@ -163,6 +171,8 @@ export const zh: Strings = {
     scope: '把 {count} 页拆成独立文件',
     parts: '将生成 {count} 个文件',
     noPreview: '范围还没写对，先不画切线',
+    /* 拆出来是一堆文件，按钮要说清打开的是哪一个。 */
+    openFirst: '在这里打开第 1 个文件',
   },
 
   zoom: {

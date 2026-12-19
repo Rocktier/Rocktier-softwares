@@ -5,7 +5,7 @@ import { DropZone } from './components/DropZone';
 import { FindBar } from './components/FindBar';
 import { FormDialog } from './components/FormDialog';
 import { Inspector } from './components/Inspector';
-import { MergeDialog } from './components/MergeDialog';
+import { MergeDialog, type MergeRunResult } from './components/MergeDialog';
 import { NoteDialog } from './components/NoteDialog';
 import { PageViewer } from './components/PageViewer';
 import { PasswordDialog } from './components/PasswordDialog';
@@ -13,7 +13,7 @@ import { Modal } from './components/Modal';
 import { RedactBar } from './components/RedactBar';
 import { RedactDialog } from './components/RedactDialog';
 import { SecurityDialog } from './components/SecurityDialog';
-import { CompressDialog } from './components/CompressDialog';
+import { CompressDialog, type CompressRunResult } from './components/CompressDialog';
 import { CropPanel } from './components/CropPanel';
 import { MetadataDialog } from './components/MetadataDialog';
 import { MarkdownDialog } from './components/MarkdownDialog';
@@ -1109,21 +1109,37 @@ export function App() {
    * 与加密/解密一致。
    */
   const runCompress = useCallback(
-    async (profile: 'web' | 'balanced' | 'archive', output: string): Promise<string | null> => {
-      if (!doc) return t('compress.failed');
+    async (
+      profile: 'web' | 'balanced' | 'archive',
+      output: string,
+    ): Promise<CompressRunResult> => {
+      if (!doc) return { error: t('compress.failed') };
       try {
         const res = await compressDocument(doc.path, output, profile);
         notify(t('toast.compressed', { name: fileStem(res.path) + '.pdf' }));
-        return null;
+        return { error: null, result: res };
       } catch (e) {
         // 对话框要显示底层真实原因（qpdf 缺失、退出码、写入失败……），
         // 只给一句「压缩失败」会让用户和排查都无路可走。
         const raw = localizeError(String(e), t);
         notify(raw);
-        return raw;
+        return { error: raw };
       }
     },
     [doc, notify, t],
+  );
+
+  /**
+   * ④ 的接力：把刚生成的结果装进当前窗口。走 `requestOpen` 而不是直接开——
+   * 当前文档可能有未保存修改，那条守卫不能被绕过。
+   */
+  const openResultHere = useCallback(
+    (path: string) => {
+      setDialog(null);
+      setPreview(null);
+      requestOpen(path);
+    },
+    [requestOpen],
   );
 
   return (
@@ -1261,13 +1277,15 @@ export function App() {
           ) : dialog === 'split' && doc ? (
             <SplitPanel
               pageCount={doc.pageCount}
+              sourceBytes={doc.fileSize}
               onClose={() => setDialog(null)}
               onRun={async (outputDir, mode) => {
-                const paths = await pdf.split(outputDir, mode);
+                const results = await pdf.split(outputDir, mode);
                 // 拆分同理：一次可能掉出几十个文件，用户要的是「出了几个」。
-                if (paths.length > 0) notify(t('toast.splitDone', { count: paths.length }));
-                return paths;
+                if (results.length > 0) notify(t('toast.splitDone', { count: results.length }));
+                return results;
               }}
+              onOpenResult={openResultHere}
               onPreview={setPreview}
             />
           ) : (
@@ -1337,13 +1355,15 @@ export function App() {
       {dialog === 'merge' ? (
         <MergeDialog
           onClose={() => setDialog(null)}
-          onRun={async (paths, outputPath) => {
-            const path = await pdf.merge(paths, outputPath);
+          onRun={async (paths, outputPath): Promise<MergeRunResult> => {
+            const result = await pdf.merge(paths, outputPath);
+            if (!result) return { error: t('merge.failed') };
             // R3：合并是「多文件进、单文件出」，对话框关掉之后屏幕上就只剩
             // 一个新文件。不给一句带数量的结果，用户没法确认 12 个都进去了。
-            if (path) notify(t('toast.merged', { count: paths.length, name: fileStem(path) + '.pdf' }));
-            return path;
+            notify(t('toast.merged', { count: paths.length, name: fileStem(result.path) + '.pdf' }));
+            return { error: null, result };
           }}
+          onOpenResult={openResultHere}
         />
       ) : null}
       {dialog === 'security' && doc ? (
@@ -1361,8 +1381,10 @@ export function App() {
         <CompressDialog
           defaultName={fileStem(doc.path) + '-compressed.pdf'}
           sourcePath={doc.path}
+          sourceBytes={doc.fileSize}
           onClose={() => setDialog(null)}
           onRun={runCompress}
+          onOpenResult={openResultHere}
         />
       ) : null}
       {dialog === 'markdown' && doc ? (

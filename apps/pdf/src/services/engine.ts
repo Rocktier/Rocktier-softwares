@@ -11,6 +11,7 @@ import type {
   ExtractSummary,
   FlattenOutcome,
   MarkdownConversion,
+  MergeResult,
   FormFieldInfo,
   MarkupKind,
   MarkupRect,
@@ -67,8 +68,8 @@ export async function extractPages(indices: number[], outputPath: string): Promi
   return invoke<PathResult>('extract_pages', { indices, outputPath });
 }
 
-export async function mergeDocuments(paths: string[], outputPath: string): Promise<PathResult> {
-  return invoke<PathResult>('merge_documents', { paths, outputPath });
+export async function mergeDocuments(paths: string[], outputPath: string): Promise<MergeResult> {
+  return invoke<MergeResult>('merge_documents', { paths, outputPath });
 }
 
 export async function splitDocument(outputDir: string, mode: SplitMode): Promise<PathResult[]> {
@@ -489,14 +490,6 @@ export async function pickImages(): Promise<string[]> {
 }
 
 /* ── Helpers ────────────────────────────────────────────────────── */
-
-export function formatBytes(bytes: number): string {
-  if (!bytes) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB'];
-  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-  const value = bytes / Math.pow(1024, i);
-  return `${value.toFixed(value >= 100 || i === 0 ? 0 : 1)} ${units[i]}`;
-}
 
 /** `C:\docs\Report.pdf` → `Report`. Uses the last separator, so it works on
  *  both Windows and POSIX paths as they arrive from the native dialogs. */

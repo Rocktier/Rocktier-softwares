@@ -1,36 +1,58 @@
 import { useEffect, useState } from 'react';
 import { useT } from '../i18n';
 import { onCompressProgress, pickSavePath, type CompressProgress } from '../services/engine';
+import type { PathResult } from '../types';
+import { ResultSummary } from './ResultSummary';
 import { Modal } from './Modal';
 
 export type CompressProfile = 'web' | 'balanced' | 'archive';
 
 const PROFILE_IDS: CompressProfile[] = ['web', 'balanced', 'archive'];
 
+/** 压缩的两种结局分开给：错误原文要能在对话框里看见，产物字节数要能拿来对比。 */
+export interface CompressRunResult {
+  /** 成功为 null；失败是底层错误原文（不能用笼统文案把它吞掉）。 */
+  error: string | null;
+  result?: PathResult;
+}
+
 interface CompressDialogProps {
   defaultName: string;
   sourcePath?: string;
+  /** 原件体积，压缩前后对比的基线。 */
+  sourceBytes: number;
   onClose: () => void;
-  /** 成功返回 null；失败返回底层错误原文（不能用笼统文案把它吞掉）。 */
-  onRun: (profile: CompressProfile, output: string) => Promise<string | null>;
+  onRun: (profile: CompressProfile, output: string) => Promise<CompressRunResult>;
+  /** 把压缩结果装进当前窗口继续编辑。 */
+  onOpenResult: (path: string) => void;
 }
 
 /**
  * 压缩到一份副本。输出路径由用户先选并展示出来——压缩是有损操作，用户应当
  * 清楚自己将得到哪个新文件，而不是事后怀疑原件有没有被动过。
+ * 跑完也不自动关窗：省了多少、以及「打开结果继续编辑」都留在这个面板里，
+ * 关窗等于把这一趟的结论扔了。
  *
  * 进度分两段，因为两段的可观测程度不同：
  * - qpdf 结构优化：它不输出任何进度，所以这一段只能是**不定**进度条；
  * - 图像重压：这段是我们的循环，知道总数，所以给**确定**进度与 "已完成/总数"。
  * 不去合成一个跨两段的百分比 —— 那需要编数字。
  */
-export function CompressDialog({ defaultName, sourcePath, onClose, onRun }: CompressDialogProps) {
+export function CompressDialog({
+  defaultName,
+  sourcePath,
+  sourceBytes,
+  onClose,
+  onRun,
+  onOpenResult,
+}: CompressDialogProps) {
   const t = useT();
   const [profile, setProfile] = useState<CompressProfile>('balanced');
   const [output, setOutput] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<CompressProgress | null>(null);
+  const [finished, setFinished] = useState<PathResult | null>(null);
 
   // 只在对话框存活期间监听；关闭即解绑（与 App.tsx 订阅菜单事件同一写法，
   // 包括"卸载后才拿到 unlisten"的那一步）。
@@ -49,7 +71,11 @@ export function CompressDialog({ defaultName, sourcePath, onClose, onRun }: Comp
 
   const chooseOutput = async () => {
     const path = await pickSavePath(defaultName, sourcePath);
-    if (path) setOutput(path);
+    // 换了输出位置，上一次的结果数字就与当前配置无关了。
+    if (path) {
+      setOutput(path);
+      setFinished(null);
+    }
   };
 
   const run = async () => {
@@ -60,11 +86,17 @@ export function CompressDialog({ defaultName, sourcePath, onClose, onRun }: Comp
     setBusy(true);
     setError(null);
     setProgress(null);
-    const failure = await onRun(profile, output);
+    const { error: failure, result } = await onRun(profile, output);
     setBusy(false);
     setProgress(null);
-    if (failure === null) onClose();
-    else setError(failure || t('compress.failed'));
+    if (failure) {
+      // 失败时显示底层真实原因。只说「压缩失败」会让用户和排查都无路可走。
+      setError(failure);
+    } else if (result) {
+      setFinished(result);
+    } else {
+      setError(t('compress.failed'));
+    }
   };
 
   const total = progress?.total ?? 0;
@@ -85,11 +117,18 @@ export function CompressDialog({ defaultName, sourcePath, onClose, onRun }: Comp
       footer={
         <>
           <button type="button" className="btn" onClick={requestClose} disabled={busy}>
-            {t('compress.cancel')}
+            {finished ? t('result.done') : t('compress.cancel')}
           </button>
-          <button type="button" className="btn btn-primary" onClick={() => void run()} disabled={busy || !output}>
-            {busy ? t('compress.busy') : t('compress.run')}
-          </button>
+          {finished ? null : (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => void run()}
+              disabled={busy || !output}
+            >
+              {busy ? t('compress.busy') : t('compress.run')}
+            </button>
+          )}
         </>
       }
     >
@@ -100,7 +139,10 @@ export function CompressDialog({ defaultName, sourcePath, onClose, onRun }: Comp
               type="radio"
               name="compress-profile"
               checked={profile === id}
-              onChange={() => setProfile(id)}
+              onChange={() => {
+                setProfile(id);
+                setFinished(null);
+              }}
               disabled={busy}
             />
             <span>
@@ -118,6 +160,15 @@ export function CompressDialog({ defaultName, sourcePath, onClose, onRun }: Comp
         </button>
         {output ? <code>{output}</code> : <small>{t('compress.noDestination')}</small>}
       </div>
+
+      {/* 压缩成功后不自动关窗：结论（省了多少）和下一步（接着编辑）都在这条上。 */}
+      {finished ? (
+        <ResultSummary
+          before={sourceBytes}
+          after={finished.size}
+          onOpen={() => onOpenResult(finished.path)}
+        />
+      ) : null}
 
       {busy ? (
         <div className="field" aria-live="polite">

@@ -97,6 +97,14 @@ export const en = {
     close: 'Close panel',
   },
 
+  /* 生成新文件之后的收尾条（压缩 / 合并 / 拆分共用）。 */
+  result: {
+    /** Only shown when there is more than one file, so it stays plural. */
+    files: '{count} files',
+    relay: 'Open result here and keep editing',
+    done: 'Done',
+  },
+
   status: {
     ready: 'Ready',
     working: 'Working',
@@ -162,6 +170,8 @@ export const en = {
     scope: 'Cutting {count} pages into separate files',
     parts: '{count} files will be created',
     noPreview: 'Range not understood yet — no cut lines drawn',
+    /* Many files come out of a split, so the button names which one it opens. */
+    openFirst: 'Open the first file here',
   },
 
   zoom: {

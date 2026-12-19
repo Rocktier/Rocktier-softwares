@@ -1,5 +1,5 @@
 import { useT } from '../i18n';
-import { formatBytes } from '../services/engine';
+import { formatBytes } from '../utils';
 import type { DocumentInfo } from '../types';
 import {
   IconCompress,

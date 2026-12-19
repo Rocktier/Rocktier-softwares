@@ -137,3 +137,41 @@ export function clearStoredRecent(): void {
     /* 同上 */
   }
 }
+
+/**
+ * 字节数 → 人类可读（1024 进制）。数值 ≥100 或单位是 B 时不留小数：
+ * `1023 KB` 比 `1023.0 KB` 干净，`1.5 MB` 比 `1 MB` 有用。
+ */
+export function formatBytes(bytes: number): string {
+  if (!bytes) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+  const value = bytes / Math.pow(1024, i);
+  return `${value.toFixed(value >= 100 || i === 0 ? 0 : 1)} ${units[i]}`;
+}
+
+/** 一句体积对比的构成：`18.4 MB → 2.1 MB` + `-88%`。 */
+export interface SizeComparison {
+  /** `前 → 后`；没有基线时只报产物体积。 */
+  sizes: string;
+  /** 基线拿不到时为 null —— 没有输入体积就不虚构百分比。 */
+  delta: string | null;
+  /** 产物比输入大：语气不能是「变小了」。 */
+  grew: boolean;
+}
+
+/**
+ * 压缩/合并/拆分完成后的体积对比。两条硬规矩：
+ * 产物字节都拿不到（`size` 统计失败为 0）就整条不报，宁可不说；
+ * 变化不足 1% 时保留一位小数，否则用户会以为「白干了」。
+ */
+export function sizeCompare(before: number | null | undefined, after: number): SizeComparison | null {
+  if (!(after > 0)) return null;
+  if (!(before && before > 0)) return { sizes: formatBytes(after), delta: null, grew: false };
+  const raw = ((after - before) / before) * 100;
+  const rounded = Math.round(raw);
+  const sign = raw < 0 ? '-' : '+';
+  const delta =
+    raw === 0 ? '±0%' : rounded === 0 ? `${sign}${Math.abs(raw).toFixed(1)}%` : `${sign}${Math.abs(rounded)}%`;
+  return { sizes: `${formatBytes(before)} → ${formatBytes(after)}`, delta, grew: raw > 0 };
+}

@@ -202,7 +202,7 @@ export function usePdf() {
   const merge = useCallback(
     async (paths: string[], outputPath: string) => {
       const { value: result } = await run(() => mergeDocuments(paths, outputPath));
-      return result?.path ?? null;
+      return result ?? null;
     },
     [run]
   );
@@ -210,7 +210,7 @@ export function usePdf() {
   const split = useCallback(
     async (outputDir: string, mode: SplitMode) => {
       const { value: result } = await run(() => splitDocument(outputDir, mode));
-      return result?.map((r) => r.path) ?? [];
+      return result ?? [];
     },
     [run]
   );

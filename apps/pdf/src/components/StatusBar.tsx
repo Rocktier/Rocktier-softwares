@@ -1,5 +1,6 @@
 import { useT } from '../i18n';
-import { formatBytes, type LicenseInfo } from '../services/engine';
+import type { LicenseInfo } from '../services/engine';
+import { formatBytes } from '../utils';
 import { localizeError } from '../services/errorText';
 import type { DocumentInfo } from '../types';
 

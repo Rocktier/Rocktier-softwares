@@ -12,8 +12,8 @@ use tauri::{AppHandle, Manager, State};
 use crate::pagemeta::{CropMargins, PdfMetadata};
 use crate::pdf::{
     degrees_of, doc_info, init_pdfium, parse_ranges, render_page as render_page_impl,
-    rotation_of, DocumentInfo, FormFieldInfo, MarkupKind, MarkupRect, PathResult, RedactRegion,
-    RenderedPage, SaveResult, SearchHit, SplitMode, StampKind,
+    rotation_of, DocumentInfo, FormFieldInfo, MarkupKind, MarkupRect, MergeResult, PathResult,
+    RedactRegion, RenderedPage, SaveResult, SearchHit, SplitMode, StampKind,
 };
 use crate::state::{AppState, OpenDoc};
 
@@ -769,7 +769,7 @@ pub async fn merge_documents(
     app: AppHandle,
     paths: Vec<String>,
     output_path: String,
-) -> CmdResult<PathResult> {
+) -> CmdResult<MergeResult> {
     ensure_write_allowed()?;
     if paths.len() < 2 {
         return Err("Pick at least two PDFs to merge".to_string());
@@ -777,13 +777,18 @@ pub async fn merge_documents(
 
     let pdfium = init_pdfium(&app)?;
 
+    // 输入字节总和在读取途中顺手记下来：合并后的对比要说「这几份加起来多少」。
+    let mut source_bytes = 0u64;
+
     let first = std::fs::read(&paths[0]).map_err(|e| format!("Cannot read file: {e}"))?;
+    source_bytes = source_bytes.saturating_add(first.len() as u64);
     let mut dest = pdfium
         .load_pdf_from_byte_vec(first, None)
         .map_err(|e| format!("Cannot open PDF: {e}"))?;
 
     for path in &paths[1..] {
         let bytes = std::fs::read(path).map_err(|e| format!("Cannot read file: {e}"))?;
+        source_bytes = source_bytes.saturating_add(bytes.len() as u64);
         let source = pdfium
             .load_pdf_from_byte_vec(bytes, None)
             .map_err(|e| format!("Cannot open PDF: {e}"))?;
@@ -796,7 +801,7 @@ pub async fn merge_documents(
     dest.save_to_file(&out).map_err(|e| e.to_string())?;
 
     let size = std::fs::metadata(&out).map(|m| m.len()).unwrap_or(0);
-    Ok(PathResult { path: out, size })
+    Ok(MergeResult { path: out, size, source_bytes })
 }
 
 #[tauri::command]

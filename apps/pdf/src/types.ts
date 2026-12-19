@@ -40,6 +40,14 @@ export interface PathResult {
   size: number;
 }
 
+/**
+ * `merge_documents` 的返回。`sourceBytes` 是这次读进来的那些 PDF 的字节总和
+ * （镜像 Rust `pdf::MergeResult`）——合并完能直接说「原来加起来多少」。
+ */
+export interface MergeResult extends PathResult {
+  sourceBytes: number;
+}
+
 /** `save_document` 的返回值。`readOnly` 表示写出之后是否仍处于只读状态。 */
 export interface SaveResult extends PathResult {
   readOnly: boolean;

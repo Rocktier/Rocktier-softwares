@@ -69,6 +69,17 @@ pub struct PathResult {
     pub size: u64,
 }
 
+/// `merge_documents` 的返回。`source_bytes` 是这次**读进来**的那些 PDF 的字节总和：
+/// 合并循环本来就把每个文件整份读进内存，累加一下就得到了，前端因此能直接给出
+/// 「合并前 → 合并后」的体积对比，不必为拿文件大小再加一条 IPC 或引入 fs 插件。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MergeResult {
+    pub path: String,
+    pub size: u64,
+    pub source_bytes: u64,
+}
+
 /// 保存结果。`read_only` 让前端知道「这次写出是否已经把只读状态解除」——
 /// 另存可编辑副本后必须立刻恢复编辑能力，否则用户永远卡在只读。
 #[derive(Serialize)]
