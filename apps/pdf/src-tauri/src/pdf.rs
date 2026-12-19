@@ -1144,22 +1144,34 @@ mod tests {
         let before = page_infos(&doc).expect("pages")[1].clone();
         assert_eq!(before.rotation, 0);
 
-        let mut page = doc.pages().get(1).expect("page 1");
-        page.set_rotation(rotation_of(90));
+        {
+            let mut page = doc.pages().get(1).expect("page 1");
+            page.set_rotation(rotation_of(90));
+        }
 
         let after = page_infos(&doc).expect("pages")[1].clone();
         assert_eq!(after.rotation, 90);
+
+        // pdfium 自己给的宽已经是转过的（portrait 转 90° → 宽变成长边）。
+        // 没有这一条，下面两个断言光靠「原样透传」也可能对上。
+        let displayed = doc.pages().get(1).expect("page 1").width().value;
         assert!(
-            (after.width - before.height).abs() < 0.5,
-            "width {} should read the unrotated height {}",
-            after.width,
-            before.height
+            (displayed - before.height).abs() < 0.5,
+            "pdfium applies /Rotate: displayed width {displayed} should be the long edge {height}",
+            height = before.height
+        );
+
+        assert!(
+            (after.width - before.width).abs() < 0.5,
+            "width {width} must survive a 90-degree rotation as the unrotated width {expected}",
+            width = after.width,
+            expected = before.width
         );
         assert!(
-            (after.height - before.width).abs() < 0.5,
-            "height {} should read the unrotated width {}",
-            after.height,
-            before.width
+            (after.height - before.height).abs() < 0.5,
+            "height {height} must survive a 90-degree rotation as the unrotated height {expected}",
+            height = after.height,
+            expected = before.height
         );
     }
 
