@@ -270,8 +270,9 @@ html.is-mac .topbar {
   background: none;
   color: var(--text-tertiary);
   cursor: pointer;
-  border-radius: var(--radius-sm);
+  border-radius: 7px;
   position: relative;
+  transition: background-color var(--dur-hover) var(--ease), color var(--dur-hover) var(--ease);
 }
 
 /* 高 28px 达标、宽 16px 不达标：视觉不变，::after 左右各补 4px 到 24×28
@@ -468,10 +469,12 @@ html.is-mac .topbar {
   text-align: left;
   border: 0;
   background: transparent;
-  border-radius: var(--radius-sm);
+  border-radius: 8px;
   padding: 8px 9px 9px;
   cursor: pointer;
-  transition: background-color var(--dur-hover) var(--ease);
+  transition: background-color var(--dur-hover) var(--ease),
+    color var(--dur-hover) var(--ease),
+    box-shadow var(--dur-hover) var(--ease);
 }
 
 .chapter-item:hover {
@@ -480,11 +483,12 @@ html.is-mac .topbar {
 
 .chapter-row[aria-current="true"] .chapter-item {
   /* 选定框（Lenso 设计稿 .outline-item.on）：中性低强度底 + 500 字重的安静方框，
-     替代旧的「反白 + 左缘 accent 竖条」—— 选中是状态，不是强调。 */
+     补 0.5px 发丝边提升层次清晰度。 */
   background: var(--accent-muted);
   color: var(--text-primary);
   font-weight: 500;
   border-radius: 8px;
+  box-shadow: inset 0 0 0 0.5px var(--glass-hairline);
 }
 
 .chapter-item .row {
@@ -510,6 +514,12 @@ html.is-mac .topbar {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: color var(--dur-hover) var(--ease), translate var(--dur-hover) var(--ease);
+}
+
+.chapter-item:hover .name {
+  color: var(--text-primary);
+  translate: 1px 0;
 }
 
 .chapter-row[aria-current="true"] .name {

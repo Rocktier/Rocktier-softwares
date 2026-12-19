@@ -280,7 +280,8 @@ html.is-mac .toolbar {
   white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--dur-state) var(--ease),
-              color var(--dur-state) var(--ease);
+              color var(--dur-state) var(--ease),
+              box-shadow var(--dur-state) var(--ease);
 }
 
 .view-switch .seg-btn:hover {
@@ -491,12 +492,14 @@ html.is-mac .toolbar {
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  /* 选定框（Lenso 设计稿 .outline-item）：8px 圆角的安静方框，选中再加 500 字重，
-     不用品牌色与指示条。12px 的旧圆角在短行上偏「药丸」，设计稿定为 8px。 */
+  /* 选定框（Lenso 设计稿 .outline-item）：8px 圆角的安静方框，选中再加 500 字重。 */
   border-radius: 8px;
   font-size: 13px;
   color: var(--text-secondary);
   cursor: pointer;
+  transition: background-color var(--dur-hover) var(--ease),
+              color var(--dur-hover) var(--ease),
+              box-shadow var(--dur-hover) var(--ease);
 }
 
 .sidebar-item:hover {
@@ -507,6 +510,12 @@ html.is-mac .toolbar {
 .sidebar-item .icon {
   opacity: 0.5;
   flex-shrink: 0;
+  transition: opacity var(--dur-hover) var(--ease);
+}
+
+.sidebar-item:hover .icon,
+.sidebar-item.is-current .icon {
+  opacity: 0.9;
 }
 
 /* ── 侧栏文件区（设计稿 07 .rail）────────────────────────────────
@@ -526,6 +535,7 @@ html.is-mac .toolbar {
   background: var(--accent-muted);
   color: var(--text-primary);
   font-weight: 500;
+  box-shadow: inset 0 0 0 0.5px var(--glass-hairline);
 }
 
 .rail-name {

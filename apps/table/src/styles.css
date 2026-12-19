@@ -224,6 +224,11 @@ body {
   font-size: 12px;
   cursor: pointer;
   max-width: 150px;
+  transition: border-color var(--dur-hover) var(--ease), background-color var(--dur-hover) var(--ease);
+}
+
+.t-select:hover:not(:disabled) {
+  border-color: var(--border-hover);
 }
 
 .t-select:disabled {
@@ -409,17 +414,19 @@ body {
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   box-shadow: var(--glass-shadow), var(--elev-overlay);
+  animation: rt-panel-in var(--dur-enter) var(--ease) both;
 }
 
 .t-empty-icon {
   width: 56px;
   height: 56px;
-  border-radius: 16px;
+  border-radius: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--bg-card);
   border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 var(--glass-top-sheen);
   color: var(--text-secondary);
 }
 
@@ -890,7 +897,7 @@ body {
 .btn {
   height: 32px;
   padding: 0 14px;
-  border-radius: 10px;
+  border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--bg-card);
   color: var(--text-primary);

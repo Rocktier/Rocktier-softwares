@@ -95,14 +95,9 @@ body {
   align-items: center;
   gap: 12px;
   padding: 48px 40px;
-  /* 2026-12-05：锁屏不再居中套一张卡片。靠留白、字阶与顶栏呼吸灯表达私密感。 */
-  /* 2026-11-25 真机（800×600 = 窗口最小尺寸）实测：320px 卡片配 40px 内边距，
-     输入框只剩 240px，占位提示被硬切成「Hint question (e.g. First pet's」
-     「Old vault's hint answer (requ」——没有省略号，看着像坏掉。
-     卡片加宽到 400px（内容 320px），再给占位符补省略号兜底更长的语种；
-     不改 8 门文案，回退成本为零。 */
   min-width: min(400px, 100%);
   max-width: 100%;
+  animation: rt-panel-in var(--dur-enter) var(--ease) both;
 }
 
 /* 占位提示超宽时给省略号，别硬切（WebKit 对 input 的 placeholder 支持） */
@@ -147,16 +142,20 @@ body {
   width: 100%;
   padding: 10px 14px;
   padding-right: 38px;
-  border-radius: var(--radius-sm);
+  border-radius: 9px;
   border: 1px solid var(--border);
   background: var(--bg-input);
   color: var(--text-primary);
   font-size: 14px;
-  transition: border-color var(--dur-hover) var(--ease);
+  transition: border-color var(--dur-hover) var(--ease),
+              box-shadow var(--dur-hover) var(--ease),
+              background-color var(--dur-hover) var(--ease);
 }
 
 .lock-input:focus {
-  border-color: var(--border-hover);
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-muted);
 }
 
 .lock-visibility-toggle {
@@ -957,11 +956,13 @@ body {
   background: var(--bg-card);
   cursor: pointer;
   transition: background-color var(--dur-hover) var(--ease),
-              border-color var(--dur-hover) var(--ease);
+              border-color var(--dur-hover) var(--ease),
+              scale var(--dur-hover) var(--ease);
 }
 
 .mood-btn:hover {
   background: var(--bg-card-hover);
+  scale: 1.08;
 }
 
 /* 红点选中态（7E Phase 1）：当前心情以红色描边 + 行尾实心红点标识，
@@ -1063,18 +1064,20 @@ body {
   justify-content: center;
   gap: 2px;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: 9px;
   background: transparent;
   color: var(--text-primary);
   cursor: pointer;
   font-size: 13px;
   position: relative;
   transition: background-color var(--dur-hover) var(--ease),
-              border-color var(--dur-hover) var(--ease);
+              border-color var(--dur-hover) var(--ease),
+              scale var(--dur-hover) var(--ease);
 }
 
 .calendar-cell:hover {
   background: var(--bg-card-hover);
+  scale: 1.03;
 }
 
 .calendar-cell.empty {
@@ -1355,6 +1358,7 @@ body {
   gap: 12px;
   padding: 10px 14px;
   border: 0;
+  border-radius: 8px;
   border-bottom: 1px solid var(--border);
   background: transparent;
   cursor: pointer;
@@ -1373,6 +1377,14 @@ body {
   transform: translateY(-1px);
 }
 
+.timeline-entry:hover .timeline-entry-date {
+  color: var(--text-primary);
+}
+
+.timeline-entry:hover .timeline-entry-title {
+  translate: 2px 0;
+}
+
 .timeline-entry.today {
   box-shadow: inset 2px 0 var(--accent);
 }
@@ -1387,6 +1399,8 @@ body {
   min-width: 28px;
   text-align: center;
   color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  transition: color var(--dur-hover) var(--ease);
 }
 
 .timeline-entry-content {
@@ -1402,6 +1416,7 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 400px;
+  transition: translate var(--dur-hover) var(--ease);
 }
 
 .timeline-entry-words {
