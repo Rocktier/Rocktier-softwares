@@ -4,6 +4,12 @@
 //! `resources/pdfium-runtime/`, which is what actually gets bundled. We ship
 //! four platform builds in `resources/pdfium/` but bundling all of them would
 //! add ~28MB to every installer — that violates "light as air".
+//!
+//! Trap: `--target universal-apple-darwin` runs this script once per real triple
+//! into the *same* `pdfium-runtime/` dir, so the bundled dylib ends up being
+//! whichever target finished last, not what the bundle claims. 1.3.8's MAS
+//! package shipped an x86_64-only libpdfium inside a universal .app that way.
+//! The MAS track therefore builds a single triple (see scripts/build-appstore.sh).
 
 use std::env;
 use std::fs;

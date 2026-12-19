@@ -2,7 +2,7 @@
 # Rocktier PDF —— Mac App Store 打包（两段式）
 #
 #   用法:
-#     bash scripts/build-appstore.sh pack                 # 编 mas 渠道 universal .app（CI 或本机有 Rust 时）
+#     bash scripts/build-appstore.sh pack                 # 编 mas 渠道 arm64 .app（CI 或本机有 Rust 时）
 #     bash scripts/build-appstore.sh pack --build-num 812 # 指定 CFBundleVersion
 #     bash scripts/build-appstore.sh sign --zip <路径>    # 本机：嵌描述文件 + 签名 + 出 .pkg
 #     bash scripts/build-appstore.sh sign --app <路径>
@@ -88,7 +88,7 @@ plist_str() {
 }
 
 # ─────────────────────────────────────────────────────────────────────
-# pack：编 MAS 渠道 universal（arm64 + x86_64）.app
+# pack：编 MAS 渠道 arm64 单架构 .app（口径见函数内注释，2026-12-19 定案）
 # ─────────────────────────────────────────────────────────────────────
 cmd_pack() {
     local build_num="$1"
@@ -103,7 +103,7 @@ cmd_pack() {
     command -v npx >/dev/null 2>&1 || die "缺 npx（需要 Node.js）"
 
     echo "=============================================="
-    echo "  MAS pack：mas 渠道 universal .app"
+    echo "  MAS pack：mas 渠道 arm64 .app"
     echo "=============================================="
     say "产品:     ${APP_NAME}"
     say "版本:     ${VERSION}（build ${build_num}）"
@@ -130,27 +130,47 @@ cmd_pack() {
     # 本 crate，依赖的编译缓存照旧，只多几十秒。
     touch src-tauri/src/lib.rs src-tauri/src/main.rs
 
+    # 架构口径（2026-12-19 定案，改自 universal）：MAS 轨出 **arm64 单架构**包。
+    # 原因是包内三个原生 sidecar 补不齐 x86_64，不是嫌麻烦：
+    #   · qpdf / libqpdf / libcrypto / libjpeg 由 brew 归集，而 Homebrew 官方
+    #     formulae API 现在只发 arm64_golden_gate / arm64_sequoia / arm64_tahoe 与
+    #     x86_64_linux —— **没有任何 x86_64 macOS bottle**，要就得从源码给 Intel 编。
+    #   · libpdfium 虽有 mac-x64 切片，但 stage_pdfium() 按 cargo 的 TARGET 往同一个
+    #     resources/pdfium-runtime/ 里写（src-tauri/build.rs:52-92）。universal 会跑
+    #     两遍编译，后一遍把前一遍覆盖掉 —— 包里那份 dylib 的架构取决于「最后完成的
+    #     target」，与构建机无关。1.3.8 在 arm64 池实测仍是 x86_64 单切片即为此。
+    # 主程序 universal + sidecar 单架构 = 两个架构各坏一半，比老实出 arm64 更糟。
+    # 代价（已确认接受）：productbuild 会把 hostArchitectures 写成 arm64，Intel Mac
+    # 的 MAS 用户不再收到新版；OCR 早已因同一问题走这条，先例一致。
     echo ""
-    echo "📦 Tauri build（universal，mas feature，只产 .app）..."
+    echo "📦 Tauri build（arm64，mas feature，只产 .app）..."
     npm run tauri -- build \
         --config "$tmp_conf" \
-        --target universal-apple-darwin \
+        --target aarch64-apple-darwin \
         --features mas \
         --bundles app
 
-    local bundle_dir="src-tauri/target/universal-apple-darwin/release/bundle/macos"
+    local bundle_dir="src-tauri/target/aarch64-apple-darwin/release/bundle/macos"
     local app
     app=$(find "$bundle_dir" -maxdepth 1 -name '*.app' -print -quit 2>/dev/null)
     [ -n "$app" ] || die "构建后找不到 .app（${bundle_dir}）"
 
-    # 架构硬断言：universal 少一个架构就等于把一半用户挡在门外
+    # 架构硬断言：MAS 轨要 arm64，主程序与包内每一个 Mach-O 都得带。
     local bin archs
     bin=$(find "$app/Contents/MacOS" -maxdepth 1 -type f -perm -111 -print -quit)
     [ -n "$bin" ] || die "找不到可执行文件"
     archs=$(lipo -archs "$bin" 2>/dev/null || echo "")
     say "架构: ${archs}"
     case "$archs" in *arm64*) ;; *) die ".app 缺 arm64 架构（lipo -archs 输出：${archs}）" ;; esac
-    case "$archs" in *x86_64*) ;; *) die ".app 缺 x86_64 架构（lipo -archs 输出：${archs}）" ;; esac
+
+    # 主程序带 arm64 不等于跑得起来：1.3.8 的教训是主程序 universal、sidecar 单架构，
+    # 装上去 open 报 POSIX 153、进程卡 UE，只有真机看得见的缺陷提前到出件处判。
+    local thin="" macho
+    while IFS= read -r -d '' macho; do
+        file -b "$macho" | grep -q "Mach-O" || continue
+        lipo -archs "$macho" 2>/dev/null | grep -q arm64 || thin="${thin}$(basename "$macho") "
+    done < <(find "$app/Contents" -type f \( -name '*.dylib' -o -perm -111 \) -print0)
+    [ -z "$thin" ] || die "包内有 Mach-O 缺 arm64 切片，Apple Silicon 上必死：${thin}"
 
     # CFBundleVersion 复核：注入没生效的话 ASC 会因为 build 号重复拒收
     local got_build
@@ -216,25 +236,36 @@ cmd_sign() {
     [ -n "$bin_id" ] || die "读不到 .app 的 CFBundleIdentifier"
 
     # ── 架构 ────────────────────────────────────────────────────
-    # productbuild 会把二进制架构写进 Distribution 的 hostArchitectures，
-    # 单架构包等于把另一半 Mac 用户挡在门外（实测 aarch64 单包会写成
-    # hostArchitectures="arm64"）。所以这里必须断言双架构。
+    # productbuild 会把二进制架构写进 Distribution 的 hostArchitectures。
+    # MAS 轨自 2026-12-19 起就是 arm64 单架构包（原因见 cmd_pack 里的注释：brew 不再
+    # 发 x86_64 的 macOS bottle，sidecar 补不齐，而「主程序 universal + sidecar 单
+    # 架构」会让两个架构各坏一半）。所以这里只判 arm64，hostArchitectures="arm64"
+    # 是设计结果而非缺陷；缺 arm64 才是必须拦下来的。
     local bin_file archs
     bin_file=$(find "$app/Contents/MacOS" -maxdepth 1 -type f -perm -111 -print -quit)
     [ -n "$bin_file" ] || die "找不到可执行文件"
     archs=$(lipo -archs "$bin_file" 2>/dev/null || echo "")
-    say "架构:     ${archs:-未知}"
+    say "架构:     ${archs:-未知}（MAS 轨口径：arm64 单架构）"
     case "$archs" in
-        *arm64*x86_64*|*x86_64*arm64*) ;;
+        *arm64*) ;;
         *)
             if [ "$ALLOW_NONSTORE" = "1" ]; then
-                echo "⚠️  单架构 .app（${archs}）已按 --allow-nonstore 放行 —— 该包不可提交 ASC"
+                echo "⚠️  包内无 arm64 切片（${archs:-未知}）已按 --allow-nonstore 放行 —— 该包不可提交 ASC"
             else
-                die ".app 不是 universal（实际：${archs:-未知}）。App Store 包必须同时含 arm64 与 x86_64，
-   否则 pkg 的 hostArchitectures 会锁死单一架构。请用 scripts/build-appstore.sh pack 产出的 zip。"
+                die ".app 缺 arm64 切片（实际：${archs:-未知}）。Apple Silicon 上装得上也起不来，
+   请用 scripts/build-appstore.sh pack 产出的 zip。"
             fi
             ;;
     esac
+
+    # 每个 Mach-O 都要有 arm64：1.3.8 那次 codesign 与 CI 全绿、真机即死，就死在
+    # libpdfium / qpdf 这些 sidecar 上，主程序的架构断言看不见它们。
+    local thin="" macho
+    while IFS= read -r -d '' macho; do
+        file -b "$macho" | grep -q "Mach-O" || continue
+        lipo -archs "$macho" 2>/dev/null | grep -q arm64 || thin="${thin}$(basename "$macho") "
+    done < <(find "$app/Contents" -type f \( -name '*.dylib' -o -perm -111 \) -print0)
+    [ -z "$thin" ] || die "包内有 Mach-O 缺 arm64 切片：${thin}"
 
     # ── 分类（缺失不致命，ASC 页面上仍可手选，但两处不一致会被审核问）──
     local app_cat

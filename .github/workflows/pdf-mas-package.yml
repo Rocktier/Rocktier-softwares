@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   pdf-pack:
-    name: Build MAS-channel universal .app
+    name: Build MAS-channel arm64 .app
     # Intel 池曾为躲 arm64 排队回收而用过，实测**不可用**：`brew install qpdf`、
     # Go 侧车与 `fetch-pdfium.mjs` 都按构建机 arch 取物，Intel 机只会产出 x86_64-thin
     # 的 libpdfium/qpdf/sign-engine（1.3.8 包实测：主程序 universal，全部原生依赖
@@ -40,9 +40,12 @@ jobs:
         working-directory: apps/pdf
         run: npm config set registry https://registry.npmmirror.com
 
-      # universal = arm64 + x86_64 双架构。App Store 一个 .pkg 对应一个 build，
-      # 分架构提交要占两个 build 号且审核分开走，没必要 —— 直接 universal。
-      - name: Setup Rust (universal targets)
+      # MAS 轨出 arm64 单架构（2026-12-19 定案）：brew 不再发 x86_64 的 macOS bottle，
+      # qpdf 及其 dylib 补不齐，"universal" 只会得到「主程序双架构、sidecar 单架构」
+      # 这种两个架构各坏一半的包。理由与实测证据写在 apps/pdf/scripts/build-appstore.sh。
+      # x86_64 target 照旧装：只是多下载一份 std，不缓存失效也不拖时间；下面的
+      # rust-cache key 仍是 universal 时期那个名字，改名等于白等一次冷编。
+      - name: Setup Rust (aarch64 target)
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
