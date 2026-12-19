@@ -77,6 +77,8 @@ export function localizeError(raw: string, lookup: (key: string) => string): str
      数据而不是文案：SignTabSign 要靠这段原始串解析出该确认哪张证书。在这里把它
      本地化掉，过期证书确认流就断了（未知串走下面的原样回退，正是我们要的结果）。 */
   if (raw.startsWith('SIGNED_READ_ONLY')) return lookup('error.signedReadOnly');
+  // 压平：后端没有可压对象时返回带细节的一行码，整串匹配不上，按前缀走。
+  if (raw.startsWith('NOTHING_TO_FLATTEN')) return lookup('error.nothingToFlatten');
   if (raw.startsWith('SIGN_DIRTY_DOC')) return lookup('error.signDirty');
   if (raw.startsWith('SIGN_OUTPUT_IS_INPUT')) return lookup('error.signOutputIsInput');
   if (raw.startsWith('SIGN_PAGE_OUT_OF_RANGE')) return lookup('error.signPageOutOfRange');

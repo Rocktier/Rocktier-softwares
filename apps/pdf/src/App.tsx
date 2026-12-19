@@ -914,6 +914,24 @@ export function App() {
     }
   }, [notify, pdf, redactRects, t]);
 
+  /**
+   * 压平。一次点击就落地，做完把账面如实报出来：旧版本在撤销栈里，Ctrl+Z 回得去，
+   * 所以不再叠一层确认模态（居中大弹层也正是本轮要淘汰的形态）。
+   */
+  const runFlatten = useCallback(async () => {
+    const { outcome, error } = await pdf.flatten();
+    if (error || !outcome) return; // 报错走 StatusBar 的本地化通道
+    const r = outcome.report;
+    const parts = [t('flatten.done', { fields: r.fields, annotations: r.annotations })];
+    if (r.linksKept > 0) parts.push(t('flatten.linksKept', { count: r.linksKept }));
+    notify(parts.join(' '), false);
+    const warns: string[] = [];
+    if (r.contentsLost > 0) warns.push(t('flatten.contentsLost', { count: r.contentsLost }));
+    if (r.hadSignature) warns.push(t('flatten.signatureNote'));
+    // 告警排队一拍一拍发，否则会被前一条 toast 直接盖掉。
+    warns.forEach((msg, i) => window.setTimeout(() => notify(msg, true), 2700 * (i + 1)));
+  }, [notify, pdf, t]);
+
   const applyNote = useCallback(
     async (text: string) => {
       if (!noteAt) return;
@@ -1117,6 +1135,7 @@ export function App() {
         onCompress={() => setDialog('compress')}
         onMarkdown={() => setDialog('markdown')}
         onForm={() => setDialog('form')}
+        onFlatten={runFlatten}
         onUndo={() => void pdf.stepHistory('undo')}
         onRedo={() => void pdf.stepHistory('redo')}
         onRotate={rotateSelected}

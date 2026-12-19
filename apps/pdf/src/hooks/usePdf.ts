@@ -6,6 +6,7 @@ import {
   documentMetadata,
   extractImages,
   extractPages,
+  flattenDocument,
   mergeDocuments,
   movePage,
   openDocument,
@@ -27,6 +28,7 @@ import type {
   CropMargins,
   DocumentInfo,
   ExtractSummary,
+  FlattenOutcome,
   MarkupKind,
   MarkupRect,
   PdfMetadata,
@@ -274,6 +276,20 @@ export function usePdf() {
   );
 
   /**
+   * Bakes form fields, signature widgets and annotations into the page. The
+   * report rides back so the caller can state what survived; the document is
+   * adopted through applyDoc, which is what drops the stale render cache.
+   */
+  const flatten = useCallback(
+    async (): Promise<{ outcome: FlattenOutcome | null; error: string | null }> => {
+      const { value: outcome, error } = await run(() => flattenDocument());
+      if (outcome) applyDoc(outcome.info);
+      return { outcome, error };
+    },
+    [applyDoc, run]
+  );
+
+  /**
    * Steps the document history. An empty history is not an error worth
    * surfacing, so it simply reports `false`.
    */
@@ -380,6 +396,7 @@ export function usePdf() {
       note,
       signature,
       redact,
+      flatten,
       crop,
       extractEmbedded,
       loadMetadata,
@@ -412,6 +429,7 @@ export function usePdf() {
       note,
       signature,
       redact,
+      flatten,
       crop,
       extractEmbedded,
       loadMetadata,

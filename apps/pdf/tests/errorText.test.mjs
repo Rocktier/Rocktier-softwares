@@ -72,6 +72,31 @@ test("空串不炸", () => {
   assert.equal(localizeError("", keyOf), "");
 });
 
+test("压平：NOTHING_TO_FLATTEN 按前缀匹配，细节跟在冒号后也认", () => {
+  assert.equal(
+    localizeError("NOTHING_TO_FLATTEN: this document has no form fields", keyOf),
+    "«error.nothingToFlatten»",
+  );
+});
+
+test("压平结果提示用的 flatten.* 键在中英两侧都在，占位符一致", () => {
+  // 账面文案是这条功能的脸：漏一个键，界面就露出 `flatten.linksKept` 这种键名。
+  const leaves = ["done", "linksKept", "contentsLost", "signatureNote"];
+  const blocks = {};
+  for (const lang of ["en", "zh"]) {
+    const text = readFileSync(join(APP, `src/i18n/${lang}.ts`), "utf8");
+    const at = text.indexOf("flatten: {");
+    assert.notStrictEqual(at, -1, `${lang}.ts 里没有 flatten 组`);
+    const block = text.slice(at, text.indexOf("},", at));
+    for (const leaf of leaves) {
+      assert.ok(new RegExp(`^\\s*${leaf}\\s*:`, "m").test(block), `${lang}: flatten.${leaf} 缺失`);
+    }
+    blocks[lang] = block;
+  }
+  const vars = (block) => [...block.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
+  assert.equal(vars(blocks.zh), vars(blocks.en), "中英占位符不一致");
+});
+
 test("映射表里每个键都真的在 en.ts / zh.ts 里", () => {
   // 只测「选对了键」不够：键名写对一半（typo）时界面显示的是 `error.noPage`。
   const en = readFileSync(join(APP, "src/i18n/en.ts"), "utf8");

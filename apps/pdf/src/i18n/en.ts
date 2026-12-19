@@ -28,6 +28,7 @@ export const en = {
     security: 'Password protection',
     compress: 'Compress',
     fillForm: 'Fill form',
+    flatten: 'Flatten',
     markdown: 'To Markdown',
     stamp: 'Page numbers',
     extractPages: 'Extract pages',
@@ -187,6 +188,15 @@ export const en = {
     done: 'Redacted {count} text object(s)',
     crossed: '{count} object(s) extended past a region and were removed entirely.',
     residual: 'Warning: text may still remain in {count} region(s). Verify before sharing.',
+  },
+
+  flatten: {
+    done: 'Flattened {fields} field(s) and {annotations} annotation(s) into the page.',
+    linksKept: '{count} link(s) stayed clickable.',
+    contentsLost:
+      'Warning: {count} annotation(s) had no appearance to draw, so their content is gone. Acrobat behaves the same way.',
+    signatureNote:
+      'Warning: a digital signature was baked in. It still looks signed but no longer verifies, so re-sign before treating the file as signed.',
   },
 
   form: {
@@ -448,6 +458,7 @@ export const en = {
     selectionTooSmall: 'That selection is too small.',
     redactTooSmall: 'That redaction area is too small.',
     noRedactRegions: 'Draw at least one area to redact.',
+    nothingToFlatten: 'This PDF has no form fields or annotations to flatten.',
     notAPdf: 'That file is not a PDF.',
     truncatedPdf: 'That PDF looks truncated or damaged.',
     /* 数字签名链路（services/errorText.ts 的 SIGN_* 前缀分支与 SIGN_ENGINE_MISSING）。

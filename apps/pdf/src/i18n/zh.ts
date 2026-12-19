@@ -30,6 +30,7 @@ export const zh: Strings = {
     security: '密码保护',
     compress: '压缩',
     fillForm: '填写表单',
+    flatten: '压平',
     markdown: '转为 Markdown',
     stamp: '页码',
     extractPages: '提取页面',
@@ -188,6 +189,13 @@ export const zh: Strings = {
     done: '已删除 {count} 个文本对象',
     crossed: '{count} 个对象跨出区域边界，已被整块删除。',
     residual: '警告：{count} 个区域内疑似仍有文字，分享前请自行核验。',
+  },
+
+  flatten: {
+    done: '已把 {fields} 个表单域、{annotations} 条批注压进页面正文。',
+    linksKept: '{count} 个超链接仍然可点。',
+    contentsLost: '警告：{count} 条批注本来就没有可见外观，压完内容没了。Acrobat 也是这个行为。',
+    signatureNote: '警告：数字签名已被压成图像。看着还签着，但验证不成立了，要当签约文件用请重新签名。',
   },
 
   form: {
@@ -428,6 +436,7 @@ export const zh: Strings = {
     selectionTooSmall: '选区太小。',
     redactTooSmall: '脱敏区域太小。',
     noRedactRegions: '请至少框选一处要脱敏的区域。',
+    nothingToFlatten: '这份 PDF 没有可压平的表单域或批注。',
     notAPdf: '该文件不是 PDF。',
     truncatedPdf: '该 PDF 似乎已截断或损坏。',
     /* 数字签名链路（services/errorText.ts 的 SIGN_* 前缀分支与 SIGN_ENGINE_MISSING）。

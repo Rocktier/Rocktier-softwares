@@ -7,6 +7,7 @@ import {
   IconCrop,
   IconExportImages,
   IconExtractImage,
+  IconFlatten,
   IconForm,
   IconHighlight,
   IconImagesToPdf,
@@ -68,6 +69,8 @@ interface ToolbarProps {
   onCompress: () => void;
   onMarkdown: () => void;
   onForm: () => void;
+  /** 压平：把表单域/签名栏/批注烧进页面，压完不可再编辑。 */
+  onFlatten: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onRotate: (degrees: number) => void;
@@ -114,6 +117,7 @@ export function Toolbar({
   onCompress,
   onMarkdown,
   onForm,
+  onFlatten,
   onUndo,
   onRedo,
   onRotate,
@@ -556,6 +560,16 @@ export function Toolbar({
                 >
                   <IconForm />
                   {t('toolbar.fillForm')}
+                </button>
+                {/* 压平和填表是一对反操作：一个让字段可改，一个把字段钉死。 */}
+                <button
+                  className="menu-item"
+                  role="menuitem"
+                  onClick={pick(onFlatten)}
+                  disabled={!doc || busy}
+                >
+                  <IconFlatten />
+                  {t('toolbar.flatten')}
                 </button>
                 {/* 文档属性与上面的逐页操作不是一类，放本组末位。 */}
                 <button

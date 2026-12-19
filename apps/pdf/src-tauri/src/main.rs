@@ -3,6 +3,8 @@
 
 mod commands;
 mod compress;
+// 压平：把表单域/签名栏/批注画进页面，压完不可再编辑（三段式理由见 flatten.rs）
+mod flatten;
 mod formclear;
 mod imgextract;
 mod imagepass;
@@ -566,6 +568,7 @@ fn main() {
             commands::set_password,
             commands::list_form_fields,
             commands::set_form_values,
+            commands::flatten_document,
             commands::undo,
             commands::redo,
             commands::reveal_in_finder,

@@ -9,6 +9,7 @@ import type {
   CropMargins,
   DocumentInfo,
   ExtractSummary,
+  FlattenOutcome,
   MarkdownConversion,
   FormFieldInfo,
   MarkupKind,
@@ -163,6 +164,11 @@ export async function listFormFields(): Promise<FormFieldInfo[]> {
 /** Apply `(field name, value)` pairs to the open document. */
 export async function setFormValues(values: [string, string][]): Promise<DocumentInfo> {
   return invoke<DocumentInfo>('set_form_values', { values });
+}
+
+/** Bake fields, signature widgets and annotations into the page so nothing stays editable. */
+export async function flattenDocument(): Promise<FlattenOutcome> {
+  return invoke<FlattenOutcome>('flatten_document');
 }
 
 /* ── Password protection ────────────────────────────────────────── */

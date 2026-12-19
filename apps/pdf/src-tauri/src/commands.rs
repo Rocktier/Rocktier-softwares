@@ -1252,6 +1252,51 @@ pub async fn set_form_values(
     doc_info(&doc.document, &doc.path, true, doc.read_only)
 }
 
+/// 压平命令的返回：文档新状态 + 「哪些东西被压死、哪些没保住」的账面。
+///
+/// report 走结构化字段而不是拼好的句子，文案由前端 i18n 负责（同 `RedactOutcome`）。
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FlattenOutcome {
+    /// 压平后的文档状态（dirty = true）。
+    pub info: DocumentInfo,
+    /// 压平的账面，字段含义见 `flatten::FlattenReport`。
+    pub report: crate::flatten::FlattenReport,
+}
+
+/// 把表单域、签名栏和批注压成页面正文：压完谁也拖不走、改不了，字照旧看得见。
+///
+/// 沿用 `rewrite_in_place` 的纪律 —— 先改写、先重载，最后才推进撤销栈，任何一步
+/// 失败时内存文档与撤销历史都还是原样（三段式为什么必须这么走，见 `flatten.rs`）。
+#[tauri::command]
+pub async fn flatten_document(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> CmdResult<FlattenOutcome> {
+    ensure_write_allowed()?;
+    let mut guard = state.doc.lock().map_err(|e| e.to_string())?;
+    let doc = guard.as_mut().ok_or_else(|| "No document is open".to_string())?;
+    // 已签名文档是只读的：压平会把签名压成墨迹，先让用户显式存一份可编辑副本。
+    ensure_editable(doc)?;
+
+    let before = doc
+        .document
+        .save_to_bytes()
+        .map_err(|e| format!("Cannot read the document: {e}"))?;
+    let pdfium = init_pdfium(&app)?;
+    let (after, report) = crate::flatten::flatten_bytes(pdfium, &before)?;
+    let reloaded = pdfium
+        .load_pdf_from_byte_vec(after, None)
+        .map_err(|e| format!("Cannot reload the flattened PDF: {e}"))?;
+
+    push_undo_bytes(doc, before);
+    doc.document = reloaded;
+    doc.dirty = true;
+
+    let info = doc_info(&doc.document, &doc.path, true, doc.read_only)?;
+    Ok(FlattenOutcome { info, report })
+}
+
 /* ── Password protection ─────────────────────────────────────────── */
 
 /// Writes an unencrypted copy of `input` to `output`.

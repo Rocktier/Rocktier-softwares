@@ -105,6 +105,28 @@ export interface RedactOutcome {
   info: DocumentInfo;
 }
 
+/** Mirrors `flatten::FlattenReport` — the counts a flatten pass reports. */
+export interface FlattenReport {
+  /** Form fields, signature widgets included, baked into the page. */
+  fields: number;
+  /** Annotations that are not form fields (highlights, stamps, notes). */
+  annotations: number;
+  /** Hyperlinks kept on purpose; Pdfium would have dropped them. */
+  linksKept: number;
+  /** Values that lived only in `/V`; an appearance was written so they survive. */
+  appearancesAdded: number;
+  /** Content with no drawable appearance anywhere, so flattening loses it. */
+  contentsLost: number;
+  /** A digital signature field was present; after flattening it is ink only. */
+  hadSignature: boolean;
+}
+
+/** Mirrors `commands::FlattenOutcome`. */
+export interface FlattenOutcome {
+  report: FlattenReport;
+  info: DocumentInfo;
+}
+
 export interface MarkupRect {
   /** Zero-based page index. */
   page: number;

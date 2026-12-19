@@ -253,6 +253,15 @@ export const IconRedact = ({ size = 16 }: IconProps) => (
   </svg>
 );
 
+/** Flatten: a floating layer pressed down into the page. */
+export const IconFlatten = ({ size = 16 }: IconProps) => (
+  <svg {...base(size)}>
+    <path d="M8 2v4.4M5.9 4.4 8 6.6l2.1-2.2" />
+    <rect x="2.5" y="8.6" width="11" height="5.4" rx="1" />
+    <path d="M4.6 11.2h6.8" opacity="0.55" />
+  </svg>
+);
+
 export const IconRotateLeft = ({ size = 16 }: IconProps) => (
   <svg {...base(size)}>
     <path d="M2.5 8a5.5 5.5 0 1 1 1.8 4.1" />
