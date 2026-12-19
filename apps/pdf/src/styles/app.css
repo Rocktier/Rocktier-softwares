@@ -473,7 +473,7 @@
   max-height: 100%;
   object-fit: contain;
   display: block;
-  border-radius: 5px;
+  border-radius: var(--radius-5);
   box-shadow: var(--page-shadow);
   transition: translate var(--dur-hover) var(--ease),
     box-shadow var(--dur-hover) var(--ease);
@@ -1854,7 +1854,7 @@ html[data-scrolling='1'] .toolstrip.tool-dock:not(:focus-within) {
   height: 24px;
   flex: none;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: var(--radius-7);
   background: transparent;
   color: var(--text-tertiary);
   cursor: pointer;

@@ -270,7 +270,7 @@ html.is-mac .topbar {
   background: none;
   color: var(--text-tertiary);
   cursor: pointer;
-  border-radius: 7px;
+  border-radius: var(--radius-7);
   position: relative;
   transition: background-color var(--dur-hover) var(--ease), color var(--dur-hover) var(--ease);
 }
@@ -469,7 +469,7 @@ html.is-mac .topbar {
   text-align: left;
   border: 0;
   background: transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-8);
   padding: 8px 9px 9px;
   cursor: pointer;
   transition: background-color var(--dur-hover) var(--ease),

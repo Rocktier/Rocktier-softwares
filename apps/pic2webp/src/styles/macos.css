@@ -1398,7 +1398,7 @@ button:active:not(:disabled),
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-9);
   background: var(--bg-input);
   flex: none;
 }
@@ -1413,7 +1413,8 @@ button:active:not(:disabled),
   height: calc(var(--ctl-h) - 4px);
   padding: 0 8px;
   border: 0;
-  border-radius: 6.5px;
+  /* 同心内档：外档 --radius-9 减掉内衬 2px 与描边半宽 0.5px，渲染仍是 6.5px */
+  border-radius: calc(var(--radius-9) - 2.5px);
   background: transparent;
   color: var(--text-secondary);
   font: 12px/1 var(--font);

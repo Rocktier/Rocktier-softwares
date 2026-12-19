@@ -305,7 +305,7 @@ body {
 }
 .row-cmp .cmp-canvas {
   height: 240px;
-  border-radius: 7px;
+  border-radius: var(--radius-7);
 }
 .row-cmp-foot {
   display: flex;
@@ -640,7 +640,7 @@ body {
   z-index: 120;
   width: 240px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-8);
   border: 1px solid var(--glass-hairline, var(--border));
   background: linear-gradient(180deg, var(--glass-panel-a, var(--surface-2)) 0%, var(--glass-panel-b, var(--surface-2)) 100%);
   backdrop-filter: blur(var(--glass-blur, 14px)) saturate(var(--glass-saturate, 160%));

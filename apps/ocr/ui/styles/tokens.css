@@ -81,6 +81,19 @@
   --radius-md: 20px;
   --radius-lg: 28px;
   --radius-pill: 999px;
+  /* 控件带（2026-12-19 收编）。xs(3) 与 sm(12) 之间原本空着，九款产品各自在 4–10px
+     里随手取值，同一个「控件圆角」在家族里写出八种。这里把**全仓实测在用的值**登记成
+     具名令牌，组件规则从此只写名字。命名带像素值而非档位序号：这一带是历史收编，不是
+     设计出来的刻度。折叠档位（例如 5/6/7 并进 8）必须真机目测后在母版一处改完，
+     不许在产品层顺手调。字面圆角由 docs/rocktier/tools/radius-band.mjs 只减不增地守着。 */
+  --radius-4: 4px;    /* 叠加标记框（OCR 校对叠加层） */
+  --radius-5: 5px;    /* 图标级小控件（CAD 页签关闭、PDF 网格缩略图） */
+  --radius-6: 6px;    /* 行内可编辑控件（OCR 校对输入框） */
+  --radius-7: 7px;    /* 列表行 / 页签 / 细条 */
+  --radius-8: 8px;    /* 家族控件基线：按钮 / 浮层 / 小卡 —— 全仓 37 处在用，最大的一簇 */
+  --radius-9: 9px;    /* 分段控件、日期格 */
+  --radius-10: 10px;  /* 小面板 / 缩略图容器 */
+  --radius-14: 14px;  /* 大图标底座（空态图标） */
   --fs-2xs: 12px;
   --fs-xs: 12px;
   --fs-sm: 12px;
@@ -265,6 +278,15 @@
   --radius-md: 20px;
   --radius-lg: 28px;
   --radius-pill: 999px;
+  /* 控件带：圆角不随主题走，逐档与 :root 同值（light-theme-token-parity 也要求补齐） */
+  --radius-4: 4px;
+  --radius-5: 5px;
+  --radius-6: 6px;
+  --radius-7: 7px;
+  --radius-8: 8px;
+  --radius-9: 9px;
+  --radius-10: 10px;
+  --radius-14: 14px;
   --fs-2xs: 12px;
   --fs-xs: 12px;
   --fs-sm: 12px;
@@ -411,6 +433,24 @@
   --radius-lg: 28px;
 
   --radius-pill: 999px;
+
+  /* 控件带：与 :root 同值 */
+
+  --radius-4: 4px;
+
+  --radius-5: 5px;
+
+  --radius-6: 6px;
+
+  --radius-7: 7px;
+
+  --radius-8: 8px;
+
+  --radius-9: 9px;
+
+  --radius-10: 10px;
+
+  --radius-14: 14px;
 
   --fs-2xs: 12px;
 
@@ -585,6 +625,24 @@
   --radius-lg: 28px;
 
   --radius-pill: 999px;
+
+  /* 控件带：与 :root 同值 */
+
+  --radius-4: 4px;
+
+  --radius-5: 5px;
+
+  --radius-6: 6px;
+
+  --radius-7: 7px;
+
+  --radius-8: 8px;
+
+  --radius-9: 9px;
+
+  --radius-10: 10px;
+
+  --radius-14: 14px;
 
   --fs-2xs: 12px;
 

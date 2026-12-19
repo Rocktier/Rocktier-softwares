@@ -128,6 +128,14 @@ const GATES = [
   /* 2026-11-29 新增：玻璃令牌也有母版了（docs/rocktier/glass.css）。
      在此之前玻璃只有「8 份副本逐字节一致」的口头纪律，没有脚本。 */
   { id: "glass-revert", file: "scan-glass-revert.mjs", args: [FARM], crossProduct: true },
+  /* radius-band（2026-12-19）：母版圆角只有 xs(3)/sm(12)/md(20)/lg(28)/pill，
+     4–11px 整带是空的，产品只能写像素。实测全仓 141 处字面 border-radius、十五个不同值，
+     同一个「控件圆角」家族里有八种写法。scan-token-revert 看不见它——那条闸门只比
+     全局作用域里的**令牌重定义**，组件规则里的字面量从来不在射程内。
+     这道闸门把在用的值登记成母版档位（--radius-4/5/6/7/8/9/10/14），并对存量按文件记账：
+     字面量只减不增，同时守住九份快照字节一致（含 family-check 名单外的 table）。
+     自带 --self-test（母版缺档 / 快照漂移 / 新增字面量 / 未登记文件 各报红一次）。 */
+  { id: "radius-band", file: "radius-band.mjs", args: [], crossProduct: true },
   /* 2026-11-29 新增：浮层生命周期。全仓实测 --dur-enter 只用过 1 处、
      --dur-exit 0 处 —— 时长令牌摆着没人用。这道闸门守「进入/退出真的存在」，
      并拦 transition:all / 弹性曲线 / 整页滑入 / reduced-motion 里 animation:none。 */

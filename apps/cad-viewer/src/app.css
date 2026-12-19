@@ -267,7 +267,7 @@ body {
   max-width: 240px;
   border: 1px solid transparent;
   border-bottom: none;
-  border-radius: 7px 7px 0 0;
+  border-radius: var(--radius-7) var(--radius-7) 0 0;
   color: var(--text2);
   transition: background-color var(--dur-hover) var(--ease),
     color var(--dur-hover) var(--ease),
@@ -302,7 +302,7 @@ body {
   height: 22px;
   margin-right: 4px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-5);
   background: none;
   color: inherit;
   opacity: 0.55;
