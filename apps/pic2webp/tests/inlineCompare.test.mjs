@@ -68,3 +68,34 @@ test("对比标签两语齐备，浮层不再写死英文", () => {
   assert.doesNotMatch(html, /class="cmp-label cmp-label-left">Before</, "浮层标签仍是英文字面量");
   assert.match(html, /id="cmp-range"[^>]*data-i18n-aria="cmp-split"/, "浮层滑杆没走同一套文案");
 });
+/* ── 2026-12-19 视觉轮：分割线做成可见把手 ──
+   把手是纯装饰，位置只能来自 setSplit 写下的 --split。这条链路一旦断（滑杆的
+   父级不是画布、或分割线改了定位宿主），拖把时裁切会动、白线不动。 */
+test("--split 的宿主就是分割线的定位祖先", () => {
+  assert.match(cmp, /range\.parentElement\?\.style\.setProperty\("--split", `\$\{pct\}%`\)/,
+    "setSplit 不再往滑杆的父级写 --split —— 浮层与行内的 DOM 结构一挪就静默失效");
+  assert.match(cmp, /after\.style\.clipPath = `inset\(0 0 0 \$\{pct\}%\)`/, "同一个 pct 必须同时驱动裁切");
+  for (const id of ["cmp-range", "cmpi-range"]) {
+    const at = html.indexOf(`id="${id}"`);
+    assert.notEqual(at, -1, `找不到 ${id}`);
+    const canvas = html.lastIndexOf('class="cmp-canvas"', at);
+    const divider = html.lastIndexOf('class="cmp-divider"', at);
+    assert.ok(canvas !== -1 && divider > canvas, `${id} 与分割线不在同一个 .cmp-canvas 里`);
+    assert.ok(divider < at, `${id}：分割线要在滑杆之前，DOM 顺序影响层叠`);
+  }
+});
+
+test("分割线读 --split、有默认档，且不吃点击", () => {
+  assert.match(css, /\.cmp-divider\s*\{[^}]*left:\s*var\(--split, 50%\)/s, "分割线没走 --split（或默认档被摘了）");
+  assert.match(css, /\.cmp-divider\s*\{[^}]*pointer-events:\s*none/s, "白线拦住指针，滑杆就拖不动");
+  assert.equal((html.match(/class="cmp-divider" aria-hidden="true"><span class="cmp-handle"/g) ?? []).length, 2,
+    "浮层与行内两处画布都要有把手");
+  const rm = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
+  assert.ok(rm.includes(".cmp-handle"), "把手的缩放没进减动效名单");
+});
+
+test("分段控件圆角走母版档位，内档是同心推导", () => {
+  assert.match(css, /\.seg-group\s*\{[^}]*border-radius:\s*var\(--radius-9\)/s, "凹槽外档没引用 --radius-9");
+  assert.match(css, /\.seg-btn\s*\{[^}]*border-radius:\s*calc\(var\(--radius-9\) - 2\.5px\)/s,
+    "滑块内档应由外档推导（内衬 2px + 描边半宽 0.5px），别写回 6.5px 字面量");
+});

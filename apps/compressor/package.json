@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --test tests/errorText.test.mjs tests/licenseStatusI18n.test.mjs tests/targetPreset.test.mjs tests/funnel.test.mjs tests/masPurchaseEntry.test.mjs tests/compareImages.test.mjs tests/railDenoise.test.mjs tests/mainCanvasFeedback.test.mjs",
+    "test": "node --test tests/errorText.test.mjs tests/licenseStatusI18n.test.mjs tests/targetPreset.test.mjs tests/funnel.test.mjs tests/masPurchaseEntry.test.mjs tests/compareImages.test.mjs tests/railDenoise.test.mjs tests/mainCanvasFeedback.test.mjs tests/splitHandle.test.mjs",
     "tauri": "tauri",
     "tauri:build": "tauri build",
     "tauri:windows:build": "tauri-windows-bundle build --runner npm",
