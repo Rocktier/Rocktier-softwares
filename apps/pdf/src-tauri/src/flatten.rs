@@ -420,10 +420,10 @@ fn restore_links(bytes: &[u8], links: Vec<(u32, Object)>) -> Result<Vec<u8>, Str
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lopdf::StringEncoding;
+    use lopdf::StringFormat;
 
     fn text(bytes: &[u8]) -> Object {
-        Object::String(bytes.to_vec(), StringEncoding::Literal)
+        Object::String(bytes.to_vec(), StringFormat::Literal)
     }
 
     /// 一份带 AcroForm 的单页 PDF：一个只有 `/V` 的文本域（NeedAppearances 那一类）
