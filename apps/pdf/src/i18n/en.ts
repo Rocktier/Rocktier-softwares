@@ -93,6 +93,10 @@ export const en = {
     exit: 'Reading view',
   },
 
+  tool: {
+    close: 'Close panel',
+  },
+
   status: {
     ready: 'Ready',
     working: 'Working',
@@ -155,6 +159,9 @@ export const en = {
     done: 'Created {count} files',
     needOutput: 'Choose an output folder',
     failed: 'Nothing was written — check the page range',
+    scope: 'Cutting {count} pages into separate files',
+    parts: '{count} files will be created',
+    noPreview: 'Range not understood yet — no cut lines drawn',
   },
 
   zoom: {
@@ -302,6 +309,7 @@ export const en = {
     run: 'Apply',
     done: 'Applied to every page',
     needText: 'Enter some watermark text',
+    scope: 'Applies to all {count} pages',
   },
 
   license: {

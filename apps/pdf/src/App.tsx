@@ -14,12 +14,12 @@ import { RedactBar } from './components/RedactBar';
 import { RedactDialog } from './components/RedactDialog';
 import { SecurityDialog } from './components/SecurityDialog';
 import { CompressDialog } from './components/CompressDialog';
-import { CropDialog } from './components/CropDialog';
+import { CropPanel } from './components/CropPanel';
 import { MetadataDialog } from './components/MetadataDialog';
 import { MarkdownDialog } from './components/MarkdownDialog';
 import { LicenseDialog } from './components/LicenseDialog';
-import { SplitDialog } from './components/SplitDialog';
-import { StampDialog } from './components/StampDialog';
+import { SplitPanel } from './components/SplitPanel';
+import { StampPanel } from './components/StampPanel';
 import { SignDialog, type SignTab, type SignPlacement } from './components/SignDialog';
 import { StatusBar } from './components/StatusBar';
 import { ThumbnailRail } from './components/ThumbnailRail';
@@ -59,6 +59,7 @@ import {
   } from './services/engine';
 import { RECENT_MAX, clearStoredRecent, readRecent, writeRecent } from './utils';
 import type { AnnotTool, DocumentInfo, MarkupRect, RedactRect, SearchHit, StampKind } from './types';
+import type { PreviewSpec } from './services/toolPreview';
 import { checkForUpdates, currentVersion, type UpdateResult, type UpdateState } from './services/updates';
 import { UpdateDialog } from './components/UpdateDialog';
 
@@ -143,6 +144,8 @@ export function App() {
   const [current, setCurrent] = useState(0);
   const [jump, setJump] = useState<{ index: number; token: number } | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
+  /** 工具面板推到主画布上的实时预览（水印落点 / 裁剪框 / 分割线）。 */
+  const [preview, setPreview] = useState<PreviewSpec | null>(null);
   /** 页面管理视图：false = 左栏缩略图 + 单页阅读，true = 全画布多列网格。 */
   const [gridView, setGridView] = useState(false);
   const [license, setLicense] = useState<LicenseInfo | null>(null);
@@ -761,7 +764,7 @@ export function App() {
     async (kind: StampKind, text: string, fontSize: number, margin: number, opacity: number) => {
       const { info, error } = await pdf.stamp(kind, text, fontSize, margin, opacity);
       if (info) notify(t('stamp.done'));
-      // 失败要抛回给 StampDialog：它的错误 UI 会显示原因，而不是静默 onClose。
+      // 失败要抛回给 StampPanel：它的错误 UI 会显示原因，而不是静默 onClose。
       if (error) throw new Error(error);
     },
     [notify, pdf, t]
@@ -1215,6 +1218,7 @@ export function App() {
                   onSelect={toggleSelected}
                   onVisible={setCurrent}
                   onStep={stepPage}
+                  preview={preview}
                 />
                 {redactRects.length > 0 ? (
                   <RedactBar
@@ -1237,6 +1241,36 @@ export function App() {
               </div>
             </>
           )}
+          {/* 右栏只有一个位置：水印 / 裁剪 / 拆分这三个「要看着页面调」的工具占用它，
+              其余时候是文档检查器。面板不再叠一层居中模态，画布始终在视线里。 */}
+          {dialog === 'stamp' && doc ? (
+            <StampPanel
+              pageCount={doc.pageCount}
+              onClose={() => setDialog(null)}
+              onRun={applyStamp}
+              onPreview={setPreview}
+            />
+          ) : dialog === 'crop' && doc ? (
+            <CropPanel
+              doc={doc}
+              selected={pdf.selected}
+              onClose={() => setDialog(null)}
+              onRun={pdf.crop}
+              onPreview={setPreview}
+            />
+          ) : dialog === 'split' && doc ? (
+            <SplitPanel
+              pageCount={doc.pageCount}
+              onClose={() => setDialog(null)}
+              onRun={async (outputDir, mode) => {
+                const paths = await pdf.split(outputDir, mode);
+                // 拆分同理：一次可能掉出几十个文件，用户要的是「出了几个」。
+                if (paths.length > 0) notify(t('toast.splitDone', { count: paths.length }));
+                return paths;
+              }}
+              onPreview={setPreview}
+            />
+          ) : (
           <Inspector
             doc={doc}
             current={current}
@@ -1253,6 +1287,7 @@ export function App() {
             onExportImages={exportImages}
             onImagesToPdf={runImagesToPdf}
           />
+          )}
         </main>
       ) : (
         /* 空态同样是主内容，包 main 让"有无文档"两种状态都恰好有一个 main 地标（D-78） */
@@ -1311,21 +1346,6 @@ export function App() {
           }}
         />
       ) : null}
-      {dialog === 'split' && doc ? (
-        <SplitDialog
-          pageCount={doc.pageCount}
-          onClose={() => setDialog(null)}
-          onRun={async (outputDir, mode) => {
-            const paths = await pdf.split(outputDir, mode);
-            // 拆分同理：一次可能掉出几十个文件，用户要的是「出了几个」。
-            if (paths.length > 0) notify(t('toast.splitDone', { count: paths.length }));
-            return paths;
-          }}
-        />
-      ) : null}
-      {dialog === 'stamp' && doc ? (
-        <StampDialog onClose={() => setDialog(null)} onRun={applyStamp} />
-      ) : null}
       {dialog === 'security' && doc ? (
         <SecurityDialog onClose={() => setDialog(null)} onRun={runSecurity} />
       ) : null}
@@ -1359,14 +1379,6 @@ export function App() {
             pdf.applyDoc(info);
             notify(t('form.done'));
           }}
-        />
-      ) : null}
-      {dialog === 'crop' && doc ? (
-        <CropDialog
-          doc={doc}
-          selected={pdf.selected}
-          onClose={() => setDialog(null)}
-          onRun={pdf.crop}
         />
       ) : null}
       {dialog === 'metadata' && doc ? (

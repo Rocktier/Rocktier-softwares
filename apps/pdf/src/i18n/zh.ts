@@ -94,6 +94,10 @@ export const zh: Strings = {
     exit: '回到阅读',
   },
 
+  tool: {
+    close: '关闭面板',
+  },
+
   status: {
     ready: '就绪',
     working: '处理中',
@@ -156,6 +160,9 @@ export const zh: Strings = {
     done: '已生成 {count} 个文件',
     needOutput: '请选择输出文件夹',
     failed: '没有生成任何文件，请检查页面范围',
+    scope: '把 {count} 页拆成独立文件',
+    parts: '将生成 {count} 个文件',
+    noPreview: '范围还没写对，先不画切线',
   },
 
   zoom: {
@@ -301,6 +308,7 @@ export const zh: Strings = {
     run: '应用',
     done: '已应用到每一页',
     needText: '请输入水印文字',
+    scope: '将应用到全部 {count} 页',
   },
 
   license: {

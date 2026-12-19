@@ -51,3 +51,43 @@ test("压缩与导出面板都走同一个 Modal 容器", () => {
   assert.match(compress, /import \{ Modal \} from '\.\/Modal'/);
   assert.match(compress, /<Modal/);
 });
+
+// 阶段 349 · P1-②：要看着页面调参数的三个工具不再遮挡正文。
+// 判据不是「长得像」，而是挂载点：它们必须是右栏 aside，且不能引用 Modal。
+test("水印/裁剪/拆分挂到右栏，不再是中心模态", () => {
+  for (const name of ["StampPanel", "CropPanel", "SplitPanel"]) {
+    const src = readFileSync(join(APP, "src/components", `${name}.tsx`), "utf8");
+    assert.match(src, /from '\.\/ToolPanel'/, `${name} 没走 ToolPanel 外壳`);
+    assert.doesNotMatch(src, /\bModal\b/, `${name} 还引用了 Modal`);
+  }
+  const shell = readFileSync(join(APP, "src/components/ToolPanel.tsx"), "utf8");
+  assert.match(shell, /className="inspector tool"/, "外壳不是右栏 aside.inspector.tool");
+  assert.doesNotMatch(shell, /aria-modal\s*=/, "非模态面板不该挂 aria-modal 属性");
+});
+
+test("被替换的模态组件已删除，且无人再引用", () => {
+  for (const [gone, panel] of [
+    ["StampDialog", "StampPanel"],
+    ["CropDialog", "CropPanel"],
+    ["SplitDialog", "SplitPanel"],
+  ]) {
+    assert.throws(
+      () => readFileSync(join(APP, "src/components", `${gone}.tsx`)),
+      `${gone}.tsx 还在，右栏改动会被忽略`,
+    );
+    const app = readFileSync(join(APP, "src/App.tsx"), "utf8");
+    assert.doesNotMatch(app, new RegExp(`\\b${gone}\\b`), `App.tsx 仍引用 ${gone}`);
+    assert.match(app, new RegExp(`\\b${panel}\\b`), `App.tsx 没挂载 ${panel}`);
+  }
+});
+
+test("右栏面板把实时预览几何交给主画布", () => {
+  const app = readFileSync(join(APP, "src/App.tsx"), "utf8");
+  assert.match(app, /useState<PreviewSpec \| null>/, "App 没有 preview 状态");
+  assert.match(app, /preview=\{preview\}/, "PageViewer 没收到 preview");
+  const viewer = readFileSync(join(APP, "src/components/PageViewer.tsx"), "utf8");
+  for (const cls of ["pv-crop", "pv-stamp", "pv-cut"]) {
+    assert.ok(viewer.includes(cls), `主画布缺 ${cls}`);
+    assert.ok(CSS.includes(`.${cls} {`), `样式缺 .${cls}`);
+  }
+});

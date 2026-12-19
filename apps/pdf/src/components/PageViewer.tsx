@@ -5,6 +5,7 @@ import { getCached, getRender } from '../services/renderCache';
 import type { AnnotTool, MarkupRect, PageInfo, RedactRect, RenderedPage, SearchHit } from '../types';
 import { devicePixelRatioCapped, displayRectToPdf, displaySize, pdfRectToDisplayFrac, renderWidth } from '../utils';
 import { useInView } from '../hooks/useInView';
+import { cropFrac, stampGhost } from '../services/toolPreview';
 import type { PreviewSpec } from '../services/toolPreview';
 import { computePageWindow } from '../services/viewportWindow';
 
@@ -56,6 +57,7 @@ export function PageViewer({
   onSelect,
   onVisible,
   onStep,
+  preview,
 }: PageViewerProps) {
   const t = useT();
   const viewerRef = useRef<HTMLDivElement>(null);
@@ -186,6 +188,8 @@ export function PageViewer({
         onNoteAt={onNoteAt}
         onSelect={onSelect}
         onVisible={onVisible}
+        preview={preview ?? null}
+        pageCount={pages.length}
       />,
     );
   }
@@ -226,6 +230,10 @@ interface PageProps {
   onNoteAt: (page: number, x: number, y: number) => void;
   onSelect: (index: number) => void;
   onVisible: (index: number) => void;
+  /** 工具面板的实时预览；`null` = 不在工具模式里。 */
+  preview: PreviewSpec | null;
+  /** 文档总页数：页码幽灵要写「3 / 10」。 */
+  pageCount: number;
 }
 
 function Page({
@@ -245,6 +253,8 @@ function Page({
   onNoteAt,
   onSelect,
   onVisible,
+  preview,
+  pageCount,
 }: PageProps) {
   const { ref, inView } = useInView<HTMLDivElement>('600px');
   const [rendered, setRendered] = useState<RenderedPage | null>(null);
@@ -327,6 +337,24 @@ function Page({
   const pageRedactRects = redactRects
     .map((rect, index) => ({ rect, index }))
     .filter(({ rect }) => rect.page === position);
+
+  // 预览几何全部出自 `toolPreview` 的纯函数 —— 它们逐行对齐 Rust 的
+  // `apply_stamp` / `apply_crop` / `parse_ranges`，所以「看到的框」就是「切出来的
+  // 框」。组件这里只负责把分数摆到显示盒上，不再算一次旋转。
+  const crop = preview?.kind === 'crop' ? cropFrac(page, preview.margins) : null;
+  const ghost =
+    preview?.kind === 'stamp'
+      ? stampGhost(page, preview.stampKind, {
+          text: preview.text,
+          fontSize: preview.fontSize,
+          margin: preview.margin,
+          opacity: preview.opacity,
+          position,
+          total: pageCount,
+        })
+      : null;
+  // 分割线画在本页下沿：`cuts` 是「在这页之后切开」的 0 基页位。
+  const cutHere = preview?.kind === 'split' && preview.cuts.includes(position);
 
   const localPoint = (e: ReactMouseEvent) => {
     const el = layerRef.current;
@@ -436,6 +464,38 @@ function Page({
           />
         );
       })}
+
+      {/* 工具面板的实时预览：裁剪留白框 / 水印与页码幽灵 / 分割线。
+          一律 pointer-events:none —— 预览不能挡住选字与框选。 */}
+      {crop ? (
+        <span
+          className="pv-crop"
+          style={{
+            left: `${crop.left * 100}%`,
+            top: `${crop.top * 100}%`,
+            width: `${crop.width * 100}%`,
+            height: `${crop.height * 100}%`,
+          }}
+        />
+      ) : null}
+
+      {ghost ? (
+        <span
+          className="pv-stamp"
+          style={{
+            left: `${ghost.left * 100}%`,
+            top: `${ghost.top * 100}%`,
+            fontSize: Math.max(6, Math.round(ghost.sizeFrac * cssHeight)),
+            opacity: ghost.opacity,
+            transform: `rotate(${ghost.rotateDeg}deg) translateY(-0.72em)`,
+            transformOrigin: '0 0',
+          }}
+        >
+          {ghost.label}
+        </span>
+      ) : null}
+
+      {cutHere ? <span className="pv-cut" aria-hidden="true" /> : null}
 
       {markupTool || redactMode ? (
         <div

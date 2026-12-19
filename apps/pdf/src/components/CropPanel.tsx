@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useT } from '../i18n';
-import { useDialogA11y } from '../hooks/useDialog';
+import type { PreviewSpec } from '../services/toolPreview';
 import type { CropMargins, DocumentInfo } from '../types';
+import { ToolActions, ToolPanel } from './ToolPanel';
 
-interface CropDialogProps {
+interface CropPanelProps {
   doc: DocumentInfo;
   /** 0 基选中页；空数组 = 全部页。 */
   selected: number[];
@@ -12,6 +13,7 @@ interface CropDialogProps {
     indices: number[],
     margins: CropMargins
   ) => Promise<{ ok: boolean; error: string | null }>;
+  onPreview: (spec: PreviewSpec | null) => void;
 }
 
 const EMPTY: CropMargins = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -20,15 +22,21 @@ const EMPTY: CropMargins = { top: 0, right: 0, bottom: 0, left: 0 };
  * 四边留白裁剪。数字是**显示方向**上的边（用户看到的上下左右），
  * 旋转页的换算在 Rust 侧做 —— 这里只需要把屏幕上量到的数交出去。
  *
- * 参考页取第一张受影响的页：一页一个尺寸的文档（扫描件、外卖单）
- * 是裁剪的主要场景，给它们显示"当前 595×842"比让用户自己去量更实际。
+ * 参考页取第一张受影响的页：一页一个尺寸的文档（扫描件、外卖单）是裁剪的主要
+ * 场景，显示"当前 595×842"比让用户自己去量更实际。虚线框画在主画布上，
+ * 于是"留白吃进页边"这种填法在按下执行之前就能看见。
  */
-export function CropDialog({ doc, selected, onClose, onRun }: CropDialogProps) {
+export function CropPanel({ doc, selected, onClose, onRun, onPreview }: CropPanelProps) {
   const t = useT();
-  const { overlayProps, dialogProps } = useDialogA11y(onClose);
   const [margins, setMargins] = useState<CropMargins>(EMPTY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    onPreview({ kind: 'crop', margins });
+  }, [margins, onPreview]);
+
+  useEffect(() => () => onPreview(null), [onPreview]);
 
   const targets = selected.length > 0 ? selected : doc.pages.map((p) => p.index);
   const reference = doc.pages.find((p) => p.index === targets[0]) ?? doc.pages[0];
@@ -84,59 +92,49 @@ export function CropDialog({ doc, selected, onClose, onRun }: CropDialogProps) {
   );
 
   return (
-    <div className="overlay" {...overlayProps}>
-      <div
-        className="modal"
-        {...dialogProps}
-        aria-label={t('crop.title')}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="modal-header">
-          <h3>{t('crop.title')}</h3>
-        </div>
-
-        <div className="modal-body">
-          <p className="hint">
-            {selected.length > 0
-              ? t('crop.scopeSelected', { count: targets.length })
-              : t('crop.scopeAll', { count: targets.length })}
-          </p>
-
-          <div className="row">
-            {num('top', t('crop.top'))}
-            {num('bottom', t('crop.bottom'))}
-          </div>
-          <div className="row">
-            {num('left', t('crop.left'))}
-            {num('right', t('crop.right'))}
-          </div>
-
-          <p className="hint">
-            {valid
-              ? t('crop.result', {
-                  width: Math.round(keptWidth * 10) / 10,
-                  height: Math.round(keptHeight * 10) / 10,
-                  from: `${Math.round(width * 10) / 10}×${Math.round(height * 10) / 10}`,
-                })
-              : t('crop.tooMuch')}
-          </p>
-
-          {error ? (
-            <p className="hint" style={{ color: 'var(--danger)' }}>
-              {error}
-            </p>
-          ) : null}
-        </div>
-
-        <div className="modal-footer">
-          <button className="btn" onClick={onClose} disabled={busy}>
-            {t('crop.cancel')}
-          </button>
-          <button className="btn btn-primary" onClick={run} disabled={busy || !valid}>
-            {t('crop.run')}
-          </button>
-        </div>
+    <ToolPanel
+      title={t('crop.title')}
+      scope={
+        selected.length > 0
+          ? t('crop.scopeSelected', { count: targets.length })
+          : t('crop.scopeAll', { count: targets.length })
+      }
+      onClose={onClose}
+      footer={
+        <ToolActions
+          onCancel={onClose}
+          onRun={run}
+          runLabel={t('crop.run')}
+          cancelLabel={t('crop.cancel')}
+          busy={busy}
+          disabled={!valid}
+        />
+      }
+    >
+      <div className="row">
+        {num('top', t('crop.top'))}
+        {num('bottom', t('crop.bottom'))}
       </div>
-    </div>
+      <div className="row">
+        {num('left', t('crop.left'))}
+        {num('right', t('crop.right'))}
+      </div>
+
+      <p className="hint">
+        {valid
+          ? t('crop.result', {
+              width: Math.round(keptWidth * 10) / 10,
+              height: Math.round(keptHeight * 10) / 10,
+              from: `${Math.round(width * 10) / 10}×${Math.round(height * 10) / 10}`,
+            })
+          : t('crop.tooMuch')}
+      </p>
+
+      {error ? (
+        <p className="hint" style={{ color: 'var(--danger)' }}>
+          {error}
+        </p>
+      ) : null}
+    </ToolPanel>
   );
 }

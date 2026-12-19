@@ -643,6 +643,44 @@
   background: rgba(230, 69, 55, 0.3);
 }
 
+/* ── 工具面板的画布实时预览 ──────────────────────────────────────
+   几何全部来自 toolPreview 的纯函数（与 Rust 的 apply_stamp / apply_crop /
+   parse_ranges 同源），这里只负责外观。三条都必须 pointer-events:none：
+   预览是提示，不能挡住选字与框选。 */
+
+/* 裁剪保留区：框内亮、框外压暗（.page 已 overflow:hidden，外扩阴影自然被裁掉）。 */
+.pv-crop {
+  position: absolute;
+  pointer-events: none;
+  border: 1.5px dashed var(--accent);
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.22);
+  z-index: 3;
+}
+
+/* 水印 / 页码幽灵：真色是黑墨加 alpha，所以这里也用黑字加同一档不透明度，
+   看到的就是印出来的。基线起点由内联 transform 对齐。 */
+.pv-stamp {
+  position: absolute;
+  pointer-events: none;
+  color: #000;
+  font-family: Helvetica, Arial, sans-serif;
+  white-space: pre;
+  line-height: 1;
+  z-index: 3;
+}
+
+/* 分割线：画在它所在页的下沿，即「这一页之后切开」。 */
+.pv-cut {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  border-top: 2px dashed var(--accent);
+  pointer-events: none;
+  z-index: 4;
+}
+
 /* 应用/取消浮出条：与 FindBar 同位同款，红色系提醒这里等着一个不可逆决定。 */
 .redactbar {
   position: absolute;
@@ -1739,6 +1777,72 @@ html[data-scrolling='1'] .toolstrip.tool-dock:not(:focus-within) {
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: none;
+}
+
+/* ── 工具面板：右栏常驻，正文不遮挡 ──────────────────────────────
+   和检查器同宽同列，只是自己滚动、页脚钉住：填数字的时候画布一直在视线里。
+   几何写在组件内联样式（见 toolPreview），这里只管外观。 */
+.inspector.tool {
+  gap: 8px;
+  overflow: hidden;
+}
+
+.tool-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: none;
+}
+
+.tool-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
+
+.tool-close:hover {
+  border-color: var(--border);
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
+}
+
+.tool-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.tool-body::-webkit-scrollbar {
+  display: none;
+}
+
+.tool-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: none;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+/* 面板宽度只有 264px：一行两个数字框时标签与输入都要收缩，否则溢出。 */
+.tool-body .row > .field {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .cert-radio-list {
