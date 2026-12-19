@@ -78,8 +78,14 @@ pub fn flatten_bytes(pdfium: &Pdfium, bytes: &[u8]) -> Result<(Vec<u8>, FlattenR
 
 /* ── 第 1 段：lopdf 预置 ─────────────────────────────────────────── */
 
+/// 摘出来待贴回的超链接：`(页码, /Link 对象)`。
+type LinkQueue = Vec<(u32, Object)>;
+
+/// `prepare` 的产物：可交给 Pdfium 烘焙的字节、账面统计、摘出来的超链接。
+type Prepared = (Vec<u8>, FlattenReport, LinkQueue);
+
 /// 补 `/F` 打印位、摘出超链接、给只有 `/V` 的域值补外观。
-fn prepare(bytes: &[u8]) -> Result<(Vec<u8>, FlattenReport, Vec<(u32, Object)>), String> {
+fn prepare(bytes: &[u8]) -> Result<Prepared, String> {
     let mut doc = Document::load_from(Cursor::new(bytes.to_vec()))
         .map_err(|e| format!("Cannot read the form layer: {e}"))?;
 
@@ -93,7 +99,7 @@ fn prepare(bytes: &[u8]) -> Result<(Vec<u8>, FlattenReport, Vec<(u32, Object)>),
 
     let pages = doc.get_pages();
     let mut report = FlattenReport::default();
-    let mut links: Vec<(u32, Object)> = Vec::new();
+    let mut links: LinkQueue = Vec::new();
 
     for (number, page_id) in &pages {
         // 先收集再改写：遍历需要 `&Document`，同一时刻握不住 `&mut`。
@@ -379,7 +385,7 @@ fn bake(pdfium: &Pdfium, bytes: Vec<u8>) -> Result<Vec<u8>, String> {
 /* ── 第 3 段：lopdf 收尾 ─────────────────────────────────────────── */
 
 /// 删掉表单层残留，把超链接贴回原页。
-fn restore_links(bytes: &[u8], links: Vec<(u32, Object)>) -> Result<Vec<u8>, String> {
+fn restore_links(bytes: &[u8], links: LinkQueue) -> Result<Vec<u8>, String> {
     let mut doc = Document::load_from(Cursor::new(bytes.to_vec()))
         .map_err(|e| format!("Cannot read the flattened PDF: {e}"))?;
 
