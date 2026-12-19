@@ -26,10 +26,20 @@ export function renderWidth(page: PageInfo, zoom: number): number {
 }
 
 /**
- * The backend reports page geometry and search hits in the *unrotated* PDF
- * coordinate space (origin bottom-left), while the rendered bitmap is already
- * rotated by `page.rotation`. These helpers bridge the two so that highlights
- * and annotation placement line up on rotated pages.
+ * Bridge between the two coordinate spaces this app cannot avoid.
+ *
+ * Measured against the pdfium build we ship (pdfium-binaries 8057) with a
+ * 200×400 page carrying `/Rotate 90`, so these are facts rather than readings
+ * of the spec:
+ *   - text character boxes and inserted page objects are in the **unrotated**
+ *     user space (origin bottom-left) — a rect at y=100 stays at y=100;
+ *   - the rendered bitmap has `/Rotate` applied: that same rect lands at
+ *     display x=100, i.e. for 90° the display axes are `X = y`, `Y = x`.
+ * `PageInfo.width`/`height` are the unrotated points (pdfium's own page size
+ * includes `/Rotate`, so `page_infos` divides it back out), and these helpers
+ * do the remaining turn so highlights, redaction boxes and stamp placement line
+ * up on rotated pages. A scanned landscape contract is the common case here,
+ * not an edge case.
  */
 
 function normRotation(r: number): number {
@@ -47,11 +57,13 @@ export function pdfRectToDisplayFrac(
   const hn = h / H;
   switch (normRotation(rotation)) {
     case 90:
-      return { left: 1 - bn - hn, top: 1 - an - wn, width: hn, height: wn };
+      // X = y, Y = x: the rect's left edge becomes its top edge.
+      return { left: 1 - bn - hn, top: an, width: hn, height: wn };
     case 180:
       return { left: 1 - an - wn, top: 1 - bn - hn, width: wn, height: hn };
     case 270:
-      return { left: bn, top: an, width: hn, height: wn };
+      // X = H - y, Y = W - x: both axes read from the far edge.
+      return { left: bn, top: 1 - an - wn, width: hn, height: wn };
     default:
       return { left: an, top: bn, width: wn, height: hn };
   }
@@ -73,11 +85,11 @@ export function displayRectToPdf(
   let an = L, bn = T, wn = Wd, hn = Hd;
   switch (normRotation(rotation)) {
     case 90:
-      an = 1 - T - Hd; bn = 1 - L - Wd; wn = Hd; hn = Wd; break;
+      an = T; bn = 1 - L - Wd; wn = Hd; hn = Wd; break;
     case 180:
       an = 1 - L - Wd; bn = 1 - T - Hd; wn = Wd; hn = Hd; break;
     case 270:
-      an = T; bn = L; wn = Hd; hn = Wd; break;
+      an = 1 - T - Hd; bn = L; wn = Hd; hn = Wd; break;
     default:
       break;
   }

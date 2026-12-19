@@ -182,10 +182,11 @@ pub fn page_infos(doc: &PdfDocument) -> Result<Vec<PageInfo>, String> {
     for index in 0..count {
         let page = pages.get(index).map_err(|e| e.to_string())?;
         let rotation = page.rotation().map(degrees_of).unwrap_or(0);
+        let (width, height) = unrotated_size(&page);
         out.push(PageInfo {
             index,
-            width: page.width().value,
-            height: page.height().value,
+            width,
+            height,
             rotation,
         });
     }
@@ -258,6 +259,21 @@ pub fn rotation_of(degrees: i32) -> PdfPageRenderRotation {
         180 => PdfPageRenderRotation::Degrees180,
         270 => PdfPageRenderRotation::Degrees270,
         _ => PdfPageRenderRotation::None,
+    }
+}
+
+/// Page box in points with `/Rotate` taken back out.
+///
+/// `FPDF_GetPageWidthF` already applies the page's intrinsic rotation (measured:
+/// a 200×400 MediaBox with `/Rotate 90` reports 400×200), but everything that
+/// *writes* into the page — text objects, `PageInfo` for the front end's
+/// rotation-aware layout — lives in the unrotated user space. Mixing the two is
+/// what put watermarks off the edge of a landscape scan.
+pub fn unrotated_size(page: &PdfPage) -> (f32, f32) {
+    let (w, h) = (page.width().value, page.height().value);
+    match page.rotation().map(degrees_of).unwrap_or(0) {
+        90 | 270 => (h, w),
+        _ => (w, h),
     }
 }
 
@@ -394,7 +410,7 @@ pub fn apply_stamp(
     for index in 0..total {
         let (page_width, page_height) = {
             let page = doc.pages().get(index).map_err(|e| e.to_string())?;
-            (page.width().value, page.height().value)
+            unrotated_size(&page)
         };
 
         let label = match kind {
@@ -1106,6 +1122,34 @@ mod tests {
         assert_eq!(reloaded.pages().len(), 3);
 
         let _ = std::fs::remove_file(&path);
+    }
+
+    /// The wire page box must stay in the space that content is written in:
+    /// pdfium's own size has `/Rotate` applied, the front end would double-count it.
+    #[test]
+    fn page_info_reports_the_unrotated_box() {
+        let pdfium = engine();
+        let doc = three_page_doc(pdfium);
+        let before = page_infos(&doc).expect("pages")[1].clone();
+        assert_eq!(before.rotation, 0);
+
+        let mut page = doc.pages().get(1).expect("page 1");
+        page.set_rotation(rotation_of(90));
+
+        let after = page_infos(&doc).expect("pages")[1].clone();
+        assert_eq!(after.rotation, 90);
+        assert!(
+            (after.width - before.height).abs() < 0.5,
+            "width {} should read the unrotated height {}",
+            after.width,
+            before.height
+        );
+        assert!(
+            (after.height - before.width).abs() < 0.5,
+            "height {} should read the unrotated width {}",
+            after.height,
+            before.width
+        );
     }
 
     #[test]

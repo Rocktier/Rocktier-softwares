@@ -5,6 +5,7 @@ import { getCached, getRender } from '../services/renderCache';
 import type { AnnotTool, MarkupRect, PageInfo, RedactRect, RenderedPage, SearchHit } from '../types';
 import { devicePixelRatioCapped, displayRectToPdf, displaySize, pdfRectToDisplayFrac, renderWidth } from '../utils';
 import { useInView } from '../hooks/useInView';
+import type { PreviewSpec } from '../services/toolPreview';
 import { computePageWindow } from '../services/viewportWindow';
 
 // ── 视口窗口化（百页文档不整挂）─────────────────────────────
@@ -34,6 +35,8 @@ interface PageViewerProps {
   onSelect: (index: number) => void;
   onVisible: (index: number) => void;
   onStep?: (delta: number) => void;
+  /** 工具面板的实时预览（水印落点 / 裁剪框 / 分割线）；不传 = 不画。 */
+  preview?: PreviewSpec | null;
 }
 
 export function PageViewer({
@@ -302,12 +305,16 @@ function Page({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jump?.token]);
 
+  // The box must follow the same rotation-aware layout the placeholder and the
+  // virtualization offsets use, otherwise a `/Rotate 90` page jumps size the
+  // moment its bitmap arrives.
+  const box = displaySize(page, zoom);
   const cssWidth = rendered
     ? Math.round(rendered.width / devicePixelRatioCapped())
-    : Math.round(page.width * zoom * (96 / 72));
+    : box.width;
   const cssHeight = rendered
     ? Math.round(rendered.height / devicePixelRatioCapped())
-    : Math.round(page.height * zoom * (96 / 72));
+    : box.height;
 
   // Search hits that belong to this page, keeping their document-wide index so
   // the "active" one can be emphasised across pages.
