@@ -283,36 +283,47 @@
     });
   }
 
-  /* ── 切换器 ── */
+  /* ── 切换器（地球图标一键切换 en ↔ zh，与桌面客户端顶栏统一）── */
 
-  /* 两处挂载点：顶栏（桌面）与汉堡面板内（≤1080px）。
-     两份都要有 -- 否则窄屏下顶栏那份被 .links 之外的规则挡住，
-     用户在手机上根本找不到语言切换。 */
+  var GLOBE_SVG =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" ' +
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="9"/>' +
+    '<ellipse cx="12" cy="12" rx="3.8" ry="9"/>' +
+    '<path d="M3 12h18"/>' +
+    '</svg>';
+
+  /* 两处挂载点：顶栏（桌面，与 #themeBtn 同款 44×44 .ghost 地球按钮）
+     与汉堡面板内（≤1080px，地球图标 + 目标语言母语名）。 */
   function buildSwitcher() {
     ["langSwitch", "langSwitchMobile"].forEach(function (id, i) {
       var host = document.getElementById(id);
       if (!host) return;
-      var sel = document.createElement("select");
-      sel.id = i === 0 ? "langSelect" : "langSelectMobile";
-      sel.setAttribute("aria-label", uiText("ui.language", "Language"));
-      LOCALES.forEach(function (l) {
-        var opt = document.createElement("option");
-        opt.value = l.code;
-        opt.textContent = l.endonym;
-        sel.appendChild(opt);
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = i === 0 ? "langSelect" : "langSelectMobile";
+      btn.className = i === 0 ? "ghost lang-btn" : "lang-btn lang-btn-mobile";
+      btn.setAttribute("aria-label", uiText("ui.language", "Language"));
+      btn.innerHTML = i === 0 ? GLOBE_SVG : (GLOBE_SVG + '<span class="lang-btn-text"></span>');
+      btn.addEventListener("click", function () {
+        var next = currentCode === "zh" ? "en" : "zh";
+        setStore(STORAGE_KEY, next);
+        load(next);
       });
-      sel.addEventListener("change", function () {
-        setStore(STORAGE_KEY, sel.value);
-        load(sel.value);
-      });
-      host.appendChild(sel);
+      host.appendChild(btn);
     });
   }
 
   function syncSwitcher(code) {
+    var nextLabel = code === "zh" ? "English" : "中文";
+    var tip = code === "zh" ? "Switch to English" : "切换到中文";
     ["langSelect", "langSelectMobile"].forEach(function (id) {
-      var sel = document.getElementById(id);
-      if (sel) sel.value = code;
+      var btn = document.getElementById(id);
+      if (!btn) return;
+      btn.setAttribute("data-lang", code);
+      btn.setAttribute("title", tip);
+      var span = btn.querySelector(".lang-btn-text");
+      if (span) span.textContent = nextLabel;
     });
   }
 
