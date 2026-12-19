@@ -17,6 +17,10 @@
       "destination": "/privacy/longown.html"
     },
     {
+      "source": "/privacy/boneandink",
+      "destination": "/privacy/boneandink.html"
+    },
+    {
       "source": "/pricing",
       "destination": "/pricing.html"
     },
@@ -117,6 +121,10 @@
     {
       "source": "/privacy/longown.html",
       "destination": "/privacy/longown",
+      "permanent": true
+    },    {
+      "source": "/privacy/boneandink.html",
+      "destination": "/privacy/boneandink",
       "permanent": true
     },
     {
