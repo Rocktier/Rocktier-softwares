@@ -37,19 +37,19 @@
   --mono:"Geist Mono","SF Mono","JetBrains Mono","Fira Code",ui-monospace,monospace;
   /* ── Lenso 玻璃材质（站点副本，母版：docs/rocktier/tokens/glass.css，D-158）
      站点是静态消费方，不与 8 个产品仓做 md5 同步；改这里之前先看母版。 ── */
-  --glass-chrome-a:#1c1c1f;
-  --glass-chrome-b:#1a1a1d;
+  --glass-chrome-a:rgba(18,18,22,.74);
+  --glass-chrome-b:rgba(12,12,16,.66);
   --glass-panel-a:rgba(34,34,40,.78);
   --glass-panel-b:rgba(28,28,34,.76);
   --glass-float-a:rgba(28,28,32,.95);
   --glass-float-b:rgba(24,24,28,.93);
   --glass-pill-a:rgba(255,255,255,.10);
   --glass-pill-b:rgba(255,255,255,.05);
-  --glass-hairline:rgba(255,255,255,.10);
-  --glass-hairline-strong:rgba(255,255,255,.18);
-  --glass-top-sheen:rgba(255,255,255,0);
-  --glass-blur:0px;
-  --glass-saturate:100%;
+  --glass-hairline:rgba(255,255,255,.11);
+  --glass-hairline-strong:rgba(255,255,255,.22);
+  --glass-top-sheen:rgba(255,255,255,.09);
+  --glass-blur:20px;
+  --glass-saturate:180%;
   --glass-radius:18px;
   --glass-shadow:0 10px 30px rgba(0,0,0,.68);
   --glass-shadow-pill:0 2px 8px rgba(0,0,0,.40);
@@ -106,19 +106,19 @@
   --svg-lo:#ffffff;
   --dot:#666666;
   --head-bg:rgba(250,250,250,0.85);
-  --glass-chrome-a:#fafafa;
-  --glass-chrome-b:#ffffff;
+  --glass-chrome-a:rgba(250,250,250,.78);
+  --glass-chrome-b:rgba(255,255,255,.70);
   --glass-panel-a:rgba(255,255,255,.88);
   --glass-panel-b:rgba(250,250,250,.85);
   --glass-float-a:rgba(255,255,255,.98);
   --glass-float-b:rgba(250,250,250,.96);
   --glass-pill-a:#ffffff;
   --glass-pill-b:#fafafa;
-  --glass-hairline:#ebebeb;
-  --glass-hairline-strong:#c9c9c9;
-  --glass-top-sheen:rgba(255,255,255,0);
-  --glass-blur:0px;
-  --glass-saturate:100%;
+  --glass-hairline:rgba(0,0,0,.08);
+  --glass-hairline-strong:rgba(0,0,0,.18);
+  --glass-top-sheen:rgba(255,255,255,.85);
+  --glass-blur:20px;
+  --glass-saturate:180%;
   --glass-shadow:0 0 0 1px rgba(0,0,0,0.08),0 0 0 2px #fafafa;
   --glass-shadow-pill:0 0 0 1px #ebebeb;
   --accent-muted:rgba(23,23,23,.05);
@@ -199,11 +199,13 @@ body{font-family:var(--font);color:var(--text);line-height:var(--lh);-webkit-fon
    反而最不显眼；这里给它一个实心按钮（zcode 的做法），高度与 44px 图标按钮对齐。
    1080px 以下主导航收起进汉堡菜单，按钮同时隐藏——菜单里已有 Download，
    窄屏再占 100px 会把语言切换器挤出去。 */
-.btn-head{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 1.15rem;background:var(--accent);color:var(--on-accent);font-size:.9rem;font-weight:600;border-radius:var(--radius-sm);text-decoration:none;white-space:nowrap;transition:transform .2s var(--ease),box-shadow .2s var(--ease)}
-.btn-head:hover{transform:translateY(-1px);box-shadow:0 6px 18px var(--accent-glow)}
+.btn-head{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 1.15rem;background:var(--accent);color:var(--on-accent);font-size:.9rem;font-weight:600;border-radius:var(--radius-sm);text-decoration:none;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.16);transition:transform .2s var(--ease),box-shadow .2s var(--ease)}
+.btn-head:hover{transform:translateY(-1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 6px 18px var(--accent-glow)}
+.btn-head:active{transform:translateY(0) scale(.98);transition-duration:80ms}
 @media (max-width:1080px){.btn-head{display:none}}
 .ghost{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text2);width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background-color .18s var(--ease),border-color .18s var(--ease),color .18s var(--ease),transform .18s var(--ease)}
 .ghost:hover{background:var(--card-hover);border-color:var(--border-hover);color:var(--text)}
+.ghost:active{transform:scale(.95);transition-duration:80ms}
 .ghost{position:relative}
 .ghost::before{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:44px;height:44px}
 /* Touch target: expand the hit area to 44x44px without changing the visual size */
@@ -235,8 +237,12 @@ body{font-family:var(--font);color:var(--text);line-height:var(--lh);-webkit-fon
    格高按 (1152 - 2×12) / 3 / 1.6 ≈ 235px 反推，首屏总高压在 830 以内。 */
 .hero-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s3);
   margin-top:var(--s5);position:relative;z-index:2}
-.hero-strip figure{margin:0;border-radius:var(--radius-sm);overflow:hidden;
-  border:1px solid var(--border);background:var(--bg2)}
+.hero-strip figure{margin:0;border-radius:10px;overflow:hidden;
+  border:1px solid var(--border);background:var(--bg2);
+  box-shadow:0 2px 8px rgba(0,0,0,.06),0 14px 36px -18px rgba(0,0,0,.22);
+  transition:transform .26s var(--ease),box-shadow .26s var(--ease),border-color .26s var(--ease)}
+.hero-strip figure:hover{transform:translateY(-2px);border-color:var(--border-hover);
+  box-shadow:0 4px 12px rgba(0,0,0,.08),0 20px 44px -16px rgba(0,0,0,.28)}
 .hero-strip img{display:block;width:100%;height:auto;aspect-ratio:1.6;object-fit:cover;object-position:top center}
 @media (max-width:640px){
   .hero-strip{grid-template-columns:minmax(0,1fr);gap:var(--s2)}
@@ -251,7 +257,9 @@ body{font-family:var(--font);color:var(--text);line-height:var(--lh);-webkit-fon
  * 居中不铺满；比例跟取景走（shots.json 纪律：不强行统一比例）——
  * 统一的是处理与位置，不是尺寸，这与下方细节卷轴同一立场。 */
 .hero-visual{margin:var(--s6) auto 0;width:fit-content;max-width:100%;position:relative;z-index:2}
-.hero-visual img{display:block;max-width:100%;height:auto;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg2)}
+.hero-visual img{display:block;max-width:100%;height:auto;border-radius:12px;border:1px solid var(--border);background:var(--bg2);
+  box-shadow:0 2px 10px rgba(0,0,0,.08),0 28px 68px -22px rgba(0,0,0,.32)}
+[data-theme="light"] .hero-visual img{box-shadow:0 2px 10px rgba(0,0,0,.05),0 24px 60px -20px rgba(0,0,0,.16)}
 .hero-in > :last-child{margin-block-end:0}
 .hero-in{text-align:center;position:relative;z-index:2}
 /* 打字动画会把标题从 1 行「长」到 2 行，结束时把 .lead 与按钮整体下推。
@@ -311,9 +319,10 @@ body{font-family:var(--font);color:var(--text);line-height:var(--lh);-webkit-fon
 /* 注意：本类的 display:flex 曾击穿 [hidden]（license.html 的状态机靠它）。
    文件开头已有 [hidden]{display:none!important} 兜底，别删那条。 */
 .cta-row{display:flex;gap:var(--s3);justify-content:center;flex-wrap:wrap;margin-block-start:var(--s4)}
-.btn{display:inline-block;background:var(--accent);color:var(--on-accent);font-weight:500;padding:.85rem 1.7rem;border-radius:var(--radius-md);text-decoration:none;font-size:.95rem;transition:transform .18s var(--ease),opacity .18s var(--ease),background-color .18s var(--ease),box-shadow .18s var(--ease)}
-.btn:hover{box-shadow:0 0 30px var(--accent-glow),0 8px 24px rgba(0,0,0,.4);transform:translateY(-1px)}
-.ghost-link{color:var(--text);text-decoration:none;padding:.85rem .4rem;font-weight:500;border-bottom:1px solid var(--border-hover)}
+.btn{display:inline-block;background:var(--accent);color:var(--on-accent);font-weight:500;padding:.85rem 1.7rem;border-radius:8px;text-decoration:none;font-size:.95rem;box-shadow:inset 0 1px 0 rgba(255,255,255,.15);transition:transform .18s var(--ease),opacity .18s var(--ease),background-color .18s var(--ease),box-shadow .18s var(--ease)}
+.btn:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 0 30px var(--accent-glow),0 8px 24px rgba(0,0,0,.28);transform:translateY(-1px)}
+.btn:active{transform:translateY(0) scale(.985);transition-duration:80ms}
+.ghost-link{color:var(--text);text-decoration:none;padding:.85rem .4rem;font-weight:500;border-bottom:1px solid var(--border-hover);transition:color .2s var(--ease),border-color .2s var(--ease)}
 .ghost-link:hover{color:var(--accent);border-color:var(--accent)}
 /* Generic ghost variant for .btn (e.g. the PayPal alt button in price cards).
    Without this, the bare .ghost icon-button rules (fixed 44x44) collide with
@@ -1099,20 +1108,20 @@ a.pt-row:hover,a.pt-row:focus-visible{color:var(--accent)}
 .idx-group:first-child{margin-top:0}
 .idx-group h3{margin:0;font-size:.95rem;font-weight:600;letter-spacing:.02em;color:var(--text2)}
 .idx-row{display:grid;grid-template-columns:7rem minmax(0,1fr) 5.5rem 7rem 12rem;
-  column-gap:var(--s4);align-items:center;min-height:6.75rem;padding:0 .375rem;
-  border-bottom:1px solid var(--border);transition:background-color .2s var(--ease)}
-/* 行首缩略图：与该产品产品页首屏主视觉同一条取景（同一文件，同一套
-   发丝边处理），扫列表即可「认出」产品，不必逐行读描述（2026-11-23
-   外部评审共识）。7rem × 1.6，2x 源下采样保持锐利；圆角用 8px ——
-   小元素档，与 .card-dl .btn.dl 同档，不占用 radius-sm 的 12px。
-   alt 为空：产品名就在旁边，图是装饰性重复，读屏不该念两遍。 */
+  column-gap:var(--s4);align-items:center;min-height:6.75rem;padding:0 .65rem;
+  border-radius:10px;border-bottom:1px solid var(--border);
+  transition:background-color .22s var(--ease)}
 .idx-thumb{width:7rem;aspect-ratio:1.6;object-fit:cover;object-position:top center;display:block;
-  border-radius:8px;border:1px solid var(--border);background:var(--bg2)}
+  border-radius:8px;border:1px solid var(--border);background:var(--bg2);
+  transition:transform .26s var(--ease),box-shadow .26s var(--ease),border-color .26s var(--ease)}
 .idx-row:hover{background:var(--accent-muted)}
+.idx-row:hover .idx-thumb{transform:scale(1.035);border-color:var(--border-hover);
+  box-shadow:0 8px 20px -8px rgba(0,0,0,.28)}
 /* 产品名是整行的主入口，但它是行内链接，盒高只有 22px。
    WCAG 2.5.8 的 24px 下限在这里该满足：给成 inline-block 并抬到 24。 */
 .idx-name{font-size:1.05rem;font-weight:600;letter-spacing:-.01em;color:var(--text);text-decoration:none;white-space:nowrap;
-  display:inline-block;min-height:1.5rem}
+  display:inline-block;min-height:1.5rem;transition:transform .22s var(--ease),color .2s var(--ease)}
+.idx-row:hover .idx-name{transform:translateX(2px)}
 .idx-name span{color:var(--text3);font-weight:450}
 .idx-row:hover .idx-name span{color:var(--text2)}
 .idx-desc{margin:.15rem 0 0;font-size:.9rem;color:var(--text2)}
@@ -1132,7 +1141,7 @@ a.pt-row:hover,a.pt-row:focus-visible{color:var(--accent)}
    也和下面按功能分组的清单重复。首屏与功能区现在都不放图。 */
 
 /* 购买横幅：反色块 + 价目三行 */
-[data-page="index"] .buy-band{background:var(--accent);color:var(--on-accent);border-color:var(--accent);text-align:start;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:3rem;align-items:center}
+[data-page="index"] .buy-band{background:var(--accent);color:var(--on-accent);border-color:var(--accent);border-radius:var(--glass-radius);text-align:start;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:3rem;align-items:center;box-shadow:0 24px 60px -24px rgba(0,0,0,.35)}
 [data-page="index"] .buy-band .buy-copy .sec-title{margin:0 0 var(--s3)}
 [data-page="index"] .buy-band p{color:var(--on-accent);opacity:.78;max-width:48ch;margin:0 0 var(--s5)}
 [data-page="index"] .buy-band .cta-row{justify-content:flex-start}

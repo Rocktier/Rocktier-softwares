@@ -301,14 +301,19 @@ body {
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface-2);
+  animation: rt-panel-in var(--dur-state) var(--ease) both;
 }
 .row-cmp .cmp-canvas {
   height: 240px;
-  border-radius: var(--radius-sm);
+  border-radius: 7px;
 }
 .row-cmp-foot {
   display: flex;
   justify-content: flex-end;
+}
+@keyframes rt-pulse-soft {
+  0%, 100% { opacity: 0.48; }
+  50% { opacity: 0.92; }
 }
 .cmp-loading {
   margin: 0;
@@ -316,6 +321,7 @@ body {
   font-size: 12px;
   color: var(--text-tertiary);
   text-align: center;
+  animation: rt-pulse-soft 1.4s var(--ease) infinite;
 }
 .row:hover {
   background: var(--bg-card-hover);
@@ -590,6 +596,7 @@ body {
   margin: 0;
 }
 .info-tip {
+  position: relative;
   width: 14px;
   height: 14px;
   flex: none;
@@ -606,16 +613,44 @@ body {
   line-height: 1;
   cursor: help;
   transition: color var(--dur-hover) var(--ease),
-    border-color var(--dur-hover) var(--ease);
+    border-color var(--dur-hover) var(--ease),
+    background-color var(--dur-hover) var(--ease);
+}
+.info-tip::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
 }
 .info-tip:hover,
 .info-tip:focus-visible {
   color: var(--text);
   border-color: var(--text-tertiary);
+  background: var(--bg-card-hover);
 }
 .info-tip:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+@keyframes rt-tip-in {
+  from { opacity: 0; translate: 0 -92%; }
+  to { opacity: 1; translate: 0 -100%; }
+}
+.info-popover {
+  position: fixed;
+  z-index: 120;
+  width: 240px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--glass-hairline, var(--border));
+  background: linear-gradient(180deg, var(--glass-panel-a, var(--surface-2)) 0%, var(--glass-panel-b, var(--surface-2)) 100%);
+  backdrop-filter: blur(var(--glass-blur, 14px)) saturate(var(--glass-saturate, 160%));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 14px)) saturate(var(--glass-saturate, 160%));
+  box-shadow: var(--glass-shadow-pill);
+  color: var(--text);
+  font-size: 11.5px;
+  line-height: 1.48;
+  pointer-events: none;
+  animation: rt-tip-in var(--dur-hover) var(--ease) both;
 }
 .chips {
   display: flex;
@@ -701,6 +736,7 @@ body {
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface-2);
+  animation: rt-pill-in var(--dur-state) var(--ease) both;
 }
 .band-hero {
   display: flex;
@@ -1342,7 +1378,12 @@ body {
   .toast,
   .drawer,
   .sidebar-edge,
-  .ql-overlay {
+  .ql-overlay,
+  .row-cmp,
+  .band,
+  .info-popover,
+  .cmp-loading,
+  .cmp-handle {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
@@ -1415,6 +1456,7 @@ button:active:not(:disabled),
   width: 100%;
   height: 100%;
   overflow: hidden;
+  --split: 50%;
 }
 .cmp-img {
   position: absolute;
@@ -1425,25 +1467,73 @@ button:active:not(:disabled),
   user-select: none;
   pointer-events: none;
 }
+.cmp-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--split);
+  width: 1.5px;
+  transform: translateX(-50%);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.25), 0 0 10px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+  z-index: 3;
+}
+.cmp-handle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -1px;
+  color: var(--text-primary);
+  background: linear-gradient(180deg, var(--glass-panel-a, rgba(255, 255, 255, 0.85)) 0%, var(--glass-panel-b, rgba(245, 245, 247, 0.78)) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(10px) saturate(160%);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+  transition: scale var(--dur-hover) var(--ease);
+}
+.cmp-canvas:hover .cmp-handle {
+  scale: 1.07;
+}
+.cmp-canvas:active .cmp-handle {
+  scale: 0.96;
+}
 .cmp-label {
   position: absolute;
   top: 10px;
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-card-hover);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--glass-hairline, var(--border));
+  background: linear-gradient(180deg, var(--glass-panel-a, var(--bg-card-hover)) 0%, var(--glass-panel-b, var(--bg-card-hover)) 100%);
+  backdrop-filter: blur(10px) saturate(150%);
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
   color: var(--text-primary);
   pointer-events: none;
+  z-index: 3;
 }
 .cmp-label-left { left: 10px; }
 .cmp-label-right { right: 10px; }
+/* 透明滑杆铺满整个画布：保留原生 range 键盘/读屏语义，但用户直接在图上左右刮开对比。 */
 .cmp-range {
   position: absolute;
-  left: 50%;
-  bottom: 12px;
-  transform: translateX(-50%);
-  width: min(420px, 60%);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
   pointer-events: auto;
+  z-index: 4;
 }
 @font-face {
   font-family: "Rocktier CJK";

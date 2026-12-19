@@ -338,6 +338,12 @@
   display: flex;
   flex-direction: column;
   background: var(--bg-primary);
+  animation: rt-grid-in var(--dur-state) var(--ease) both;
+}
+
+@keyframes rt-grid-in {
+  from { opacity: 0; scale: 0.988; }
+  to { opacity: 1; scale: 1; }
 }
 
 .grid-bar {
@@ -383,6 +389,9 @@
   font-weight: 500;
   letter-spacing: 0;
   cursor: pointer;
+  transition: background-color var(--dur-hover) var(--ease),
+    border-color var(--dur-hover) var(--ease),
+    color var(--dur-hover) var(--ease);
 }
 
 .grid-btn:hover:not(:disabled) {
@@ -428,6 +437,7 @@
   font: inherit;
   text-align: center;
   cursor: pointer;
+  transition: background-color var(--dur-hover) var(--ease);
 }
 
 .grid-cell:hover {
@@ -463,8 +473,15 @@
   max-height: 100%;
   object-fit: contain;
   display: block;
-  border-radius: 4px;
+  border-radius: 5px;
   box-shadow: var(--page-shadow);
+  transition: translate var(--dur-hover) var(--ease),
+    box-shadow var(--dur-hover) var(--ease);
+}
+
+.grid-cell:hover .grid-img {
+  translate: 0 -2px;
+  box-shadow: var(--glass-shadow-pill, var(--page-shadow));
 }
 
 .grid-cell.selected .grid-img {
@@ -648,12 +665,24 @@
    parse_ranges 同源），这里只负责外观。三条都必须 pointer-events:none：
    预览是提示，不能挡住选字与框选。 */
 
-/* 裁剪保留区：框内亮、框外压暗（.page 已 overflow:hidden，外扩阴影自然被裁掉）。 */
+/* 裁剪保留区：框内亮、框外压暗，纯 CSS 绘制四角 L 型专业裁剪手柄，
+   修改数值时 90ms 平滑跟随不跳帧。 */
 .pv-crop {
   position: absolute;
   pointer-events: none;
-  border: 1.5px dashed var(--accent);
-  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.22);
+  border: 1px dashed var(--accent);
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.24);
+  background:
+    linear-gradient(var(--accent), var(--accent)) top left / 14px 2.5px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) top left / 2.5px 14px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) top right / 14px 2.5px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) top right / 2.5px 14px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) bottom left / 14px 2.5px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) bottom left / 2.5px 14px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) bottom right / 14px 2.5px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) bottom right / 2.5px 14px no-repeat;
+  transition: left var(--dur-hover) var(--ease), top var(--dur-hover) var(--ease),
+    width var(--dur-hover) var(--ease), height var(--dur-hover) var(--ease);
   z-index: 3;
 }
 
@@ -666,10 +695,11 @@
   font-family: Helvetica, Arial, sans-serif;
   white-space: pre;
   line-height: 1;
+  transition: left var(--dur-hover) var(--ease), top var(--dur-hover) var(--ease), opacity var(--dur-hover) var(--ease);
   z-index: 3;
 }
 
-/* 分割线：画在它所在页的下沿，即「这一页之后切开」。 */
+/* 分割线：画在它所在页的下沿，居中挂一枚剪刀微胶囊，一眼区分页面边界与拆分断点。 */
 .pv-cut {
   position: absolute;
   left: 0;
@@ -679,6 +709,21 @@
   border-top: 2px dashed var(--accent);
   pointer-events: none;
   z-index: 4;
+}
+
+.pv-cut::after {
+  content: "✂";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, -50%);
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 10px;
+  line-height: 1.4;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
 }
 
 /* 应用/取消浮出条：与 FindBar 同位同款，红色系提醒这里等着一个不可逆决定。 */
@@ -1782,9 +1827,15 @@ html[data-scrolling='1'] .toolstrip.tool-dock:not(:focus-within) {
 /* ── 工具面板：右栏常驻，正文不遮挡 ──────────────────────────────
    和检查器同宽同列，只是自己滚动、页脚钉住：填数字的时候画布一直在视线里。
    几何写在组件内联样式（见 toolPreview），这里只管外观。 */
+@keyframes rt-tool-in {
+  from { opacity: 0; translate: 8px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+
 .inspector.tool {
-  gap: 8px;
+  gap: 10px;
   overflow: hidden;
+  animation: rt-tool-in var(--dur-state) var(--ease) both;
 }
 
 .tool-head {
@@ -1803,10 +1854,13 @@ html[data-scrolling='1'] .toolstrip.tool-dock:not(:focus-within) {
   height: 24px;
   flex: none;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: 7px;
   background: transparent;
   color: var(--text-tertiary);
   cursor: pointer;
+  transition: background-color var(--dur-hover) var(--ease),
+    border-color var(--dur-hover) var(--ease),
+    color var(--dur-hover) var(--ease);
 }
 
 .tool-close:hover {
@@ -1853,10 +1907,12 @@ html[data-scrolling='1'] .toolstrip.tool-dock:not(:focus-within) {
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  padding: 8px 10px;
+  padding: 10px 12px;
   border: 1px solid var(--border);
+  border-left: 2.5px solid var(--accent);
   border-radius: 8px;
   background: var(--bg-card);
+  animation: rt-pill-in var(--dur-enter) var(--ease) both;
 }
 
 .result-sizes {
@@ -2202,7 +2258,13 @@ html[data-scrolling='1'] .toolstrip.tool-dock:not(:focus-within) {
   .toast,
   .drawer,
   .sidebar-edge,
-  .ql-overlay {
+  .ql-overlay,
+  .grid-wrap,
+  .grid-img,
+  .inspector.tool,
+  .result-strip,
+  .pv-crop,
+  .pv-stamp {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }

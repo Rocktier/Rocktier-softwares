@@ -1107,7 +1107,7 @@ export default function App() {
                   {expandPath === f.path ? (
                     <div className="row-cmp">
                       {expandUrls.src && expandUrls.out ? (
-                        <div className="cmp-canvas">
+                        <div className="cmp-canvas" style={{ ["--split" as string]: `${expandSplit}%` }}>
                           <img className="cmp-img" src={expandUrls.src} alt="" />
                           <img
                             className="cmp-img"
@@ -1115,6 +1115,9 @@ export default function App() {
                             alt=""
                             style={{ clipPath: `inset(0 0 0 ${expandSplit}%)` }}
                           />
+                          <span className="cmp-divider" aria-hidden="true">
+                            <span className="cmp-handle">‹ ›</span>
+                          </span>
                           <span className="cmp-label cmp-label-left">{t("之前", "Before")}</span>
                           <span className="cmp-label cmp-label-right">{t("之后", "After")}</span>
                           <input
@@ -1434,7 +1437,7 @@ export default function App() {
       {compareSrc && compareOut ? (
         <div className="cmp-overlay" role="dialog" aria-modal="true" onClick={closeCompare}>
           <div className="cmp-frame" onClick={(e) => e.stopPropagation()}>
-            <div className="cmp-canvas">
+            <div className="cmp-canvas" style={{ ["--split" as string]: `${compareSplit}%` }}>
               <img className="cmp-img" src={compareSrcUrl || ""} alt="" />
               <img
                 className="cmp-img"
@@ -1442,6 +1445,9 @@ export default function App() {
                 alt=""
                 style={{ clipPath: `inset(0 0 0 ${compareSplit}%)` }}
               />
+              <span className="cmp-divider" aria-hidden="true">
+                <span className="cmp-handle">‹ ›</span>
+              </span>
               <span className="cmp-label cmp-label-left">{t("之前", "Before")}</span>
               <span className="cmp-label cmp-label-right">{t("之后", "After")}</span>
               <input

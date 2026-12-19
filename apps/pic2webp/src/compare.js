@@ -38,6 +38,7 @@ function mountPair(ids, getFile, size) {
   function setSplit(pct) {
     range.value = String(pct);
     after.style.clipPath = `inset(0 0 0 ${pct}%)`;
+    range.parentElement?.style.setProperty("--split", `${pct}%`);
   }
   range.addEventListener("input", () => setSplit(Number(range.value) || 0));
 
