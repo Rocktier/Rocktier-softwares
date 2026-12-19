@@ -55,6 +55,8 @@ const namingMode = "basename";
 // 递归与删源不再是常驻开关：前者在拖入文件夹时问一次，后者在 ⋯ 菜单里显式开启。
 // 一个静默生效的全局开关，惩罚的是记性而不是操作 —— 这是它们被拿掉的原因。
 let recursiveWanted = false;
+// 本批里是否真的因为递归关着而跳过了子文件夹——决定「添加文件夹」按钮的 tooltip 说哪句。
+let folderSkipped = false;
 let deleteSourceWanted = false;
 // 输出格式：产品叫 Pic2WebP，默认就是 WebP；AVIF 是「同一件事的另一种容器」，
 // 属低频选择，入口放在 ⋯ 菜单（该菜单的既定职责就是收低频与破坏性操作）。
@@ -205,8 +207,17 @@ async function maybeAskRecursion(paths) {
   if (!hasFolder) return;
   const yes = await ask(t("confirm-recursive"), { title: "Pic2WebP", kind: "question" });
   recursiveWanted = !!yes;
-  const hint = document.getElementById("folder-hint");
-  if (hint) hint.hidden = !!yes;
+  folderSkipped = !yes;
+  syncFolderTip();
+}
+
+/* §二-2 ①：「已跳过子文件夹」不再霸占网格顶部一行警告色，改挂回它讲的那个
+   控件——「添加文件夹…」的 tooltip。只有真跳过过一次才出现：递归开着时说这句
+   与当前设置相反，比不更有害。 */
+function syncFolderTip() {
+  const btn = $("#folder-btn");
+  if (!btn) return;
+  btn.title = folderSkipped ? t("folder-hint") : t("folder-tip");
 }
 
 // 在文件列表顶部显示一条临时提示：拖入了不支持的文件。
@@ -1370,6 +1381,8 @@ function clearAllFiles() {
   files = [];
   stats = null;
   retryBase = null;
+  folderSkipped = false;
+  syncFolderTip();
   batchPaths = [];
   totalTasks = 0;
   resetBatchLedger();
@@ -1797,7 +1810,7 @@ function openMoreMenu() {
     item(t("mi-clear-all"), { run: () => clearAllFiles() }),
     item(t("mi-include-subfolders"), {
       checked: recursiveWanted,
-      run: () => { recursiveWanted = !recursiveWanted; updateStatusMeta(); },
+      run: () => { recursiveWanted = !recursiveWanted; if (recursiveWanted) folderSkipped = false; syncFolderTip(); updateStatusMeta(); },
     }),
     item(t("mi-remove-originals"), {
       checked: deleteSourceWanted,
@@ -1881,6 +1894,7 @@ async function init() {
 
   // First render so the empty-state guide toggle gets its click listener bound
   renderFiles();
+  syncFolderTip();
 
   // Re-render on language change (for dynamic content not covered by applyLang)
   window.addEventListener("lang-changed", () => {
@@ -1888,6 +1902,8 @@ async function init() {
     updateConvertBtn();
     // 耗时是算出来的字符串（「1.8 秒」/「1.8 s」），data-i18n 管不到它。
     updateRunResult();
+    // 按钮 tooltip 同样是 JS 写的，切语言要重刷。
+    syncFolderTip();
     // 底栏输出路径与状态摘要都是 JS 写入的，data-i18n 刷不到：切语言时
     // 手动重刷，否则中文界面会残留 "Same as source"。
     if (pathText) {

@@ -108,6 +108,7 @@ const dict = {
     "select-output-dir": "Select output directory",
     "select-folder": "Add Folder…",
     "folder-hint": "Subfolders skipped. Turn on Include Subfolders from the \u22ef menu to add them.",
+    "folder-tip": "Scan a folder and add the images inside it",
     /* 目录行：后端把目录展开成若干实际文件，目录行自己收不到进度事件，
        这三句是它唯一的说明文字（见 app.js finalizeFolderRows）。 */
     "folder-files": "{n} file(s) inside",
@@ -301,6 +302,7 @@ const dict = {
     "select-output-dir": "选择输出目录",
     "select-folder": "添加文件夹…",
     "folder-hint": "已跳过子文件夹。需要时从 \u22ef 菜单开启「包含子文件夹」。",
+    "folder-tip": "扫描文件夹并添加其中的图片",
     "folder-files": "内含 {n} 个文件",
     "folder-files-failed": "内含 {n} 个文件 · {m} 个失败",
     "folder-empty": "内无可转换文件",
