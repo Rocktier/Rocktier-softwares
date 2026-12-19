@@ -262,6 +262,16 @@ export const IconFlatten = ({ size = 16 }: IconProps) => (
   </svg>
 );
 
+/** Page grid: four cells, one filled to read as "current view". */
+export const IconGrid = ({ size = 16 }: IconProps) => (
+  <svg {...base(size)}>
+    <rect x="2.5" y="2.5" width="4.6" height="4.6" rx="1" />
+    <rect x="8.9" y="2.5" width="4.6" height="4.6" rx="1" />
+    <rect x="2.5" y="8.9" width="4.6" height="4.6" rx="1" />
+    <rect x="8.9" y="8.9" width="4.6" height="4.6" rx="1" opacity="0.45" />
+  </svg>
+);
+
 export const IconRotateLeft = ({ size = 16 }: IconProps) => (
   <svg {...base(size)}>
     <path d="M2.5 8a5.5 5.5 0 1 1 1.8 4.1" />

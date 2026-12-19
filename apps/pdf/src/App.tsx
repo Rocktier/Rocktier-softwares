@@ -23,6 +23,7 @@ import { StampDialog } from './components/StampDialog';
 import { SignDialog, type SignTab, type SignPlacement } from './components/SignDialog';
 import { StatusBar } from './components/StatusBar';
 import { ThumbnailRail } from './components/ThumbnailRail';
+import { PageGrid } from './components/PageGrid';
 import { Toolbar } from './components/Toolbar';
 import { usePdf } from './hooks/usePdf';
 import { useI18n, useT } from './i18n';
@@ -142,6 +143,8 @@ export function App() {
   const [current, setCurrent] = useState(0);
   const [jump, setJump] = useState<{ index: number; token: number } | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
+  /** 页面管理视图：false = 左栏缩略图 + 单页阅读，true = 全画布多列网格。 */
+  const [gridView, setGridView] = useState(false);
   const [license, setLicense] = useState<LicenseInfo | null>(null);
   /* B1：吊销复检判定 revoked 时置位，激活框顶部显示「许可已被吊销」专属通告 ——
      回执已清、info 与试用到期无从区分，verdict 是唯一可靠的传递点。 */
@@ -1078,6 +1081,22 @@ export function App() {
     [pdf]
   );
 
+  /** 网格里的 Shift 连选：并入已有选区，这样能一段一段地框出合同章节。 */
+  const selectRange = useCallback(
+    (from: number, to: number) => {
+      const next = new Set(pdf.selected);
+      for (let i = from; i <= to; i += 1) next.add(i);
+      pdf.setSelected([...next].sort((a, b) => a - b));
+    },
+    [pdf]
+  );
+
+  /** 双击格子 = 「就这页，给我看正文」：退出网格并跳到那页。 */
+  const openFromGrid = useCallback((index: number) => {
+    setGridView(false);
+    selectPage(index);
+  }, [selectPage]);
+
   /* ── Render ─────────────────────────────────────────────────── */
 
   const doc = pdf.doc;
@@ -1151,52 +1170,73 @@ export function App() {
            读屏用户在标题序列里应该能直接跳到"当前打开的文档"（2026-10-25 审计 D-78：整屏 0 个标题、无 main） */
         <main className="main">
           <h1 className="visually-hidden">{doc.name}</h1>
-          <ThumbnailRail
-            pages={doc.pages}
-            revision={pdf.revision}
-            current={current}
-            selected={pdf.selected}
-            onSelect={selectPage}
-            onMove={pdf.move}
-          />
-          <div className="viewer-wrap">
-            <PageViewer
+          {gridView ? (
+            /* 网格视图接管「缩略图栏 + 单页阅读」整块：页面管理时不需要同时看正文，
+               删页/提取/旋转仍走工具栏与右侧面板，这里不复制第二套动作。 */
+            <PageGrid
               pages={doc.pages}
               revision={pdf.revision}
-              zoom={zoom}
+              current={current}
               selected={pdf.selected}
-              jump={jump}
-              hits={hits}
-              activeHit={activeHit}
-              markupTool={markupTool}
-              onMarkup={(rect) => void applyMarkup(rect)}
-              redactMode={redactMode}
-              redactRects={redactRects}
-              onRedactRect={addRedactRect}
-              onNoteAt={handlePageClick}
-              onSelect={toggleSelected}
-              onVisible={setCurrent}
-              onStep={stepPage}
+              onToggle={toggleSelected}
+              onRange={selectRange}
+              onOpen={openFromGrid}
+              onMove={pdf.move}
+              onSelectAll={() => pdf.setSelected(doc.pages.map((p) => p.index))}
+              onClear={() => pdf.setSelected([])}
+              onExit={() => setGridView(false)}
             />
-            {redactRects.length > 0 ? (
-              <RedactBar
-                count={redactRects.length}
-                onApply={() => setRedactConfirm(true)}
-                onCancel={cancelRedact}
+          ) : (
+            <>
+              <ThumbnailRail
+                pages={doc.pages}
+                revision={pdf.revision}
+                current={current}
+                selected={pdf.selected}
+                onSelect={selectPage}
+                onMove={pdf.move}
+                onGridView={() => setGridView(true)}
               />
-            ) : null}
-            {findOpen ? (
-              <FindBar
-                query={findQuery}
-                hitCount={hits.length}
-                active={activeHit}
-                onQuery={setFindQuery}
-                onPrev={() => stepHit(-1)}
-                onNext={() => stepHit(1)}
-                onClose={() => setFindOpen(false)}
-              />
-            ) : null}
-          </div>
+              <div className="viewer-wrap">
+                <PageViewer
+                  pages={doc.pages}
+                  revision={pdf.revision}
+                  zoom={zoom}
+                  selected={pdf.selected}
+                  jump={jump}
+                  hits={hits}
+                  activeHit={activeHit}
+                  markupTool={markupTool}
+                  onMarkup={(rect) => void applyMarkup(rect)}
+                  redactMode={redactMode}
+                  redactRects={redactRects}
+                  onRedactRect={addRedactRect}
+                  onNoteAt={handlePageClick}
+                  onSelect={toggleSelected}
+                  onVisible={setCurrent}
+                  onStep={stepPage}
+                />
+                {redactRects.length > 0 ? (
+                  <RedactBar
+                    count={redactRects.length}
+                    onApply={() => setRedactConfirm(true)}
+                    onCancel={cancelRedact}
+                  />
+                ) : null}
+                {findOpen ? (
+                  <FindBar
+                    query={findQuery}
+                    hitCount={hits.length}
+                    active={activeHit}
+                    onQuery={setFindQuery}
+                    onPrev={() => stepHit(-1)}
+                    onNext={() => stepHit(1)}
+                    onClose={() => setFindOpen(false)}
+                  />
+                ) : null}
+              </div>
+            </>
+          )}
           <Inspector
             doc={doc}
             current={current}

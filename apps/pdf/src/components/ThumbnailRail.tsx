@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
 import { useT } from '../i18n';
+import { IconGrid } from './Logo';
 import { getCached, getRender } from '../services/renderCache';
 import type { PageInfo, RenderedPage } from '../types';
 import { devicePixelRatioCapped, displaySize } from '../utils';
@@ -22,6 +23,8 @@ interface ThumbnailRailProps {
   selected: number[];
   onSelect: (index: number) => void;
   onMove: (from: number, to: number) => void;
+  /** 切到全画布网格视图；不给这个回调时（如窄窗）按钮不出现。 */
+  onGridView?: () => void;
 }
 
 export function ThumbnailRail({
@@ -31,6 +34,7 @@ export function ThumbnailRail({
   selected,
   onSelect,
   onMove,
+  onGridView,
 }: ThumbnailRailProps) {
   const t = useT();
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -137,7 +141,20 @@ export function ThumbnailRail({
   return (
     <div ref={scrollRef} className="rail">
       <div ref={headerRef} className="rail-header">
-        {t('rail.pages')} · {pages.length}
+        <span className="rail-header-text">
+          {t('rail.pages')} · {pages.length}
+        </span>
+        {onGridView ? (
+          <button
+            type="button"
+            className="rail-grid-btn"
+            title={t('grid.title')}
+            aria-label={t('grid.title')}
+            onClick={onGridView}
+          >
+            <IconGrid size={14} />
+          </button>
+        ) : null}
       </div>
       {children}
     </div>

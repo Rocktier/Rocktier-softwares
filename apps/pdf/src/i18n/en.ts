@@ -84,6 +84,15 @@ export const en = {
     page: 'Page',
   },
 
+  grid: {
+    title: 'Page grid',
+    selected: '{count} selected',
+    hint: 'Click to select, Shift-click for a range, double-click to read',
+    all: 'Select all',
+    none: 'Clear',
+    exit: 'Reading view',
+  },
+
   status: {
     ready: 'Ready',
     working: 'Working',

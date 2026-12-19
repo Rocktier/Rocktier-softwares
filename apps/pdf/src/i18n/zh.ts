@@ -85,6 +85,15 @@ export const zh: Strings = {
     page: '页',
   },
 
+  grid: {
+    title: '页面网格',
+    selected: '已选 {count} 页',
+    hint: '单击选中，Shift 单击连选，双击看正文',
+    all: '全选',
+    none: '清空',
+    exit: '回到阅读',
+  },
+
   status: {
     ready: '就绪',
     working: '处理中',

@@ -198,6 +198,9 @@
 }
 
 .rail-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 0 12px 10px;
   font-size: 12px;
   font-weight: 600;
@@ -205,6 +208,36 @@
   /* 玻璃面板上文字至少 secondary（verify-glass 抽屉文字审计的红线） */
   color: var(--text-secondary);
   font-family: var(--font-mono);
+}
+
+.rail-header-text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 表头是 mono 小号字，按钮若同尺寸会撑不满 16px 图标盒 → 单独给一点命中区。 */
+.rail-grid-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.rail-grid-btn:hover {
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
+}
+
+.rail-grid-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
 }
 
 .thumb {
@@ -251,7 +284,8 @@
   outline-offset: 1px;
 }
 
-.thumb-canvas {
+.thumb-canvas,
+.grid-canvas {
   width: 104px;
   min-height: 40px;
   background: #fff;
@@ -260,7 +294,8 @@
   display: block;
 }
 
-.thumb-canvas.loading {
+.thumb-canvas.loading,
+.grid-canvas.loading {
   /* 纸恒为白，深色档半透明 --bg-card 叠上去等于不可见。占位要用不透明表面。 */
   background: #ececec;
   box-shadow: none;
@@ -290,6 +325,166 @@
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* ── Page grid（全画布页面管理视图）────────────────────────────
+ *
+ * 尺寸一律由 PageGrid 从 thumbLayout 常量算成 inline style；这里只写外观，
+ * 免得 CSS 和数学各有一份行高/间距，改一处漏一处（那会让占位对不上）。
+ */
+.grid-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-primary);
+}
+
+.grid-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  /* 工具条与网格之间的一层薄玻璃：滚动时格子从底下穿过，边界要读得出来 */
+  background: linear-gradient(180deg, var(--glass-panel-a) 0%, var(--glass-panel-b) 100%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+}
+
+.grid-count {
+  color: var(--text-primary);
+}
+
+.grid-hint {
+  font-weight: 400;
+  letter-spacing: 0;
+  font-family: var(--font-sans);
+  color: var(--text-tertiary);
+}
+
+.grid-bar-spacer {
+  flex: 1;
+}
+
+.grid-btn {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.grid-btn:hover:not(:disabled) {
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
+}
+
+.grid-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.grid-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.grid {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  /* 上内边距由 gridWindow 的首个占位块提供（含 GRID_PAD_TOP），这里不再叠加。 */
+  padding: 0 16px 20px;
+}
+
+.grid-row {
+  display: flex;
+}
+
+.grid-spacer {
+  width: 1px;
+}
+
+.grid-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.grid-cell:hover {
+  background: var(--bg-card-hover);
+}
+
+.grid-cell:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.grid-cell.selected {
+  background: var(--accent-muted);
+}
+
+.grid-cell.active .grid-label {
+  color: var(--text-primary);
+}
+
+/* 图片盒：格子高度减去页码标签，页面图等比居中留白（等高格才撑得起行级窗口化）。 */
+.grid-box {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 8px 0;
+  min-height: 0;
+}
+
+.grid-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+  border-radius: 4px;
+  box-shadow: var(--page-shadow);
+}
+
+.grid-cell.selected .grid-img {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.grid-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  color: var(--text-tertiary);
+}
+
+/* 网格格子里的选中标记要贴着图片盒右上角，而不是整颗格子右上角。 */
+.grid-box .thumb-badge {
+  top: 10px;
+  right: 10px;
 }
 
 /* ── Page canvas ──────────────────────────────────────────────── */
