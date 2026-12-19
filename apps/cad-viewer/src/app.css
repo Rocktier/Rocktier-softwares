@@ -1027,11 +1027,34 @@ body {
   height: 14px;
 }
 
+.isolate-btn {
+  opacity: 0;
+  transition: opacity var(--dur-hover) var(--ease), background-color var(--dur-hover) var(--ease), color var(--dur-hover) var(--ease);
+}
+.layer-row:hover .isolate-btn,
+.layer-row:focus-within .isolate-btn,
+.isolate-btn.active {
+  opacity: 1;
+}
+.isolate-btn.active {
+  color: var(--red);
+}
+
 .panel-foot {
   padding: 10px 16px;
   border-top: 1px solid var(--border);
   display: flex;
+  align-items: center;
   gap: 14px;
+}
+
+.panel-link-prev {
+  margin-left: auto;
+}
+.panel-link:disabled {
+  opacity: 0.35;
+  cursor: default;
+  pointer-events: none;
 }
 
 .panel-link {

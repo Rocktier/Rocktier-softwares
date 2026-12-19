@@ -18,19 +18,51 @@
       : `background:rgb(${l.r},${l.g},${l.b})`;
   }
 
+  function snapshotHidden() {
+    app.prevHidden = Array.from(app.hidden);
+  }
+
+  function isIsolated(i: number) {
+    const total = app.scene?.meta.layers.length ?? 0;
+    return total > 1 && !app.hidden.has(i) && app.hidden.size === total - 1;
+  }
+
   function toggle(i: number) {
     if (app.hidden.has(i)) app.hidden.delete(i);
     else app.hidden.add(i);
   }
 
+  function isolate(i: number) {
+    const total = app.scene?.meta.layers.length ?? 0;
+    if (total === 0 || isIsolated(i)) return;
+    snapshotHidden();
+    app.hidden.clear();
+    for (let idx = 0; idx < total; idx++) {
+      if (idx !== i) app.hidden.add(idx);
+    }
+  }
+
   function showAll() {
+    if (app.hidden.size === 0) return;
+    snapshotHidden();
     app.hidden.clear();
   }
 
   function hideAll() {
-    for (let i = 0; i < (app.scene?.meta.layers.length ?? 0); i++) {
+    const total = app.scene?.meta.layers.length ?? 0;
+    if (total === 0 || app.hidden.size === total) return;
+    snapshotHidden();
+    for (let i = 0; i < total; i++) {
       app.hidden.add(i);
     }
+  }
+
+  function restorePrev() {
+    if (app.prevHidden === null) return;
+    const prev = app.prevHidden;
+    app.prevHidden = null;
+    app.hidden.clear();
+    for (const i of prev) app.hidden.add(i);
   }
 </script>
 
@@ -54,6 +86,19 @@
       <div class="layer-row" class:off={app.hidden.has(l.i)}>
         <span class="layer-swatch" style={swatchStyle(l)}></span>
         <span class="layer-name" title={l.name}>{l.name}</span>
+        <button
+          class="eye-btn isolate-btn"
+          class:active={isIsolated(l.i)}
+          onclick={() => isolate(l.i)}
+          aria-pressed={isIsolated(l.i)}
+          aria-label={`${t("isolateLayer")}: ${l.name}`}
+          title={t("isolateLayer")}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="7" />
+            <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+          </svg>
+        </button>
         <button
           class="eye-btn"
           onclick={() => toggle(l.i)}
@@ -80,5 +125,11 @@
   <div class="panel-foot">
     <button class="panel-link" onclick={showAll}>{t("showAll")}</button>
     <button class="panel-link" onclick={hideAll}>{t("hideAll")}</button>
+    <button
+      class="panel-link panel-link-prev"
+      onclick={restorePrev}
+      disabled={app.prevHidden === null}
+      title={t("layerPrev")}
+    >{t("layerPrev")}</button>
   </div>
 </div>

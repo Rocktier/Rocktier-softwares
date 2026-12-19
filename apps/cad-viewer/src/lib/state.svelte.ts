@@ -67,6 +67,8 @@ export const app = $state({
   scene: null as Scene | null,
   activeLayout: 0,
   hidden: new SvelteSet<number>(),
+  /** 上一次批量图层操作（隔离/全显/全隐）前的隐藏集合快照，用于「上一状态」。 */
+  prevHidden: null as number[] | null,
   /**
    * 打开的图纸标签页。app.scene / fileName / filePath / activeLayout / hidden
    * 始终是「当前标签」的镜像——渲染器、导出器、图层面板全部只读那几个字段，
@@ -179,6 +181,8 @@ export interface DrawingTab {
   scene: Scene;
   activeLayout: number;
   hidden: SvelteSet<number>;
+  /** 当前标签独立的「上一图层状态」快照。 */
+  prevHidden?: number[] | null;
   /** 每个标签保留自己的相机，切回来不会跳到别的缩放/位置。
    *  fitScale 一起存：它是缩放百分比的分母，丢了会显示假的 zoom%。 */
   camera: { cx: number; cy: number; scale: number; fitScale: number } | null;
@@ -193,6 +197,7 @@ function syncTabToApp() {
     app.filePath = "";
     app.activeLayout = 0;
     app.hidden.clear();
+    app.prevHidden = null;
     return;
   }
   app.scene = tab.scene;
@@ -201,6 +206,7 @@ function syncTabToApp() {
   app.activeLayout = tab.activeLayout;
   app.hidden.clear();
   for (const i of tab.hidden) app.hidden.add(i);
+  app.prevHidden = tab.prevHidden ? [...tab.prevHidden] : null;
   // 测量状态属于某张图纸，切标签时必须清掉：否则 A 图量出的距离会画在 B 图上。
   app.measureResult = null;
   app.chainPoints = [];
@@ -337,6 +343,7 @@ export function switchTab(i: number) {
   if (cur) {
     cur.activeLayout = app.activeLayout;
     cur.hidden = new SvelteSet(Array.from(app.hidden));
+    cur.prevHidden = app.prevHidden ? [...app.prevHidden] : null;
     cur.camera = app.camera.scale > 0
       ? { cx: app.camera.cx, cy: app.camera.cy, scale: app.camera.scale, fitScale: app.camera.fitScale }
       : null;
