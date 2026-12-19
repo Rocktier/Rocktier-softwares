@@ -8,6 +8,7 @@ import { LicenseDialog } from "./components/LicenseDialog";
 import { nextLampState, BREATH_DONE_MS } from "./family-core";
 import type { BreathLampState } from "./family-core";
 import { ConfirmDialog } from "./components/ConfirmDialog";
+import { InfoTip } from "./components/InfoTip";
 import { UpdateDialog } from "./components/UpdateDialog";
 import { isMacOS } from "./utils/platform";
 import { useTheme } from "./hooks/useTheme";
@@ -1084,7 +1085,15 @@ export default function App() {
 
           {hideQuality ? null : (
             <section>
-              <h2>{t("质量", "Quality")}</h2>
+              <div className="sec-head">
+                <h2>{t("质量", "Quality")}</h2>
+                <InfoTip
+                  text={t(
+                    "设了目标大小时，质量由程序自动调整去命中目标，这三档会暂时禁用。",
+                    "With a target size set, quality is auto-tuned to hit it and these three levels are disabled.",
+                  )}
+                />
+              </div>
               <div className="seg" role="group" aria-label={t("质量", "Quality")}>
                 {(["low", "medium", "high"] as const).map((q) => (
                   <button
@@ -1097,15 +1106,20 @@ export default function App() {
                   </button>
                 ))}
               </div>
-              {!hideTarget && target > 0 ? (
-                <p className="note">{t("目标大小模式下自动调整质量", "Quality is auto-tuned to hit the target")}</p>
-              ) : null}
             </section>
           )}
 
           {hideTarget ? null : (
             <section>
-              <h2>{t("目标大小", "Target size")}</h2>
+              <div className="sec-head">
+                <h2>{t("目标大小", "Target size")}</h2>
+                <InfoTip
+                  text={t(
+                    "只对图片生效；列表里没有图片时这一段会自动收起。",
+                    "Applies to images only. Hides when the list has no images.",
+                  )}
+                />
+              </div>
               <div className="chips">
                 {TARGETS.map((tg) => (
                   <button
@@ -1118,14 +1132,21 @@ export default function App() {
                   </button>
                 ))}
               </div>
-              <p className="note">{t("只对图片生效；列表里没有图片时这一段会自动收起。", "Applies to images only. Hides when the list has no images.")}</p>
             </section>
           )}
 
           {/* 阶段 333 任务 1：默认「移除」守住隐私；「保留」是显式例外。
-              边界写在开关下面，避免用户以为所有格式的所有元数据都会回来。 */}
+              边界写在 (i) 里，避免用户以为所有格式的所有元数据都会回来。 */}
           <section>
-            <h2>{t("元数据", "Metadata")}</h2>
+            <div className="sec-head">
+              <h2>{t("元数据", "Metadata")}</h2>
+              <InfoTip
+                text={t(
+                  "默认移除以保护隐私，打开前会先确认一次。保留时仅 JPEG 带回 EXIF / ICC；缩放后 EXIF 方向归 1，PNG 的 iCCP 不在范围内。",
+                  "Stripped by default for privacy, with one confirmation before it is turned on. When kept, only JPEG restores EXIF / ICC; orientation resets to 1 after resize, and PNG iCCP is out of scope.",
+                )}
+              />
+            </div>
             <div className="seg" role="group" aria-label={t("EXIF / ICC 处理", "EXIF / ICC handling")}>
               <button aria-pressed={!keepMetadata} onClick={() => setKeepMetadata(false)}>
                 {t("移除", "Strip")}
@@ -1139,12 +1160,6 @@ export default function App() {
                 {t("保留", "Keep")}
               </button>
             </div>
-            <p className="note">
-              {t(
-                "默认移除以保护隐私，打开前会先确认一次。保留时仅 JPEG 带回 EXIF / ICC；缩放后 EXIF 方向归 1，PNG 的 iCCP 不在范围内。",
-                "Stripped by default for privacy, with one confirmation before it is turned on. When kept, only JPEG restores EXIF / ICC; orientation resets to 1 after resize, and PNG iCCP is out of scope.",
-              )}
-            </p>
           </section>
 
           <div className="rule" />

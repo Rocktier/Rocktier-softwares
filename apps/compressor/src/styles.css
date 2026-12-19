@@ -545,6 +545,45 @@ body {
   font-weight: 550;
   color: var(--text-muted);
 }
+/* §二-2 ①：节标题 + (i) 同行，解释性段落从面板正文移进悬停。
+   间距从 h2 转到 .sec-head，否则标题与控件之间那 8px 会丢。 */
+.sec-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 8px;
+}
+.sec-head h2 {
+  margin: 0;
+}
+.info-tip {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  font-family: var(--font-serif, Georgia, serif);
+  font-style: italic;
+  font-size: 9px;
+  line-height: 1;
+  cursor: help;
+  transition: color var(--dur-hover) var(--ease),
+    border-color var(--dur-hover) var(--ease);
+}
+.info-tip:hover,
+.info-tip:focus-visible {
+  color: var(--text);
+  border-color: var(--text-tertiary);
+}
+.info-tip:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
 .chips {
   display: flex;
   flex-wrap: wrap;
