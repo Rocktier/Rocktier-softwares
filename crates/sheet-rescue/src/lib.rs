@@ -213,7 +213,7 @@ fn sheet_labels(archive: &mut Package<'_>, worksheets: &[String]) -> HashMap<Str
             continue;
         };
         let part = normalize_target(target);
-        if worksheets.iter().any(|w| *w == part) {
+        if worksheets.contains(&part) {
             labels.insert(part, name);
         }
     }
