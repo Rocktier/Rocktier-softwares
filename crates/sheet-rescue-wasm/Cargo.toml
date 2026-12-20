@@ -1,0 +1,17 @@
+[package]
+name = "sheet-rescue-wasm"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77"
+description = "sheet-rescue 内核的 wasm32 边界：只做字节帧的进出，读数判据全在内核"
+
+# 与 crates/sheet-rescue 同理：不写 license 字段，不设 [workspace]。
+# 本 crate 是独立 manifest，只在 CI 的 wasm 作业里被编译，
+# 不进 apps/table 的依赖图——cdylib 若挂在内核上会传染进各款的依赖构建。
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
+
+[dependencies]
+sheet-rescue = { path = "../sheet-rescue" }

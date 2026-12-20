@@ -1,0 +1,94 @@
+name: Sheet Rescue WASM
+
+# 把共享内核 `crates/sheet-rescue` 编成浏览器能加载的 wasm 产物，并**用真产物**验一遍
+# 边界（实例化 + 逐字段解帧 + 一次完整修复 + 一次幂等回跑），产出进 artifact。
+#
+# ── 为什么单独一条工作流，而不是塞进 Checks ──
+# Checks 是各款的门禁，每次 main push 都跑；这条只在内核或边界改动时才有意义，
+# 而且它还要占一份 rust 缓存与 wasm target 的编译。分开发布，改动时看自己那条绿。
+#
+# ── 为什么边界是独立 crate，而不是挂在 crates/sheet-rescue 上 ──
+# 内核若带 `crate-type = ["cdylib"]`，这个 crate-type 会跟着 path 依赖传染进
+# apps/table 的依赖构建（那边是 lib/bin，多编一份 cdylib 只是白烧 CI 时间，
+# 还可能触发 host 侧的链接要求）。所以 wasm 边界单独一个 manifest，判据仍全在内核。
+#
+# ── 为什么这里不带 --locked（顶部 Checks 那条铁律的第二个有意例外）──
+# 家族约定：lock 只跟着能出货的 manifest 走（apps/<app>/src-tauri/Cargo.lock），
+# 由 family-lockfile.yml 生成——那个 workflow 的工作目录写死是 `apps/${app}/src-tauri`，
+# 产不出 `crates/**` 的 lock。纯内核 crate（rocktier-core、rocktier-storekit、
+# sheet-rescue）同样不带 lock。这里的残留风险是内核依赖漂移会让这条腿变红或悄悄换版本；
+# 兜底是 verify-wasm.mjs 直接拿产物跑端到端行为，坏了当场红，不会把坏产物发出去。
+# 将来这条真上到页面、需要可复现构建时，再单独给这个目录生成并入库一份 lock。
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'crates/sheet-rescue-wasm/**'
+      - 'crates/sheet-rescue/**'
+      - '.github/workflows/sheet-rescue-wasm.yml'
+  pull_request:
+    paths:
+      - 'crates/sheet-rescue-wasm/**'
+      - 'crates/sheet-rescue/**'
+      - '.github/workflows/sheet-rescue-wasm.yml'
+  workflow_dispatch:
+
+env:
+  CARGO_NET_RETRY: 10
+
+concurrency:
+  group: wasm-sheet-rescue-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  wasm:
+    name: Build & verify (wasm32-unknown-unknown)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy
+
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: crates/sheet-rescue-wasm
+
+      # 宿主腿：帧编解码的形状断言（tests 里自带一个按文档顺序读帧的 Reader）。
+      # 在 host 跑是因为 wasm 里跑 #[test] 需要额外 harness，而形状错位在哪一侧都能发现。
+      - name: Host tests
+        working-directory: crates/sheet-rescue-wasm
+        run: cargo test --all-targets
+
+      - name: Host lints
+        working-directory: crates/sheet-rescue-wasm
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Build wasm
+        working-directory: crates/sheet-rescue-wasm
+        run: cargo build --release --target wasm32-unknown-unknown
+
+      # 这一步才是这条腿的意义：编译过不等于页面能用。
+      - name: Verify the real artifact
+        run: node crates/sheet-rescue-wasm/tools/verify-wasm.mjs
+
+      - name: Upload wasm artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sheet-rescue-wasm
+          path: crates/sheet-rescue-wasm/target/wasm32-unknown-unknown/release/sheet_rescue_wasm.wasm
+          if-no-files-found: error
+          retention-days: 30

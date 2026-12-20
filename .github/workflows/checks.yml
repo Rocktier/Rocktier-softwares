@@ -93,8 +93,9 @@ jobs:
   # ⚠️ 这里的 cargo 不带 --locked，是本文件顶部那条铁律的**有意例外**，不是漏写：
   # 家族约定 lock 只跟着能出货的 manifest 走（apps/<app>/src-tauri/Cargo.lock），
   # crates/rocktier-core 与 rocktier-storekit 同样没有 lock。本作业只跑测试、不产出
-  # 交付物，真正的产物仍被各款 app 的 --locked 钉住。将来 wasm 那条链有自己的
-  # manifest，届时在那个目录生成 lock 并按铁律带上 --locked。
+  # 交付物，真正的产物仍被各款 app 的 --locked 钉住。wasm 那条链（sheet-rescue-wasm.yml）
+  # 同样不带 lock：family-lockfile.yml 的工作目录写死是 apps/<app>/src-tauri，产不出
+  # crates/** 的 lock；那条腿改由 tools/verify-wasm.mjs 拿真产物跑端到端行为兜底。
   sheet-rescue:
     name: Tests & Lints (sheet-rescue kernel)
     concurrency:
