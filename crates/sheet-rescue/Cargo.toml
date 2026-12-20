@@ -1,0 +1,27 @@
+[package]
+name = "sheet-rescue"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77"
+description = "单元格读数保真内核：把被自动转成数值的型号/编号/条码读回文本，供 Web 单点工具与 Table 桌面端共用"
+
+# 与 crates/rocktier-core 同理：不写 license 字段（cargo 会对它做 SPDX 解析，
+# 各 app 的 Cargo.toml 也都没写），不设 [workspace]（8+1 款 app 是各自独立的
+# Cargo 项目，本 crate 只作为 path 依赖被引用）。
+
+[lib]
+name = "sheet_rescue"
+path = "src/lib.rs"
+
+[dependencies]
+# 版本与 apps/table/src-tauri/Cargo.lock 里已解析的那份对齐（zip 9.9.0 /
+# quick-xml 0.42.0），Table 引用本 crate 时才能合成一份，不会在同一
+# 二进制里出现两个 zip。
+zip = { version = "9", default-features = false, features = ["deflate"] }
+quick-xml = "0.42"
+
+[dev-dependencies]
+# 测试用真实写手造样张、真实读手回读，不用手搓 XML —— 断言的是
+# 「Excel 能读出文本」而不是「我的字符串拼接自洽」。版本同 Table。
+calamine = "0.40"
+rust_xlsxwriter = { version = "0.106", features = ["constant_memory"] }

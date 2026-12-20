@@ -81,6 +81,34 @@ jobs:
         # 面板渲染器的逻辑（ocr / pic2webp 那一路）。少写一个就有一半没跑。
         run: node --experimental-strip-types --test packages/core-ui/tests/*.test.ts packages/core-ui/tests/*.test.mjs
 
+  # 共享 Rust 内核（crates/sheet-rescue）：**总是跑**，理由与 core-ui 同一条 ——
+  # `crates/**` 不属于任何 `apps/<app>/**` 分桶，挂 if 条件会导致「改了内核一条
+  # 测试都没跑」。纯 Rust、无 Tauri、无前端，所以走 ubuntu-latest，不占 macOS 名额
+  # （macos 池并发上限 5，见 pdf 作业注释）。
+  #
+  # ⚠️ 这里的 cargo 不带 --locked，是本文件顶部那条铁律的**有意例外**，不是漏写：
+  # 家族约定 lock 只跟着能出货的 manifest 走（apps/<app>/src-tauri/Cargo.lock），
+  # crates/rocktier-core 与 rocktier-storekit 同样没有 lock。本作业只跑测试、不产出
+  # 交付物，真正的产物仍被各款 app 的 --locked 钉住。将来 wasm 那条链有自己的
+  # manifest，届时在那个目录生成 lock 并按铁律带上 --locked。
+  sheet-rescue:
+    name: Tests & Lints (sheet-rescue kernel)
+    concurrency:
+      group: kernel-checks-${{ github.ref_name }}-sheet-rescue
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Rust tests
+        working-directory: crates/sheet-rescue
+        run: cargo test --all-targets
+      - name: Rust lints
+        working-directory: crates/sheet-rescue
+        run: cargo clippy --all-targets -- -D warnings
+
   pdf:
     name: Tests & Lints (PDF)
     needs: changes
