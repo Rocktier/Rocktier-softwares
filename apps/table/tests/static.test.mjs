@@ -140,7 +140,9 @@ test("engine enforces free preview limit and sample size", async () => {
   assert.match(engine, /fn scan_chunk\(/);
   assert.match(engine, /fn export_xlsx\(/);
   assert.match(engine, /fn plan_xlsx\(/);
-  assert.match(engine, /fn protection_reason\(/);
+  // 数值判据已上收 sheet-rescue 内核，Table 只引用：留第二份实现就等于允许两边漂移。
+  assert.match(engine, /use sheet_rescue::protect::\{[^}]*protection_reason[^}]*\};/);
+  assert.doesNotMatch(engine, /fn protection_reason\(/);
   assert.match(engine, /XLSX_MAX_DATA_ROWS:\s*u64\s*=\s*1_048_575/);
   assert.match(engine, /verify_xlsx_volume\(/);
   assert.match(engine, /SCAN_CHUNK_BYTES:\s*usize\s*=\s*4\s*\*\s*1024\s*\*\s*1024/);
@@ -149,6 +151,7 @@ test("engine enforces free preview limit and sample size", async () => {
   const cargo = await read("src-tauri/Cargo.toml");
   assert.match(cargo, /rust_xlsxwriter/);
   assert.match(cargo, /calamine/);
+  assert.match(cargo, /sheet-rescue = \{ path = "\.\.\/\.\.\/\.\.\/crates\/sheet-rescue" \}/);
   const lib = await read("src-tauri/src/lib.rs");
   assert.match(lib, /fn plan_xlsx_export\(/);
   assert.match(lib, /plan_xlsx_export,/);
