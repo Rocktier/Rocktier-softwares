@@ -71,7 +71,7 @@ fn converts_legacy_wps_workbook_into_standard_xlsx() {
     assert!(sheet_rescue::is_xlsx(&out.bytes));
     assert!(!sheet_rescue::is_xls(&out.bytes));
 
-    let mut workbook = calamine::Xlsx::new(Cursor::new(&out.bytes)).unwrap();
+    let workbook = calamine::Xlsx::new(Cursor::new(&out.bytes)).unwrap();
     assert_eq!(
         workbook.sheet_names(),
         vec!["报价清单".to_string(), "备注".to_string()]
@@ -153,19 +153,21 @@ fn converts_legacy_wps_workbook_into_standard_xlsx() {
 #[test]
 fn damaged_or_older_legacy_files_report_malformed() {
     let broken = &FIXTURE[..2048];
-    match rescue(broken) {
-        Err(Error::Malformed(message)) => assert!(message.starts_with("XLS:"), "{message}"),
-        other => panic!("截断的 .xls 应报 Malformed，实际 {other:?}"),
+    match rescue(broken).err() {
+        Some(Error::Malformed(message)) => assert!(message.starts_with("XLS:"), "{message}"),
+        Some(other) => panic!("截断的 .xls 应报 Malformed，实际 {other:?}"),
+        None => panic!("截断的 .xls 应报 Malformed，实际成功返回"),
     }
 
     let mut older = FIXTURE.to_vec();
     // 512 头 + FAT 扇区 + 目录扇区之后是 Workbook 流，BOF 的版本号在流内偏移 4
     older[1536 + 4] = 0x00;
     older[1536 + 5] = 0x05;
-    match rescue(&older) {
-        Err(Error::Malformed(message)) => {
+    match rescue(&older).err() {
+        Some(Error::Malformed(message)) => {
             assert!(message.contains("BIFF8"), "应说明只支持 BIFF8：{message}")
         }
-        other => panic!("BIFF5 应报 Malformed，实际 {other:?}"),
+        Some(other) => panic!("BIFF5 应报 Malformed，实际 {other:?}"),
+        None => panic!("BIFF5 应报 Malformed，实际成功返回"),
     }
 }

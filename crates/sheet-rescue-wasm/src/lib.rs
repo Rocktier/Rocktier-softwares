@@ -71,6 +71,7 @@ fn frame_error(status: u32, message: &str) -> Vec<u8> {
     push_u32(&mut out, 0);
     push_u32(&mut out, 0);
     push_u32(&mut out, 0);
+    push_u32(&mut out, 0);
     out
 }
 
@@ -169,8 +170,8 @@ mod tests {
         assert_eq!(reader.next_u32(), ABI);
         assert_eq!(reader.next_u32(), ST_NOT_XLSX);
         assert_eq!(reader.next_text(), "NOT_XLSX");
-        // 出错时后面六个计数全为 0，页面照读即可，不必分支
-        for _ in 0..6 {
+        // 出错时后面七个计数全为 0（含最后的 xlsx_len），页面照读即可，不必分支
+        for _ in 0..7 {
             assert_eq!(reader.next_u32(), 0);
         }
         assert_eq!(reader.rest(), &[][..]);

@@ -1856,7 +1856,7 @@ fn build_styles(global: &Global) -> Result<(String, usize), Error> {
     Ok((xml, xf_xmls.len()))
 }
 
-fn col_name(mut col: u32) -> String {
+fn col_name(col: u32) -> String {
     let mut bytes: Vec<u8> = Vec::new();
     let mut n = col + 1;
     while n > 0 {
