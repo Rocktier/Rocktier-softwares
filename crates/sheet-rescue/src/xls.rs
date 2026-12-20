@@ -1135,7 +1135,7 @@ fn parse_sheet(
                     let row = u16_at(payload, 0).unwrap_or(0);
                     let col = u16_at(payload, 2).unwrap_or(0);
                     let xf = u16_at(payload, 4).unwrap_or(0);
-                    let result = &payload[8..16];
+                    let result = &payload[6..14];
                     if result[6] == 0xFF && result[7] == 0xFF {
                         match result[0] {
                             0 => pending_formula = Some((row, col, xf)),
