@@ -35,6 +35,12 @@ const PLAIN_XF: &str = r#"<cellXfs count="1"><xf numFmtId="0" fontId="0" fillId=
 
 const ORIGINAL_XF: &str = r#"<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>"#;
 
+/// `[Content_Types].xml` 里声明样式表的那条 Override。
+const STYLES_OVERRIDE: &str = r#"<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>"#;
+
+/// `workbook.xml.rels` 里指向样式表的那条关系。
+const STYLES_REL: &str = r#"<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>"#;
+
 /// 样式索引 1 已经是预置文本格式 `@`（numFmtId 49）
 fn styles_already_text() -> String {
     STYLES.replace(
@@ -269,17 +275,30 @@ fn keeps_every_other_part_of_the_package_byte_identical() {
 fn works_without_a_styles_part() {
     let rows = r#"<row r="2"><c r="A2" s="0"><v>1234567890123456</v></c></row>"#;
     let xml = sheet(rows);
-    let mut parts = base_parts(&xml, STYLES);
-    parts.retain(|(name, _)| *name != "xl/styles.xml");
+    // 「没有样式表」要连声明一起摘干净：留一条指向不存在条目的 Override / 关系是坏包，
+    // 读手对它怎么反应都不说明内核的事。这里要钉的是合法缺样式的包也能被救。
+    let content_types = CONTENT_TYPES.replace(STYLES_OVERRIDE, "");
+    let workbook_rels = WORKBOOK_RELS.replace(STYLES_REL, "");
+    assert_ne!(content_types, CONTENT_TYPES, "样张该真的摘掉 styles 的 Override");
+    assert_ne!(workbook_rels, WORKBOOK_RELS, "样张该真的摘掉 styles 关系");
+    let parts = [
+        ("[Content_Types].xml", content_types.as_str()),
+        ("_rels/.rels", ROOT_RELS),
+        ("xl/workbook.xml", WORKBOOK),
+        ("xl/_rels/workbook.xml.rels", workbook_rels.as_str()),
+        ("xl/worksheets/sheet1.xml", xml.as_str()),
+    ];
     let input = xlsx(&parts);
 
     let out = rescue(&input).expect("缺样式表不该整单拒掉");
     assert_eq!(out.report.locked, 1);
     let body = entry(&out.bytes, "xl/worksheets/sheet1.xml");
     assert!(body.contains(r#"t="inlineStr""#));
+    let range = read_sheet(&out.bytes, "订单明细");
     assert_eq!(
-        read_sheet(&out.bytes, "订单明细").get((1, 0)),
-        Some(&Data::String("1234567890123456".into()))
+        range.get((1, 0)),
+        Some(&Data::String("1234567890123456".into())),
+        "缺样式表的包也应被 calamine 读回文本，实际 range = {range:?}"
     );
 }
 
