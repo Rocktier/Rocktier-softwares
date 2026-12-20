@@ -73,7 +73,7 @@ fn u64_at(data: &[u8], at: usize) -> Option<u64> {
     ]))
 }
 
-fn sector<'a>(data: &'a [u8], sid: u32, size: usize) -> Result<&'a [u8], Error> {
+fn sector(data: &[u8], sid: u32, size: usize) -> Result<&[u8], Error> {
     let start = (sid as usize)
         .checked_add(1)
         .and_then(|v| v.checked_mul(size))
@@ -187,7 +187,7 @@ fn extract_workbook(input: &[u8]) -> Result<Vec<u8>, Error> {
     for chunk in dir_bytes.chunks_exact(128) {
         let name_len = u16_at(chunk, 64).unwrap_or(0) as usize;
         let raw_name_len = name_len.saturating_sub(2);
-        let name = if name_len >= 2 && name_len <= 64 && raw_name_len % 2 == 0 {
+        let name = if (2..=64).contains(&name_len) && raw_name_len % 2 == 0 {
             let mut units = Vec::with_capacity(raw_name_len / 2);
             let mut at = 0;
             while at + 1 < raw_name_len {
