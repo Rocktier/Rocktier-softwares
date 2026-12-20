@@ -6,11 +6,12 @@
 //!
 //! # 结果帧（`sr_rescue` 返回的 `Uint8Array` 内容，全部小端）
 //! ```text
-//! u32  abi        恒为 1
+//! u32  abi        恒为 2
 //! u32  status     0 成功 / 1 非 xlsx / 2 无工作表 / 3 XML 或打包坏 / 4 入参为空
 //! str  message    status != 0 时是人能读的原因（内核 Error 的 Display 文本）
 //! u32  sheets     扫过的工作表数
 //! u32  locked     被锁成文本的单元格数
+//! u32  images     被抬成浮动图片的格内嵌图数
 //! u32  truncated  明细是否被 MAX_CHANGES 截断（0/1）
 //! u32  changes    明细条数，随后每条依次是
 //!     str sheet, str cell, str value, str reason
@@ -40,7 +41,7 @@
 use sheet_rescue::{rescue, Error};
 use wasm_bindgen::prelude::*;
 
-const ABI: u32 = 1;
+const ABI: u32 = 2;
 const ST_OK: u32 = 0;
 const ST_NOT_XLSX: u32 = 1;
 const ST_NO_WORKSHEET: u32 = 2;
@@ -68,6 +69,7 @@ fn frame_error(status: u32, message: &str) -> Vec<u8> {
     push_u32(&mut out, 0);
     push_u32(&mut out, 0);
     push_u32(&mut out, 0);
+    push_u32(&mut out, 0);
     out
 }
 
@@ -79,6 +81,7 @@ fn frame_ok(output: &sheet_rescue::Output) -> Vec<u8> {
     push_str(&mut out, "");
     push_u32(&mut out, report.sheets as u32);
     push_u32(&mut out, report.locked as u32);
+    push_u32(&mut out, report.images as u32);
     // bool 直接 `as u32` 会撞 clippy::bool_to_int_with_if（style，默认 warn），
     // 而这条链的 clippy 是 -D warnings。
     push_u32(&mut out, if report.truncated { 1 } else { 0 });
@@ -164,8 +167,8 @@ mod tests {
         assert_eq!(reader.next_u32(), ABI);
         assert_eq!(reader.next_u32(), ST_NOT_XLSX);
         assert_eq!(reader.next_text(), "NOT_XLSX");
-        // 出错时后面五个计数全为 0，页面照读即可，不必分支
-        for _ in 0..5 {
+        // 出错时后面六个计数全为 0，页面照读即可，不必分支
+        for _ in 0..6 {
             assert_eq!(reader.next_u32(), 0);
         }
         assert_eq!(reader.rest(), &[][..]);
@@ -175,6 +178,7 @@ mod tests {
         Report {
             sheets: 2,
             locked: 3,
+            images: 1,
             reasons: vec![("LEADING_ZERO", 3)],
             changes: vec![
                 Change {
@@ -209,6 +213,7 @@ mod tests {
         assert_eq!(reader.next_text(), "");
         assert_eq!(reader.next_u32(), 2);
         assert_eq!(reader.next_u32(), 3);
+        assert_eq!(reader.next_u32(), 1);
         assert_eq!(reader.next_u32(), 1);
         assert_eq!(reader.next_u32(), 2);
         for (sheet, cell, value, reason) in [

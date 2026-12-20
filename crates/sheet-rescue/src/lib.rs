@@ -2,30 +2,30 @@
 //! 这一类读数损坏，在本地读回成原样文本，并给出可核对的改动清单。
 //!
 //! # 边界
-//! - 输入是 `.xlsx`（OOXML）包，输出仍是 `.xlsx`：**除被锁单元格的类型与样式
-//!   索引、以及 `xl/styles.xml` 里追加的派生样式条目之外，其余字节一字不改**。
-//!   不做「读一遍再用写手重写」的事，那会把条件格式、图表、`xl/richData`
-//!   绑定、批注、共享公式等本内核不认识的东西一起抹平。
+//! - 输入是 `.xlsx`（OOXML）包，输出仍是 `.xlsx`：**除被改单元格、派生样式
+//!   条目与新增的浮动图片部件（drawing / rels / `[Content_Types]` 补项）之外，
+//!   其余字节一字不改**。不做「读一遍再用写手重写」的事，那会把条件格式、
+//!   图表、批注、共享公式等本内核不认识的东西一起抹平。
 //! - 全程无网络、无落盘、无服务端参与。同一份逻辑既给 Web Worker 用（编成
 //!   `.wasm`），也给桌面端 `Rocktier Table` 用。
 //! - 老 `.xls`（OLE2）不在 Phase 1 范围，由 `Error::NotXlsx` 挡回，Phase 2 用
 //!   `cfb` 补。
 //!
-//! # Phase 1 覆盖的读数损坏
-//! [`protect`]：15 位以上有效数字被双精度截断、`2025-01-02` 被认成日期、
-//! `1E5` 被认成科学计数法、前导零被吞。
-//!
-//! # 尚未落地（Phase 1 剩余）
-//! 悬浮图片重建（`xl/richData` 与单元格内图片函数那两路）——见
-//! `Rocktier/HANDOFF.md` §三-C。当前 API 形状已为它预留：`Report::changes`
-//! 就是核对条的数据源。
+//! # Phase 1 覆盖的两类损坏
+//! - 读数损坏（[`protect`]）：15 位以上有效数字被双精度截断、`2025-01-02`
+//!   被认成日期、`1E5` 被认成科学计数法、前导零被吞——把格子锁回原样文本。
+//! - 格内嵌图（`images`）：新版表源的 `xl/richData` `vm` 绑定与图片函数公式
+//!   （`DISPIMG("ID_…")`，配套 `xl/cellimages.xml`）——把格子里的图片抬成
+//!   传统 `xl/drawings` 浮动图片，锚在所在格子范围内，媒体沿用原
+//!   `xl/media/*`、不重编码。
 
 pub mod protect;
 
+mod images;
 mod sheet;
 mod styles;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{Cursor, Read, Write};
 
 use quick_xml::events::{BytesStart, Event};
@@ -38,7 +38,7 @@ use zip::CompressionMethod;
 /// 免得为一次调用铺一层泛型。
 type Package<'a> = ZipArchive<Cursor<&'a [u8]>>;
 
-/// 单个被锁单元格的记录，供前端「缩略图 ↔ 单元格」核对条直接渲染。
+/// 单个被改单元格的记录，供前端「缩略图 ↔ 单元格」核对条直接渲染。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Change {
     /// 工作表名（取自包内的 workbook 定义，读不到时退回包内路径）
@@ -47,7 +47,7 @@ pub struct Change {
     pub cell: String,
     /// 被改写的原始存储值文本（仍是文件里的字面量，不含实体反转义）
     pub value: String,
-    /// 命中的判据名，见 [`protect::protection_reason`]
+    /// 命中的判据名，见 [`protect::protection_reason`] 与 `images` 的两个判据
     pub reason: &'static str,
 }
 
@@ -58,6 +58,8 @@ pub struct Report {
     pub sheets: usize,
     /// 被锁成文本的单元格数
     pub locked: usize,
+    /// 被抬成浮动图片的格内嵌图数
+    pub images: usize,
     /// 按判据聚合的条数，按条数从多到少排列
     pub reasons: Vec<(&'static str, usize)>,
     /// 明细，最多 [`MAX_CHANGES`] 条；超出时 `truncated` 为真
@@ -68,7 +70,7 @@ pub struct Report {
 
 impl Report {
     fn is_clean(&self) -> bool {
-        self.locked == 0
+        self.locked == 0 && self.images == 0
     }
 }
 
@@ -134,6 +136,8 @@ pub fn rescue(input: &[u8]) -> Result<Output, Error> {
         return Err(Error::NoWorksheet);
     }
     let labels = sheet_labels(&mut archive, &worksheets);
+    let name_set: HashSet<String> = names.iter().cloned().collect();
+    let image_index = images::ImageIndex::load(&mut archive, &name_set)?;
 
     let mut styles: Option<styles::Styles> = match read_entry(&mut archive, "xl/styles.xml") {
         Ok(Some(bytes)) => styles::Styles::load(&bytes),
@@ -142,6 +146,8 @@ pub fn rescue(input: &[u8]) -> Result<Output, Error> {
     };
 
     let mut replaced: HashMap<String, Vec<u8>> = HashMap::new();
+    let mut additions: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut placements: Vec<(String, Vec<images::Placement>)> = Vec::new();
     let mut all: Vec<Change> = Vec::new();
     for part in &worksheets {
         let Some(bytes) = read_entry(&mut archive, part)? else {
@@ -151,13 +157,21 @@ pub fn rescue(input: &[u8]) -> Result<Output, Error> {
             .get(part.as_str())
             .cloned()
             .unwrap_or_else(|| part.rsplit('/').next().unwrap_or(part.as_str()).to_string());
-        let edit = sheet::rewrite(&bytes, &label, &mut styles)?;
+        let edit = sheet::rewrite(&bytes, &label, &mut styles, &image_index)?;
+        if !edit.placements.is_empty() {
+            placements.push((part.clone(), edit.placements));
+        }
         if !edit.changes.is_empty() {
             all.extend(edit.changes);
             replaced.insert(part.clone(), edit.bytes);
         }
     }
 
+    let image_cells = all
+        .iter()
+        .filter(|change| images::is_image_reason(change.reason))
+        .count();
+    let locked = all.len() - image_cells;
     let mut tally: BTreeMap<&'static str, usize> = BTreeMap::new();
     for change in &all {
         *tally.entry(change.reason).or_insert(0) += 1;
@@ -168,7 +182,8 @@ pub fn rescue(input: &[u8]) -> Result<Output, Error> {
     all.truncate(MAX_CHANGES);
     let report = Report {
         sheets: worksheets.len(),
-        locked: reasons.iter().map(|(_, n)| *n).sum(),
+        locked,
+        images: image_cells,
         reasons,
         changes: all,
         truncated,
@@ -183,8 +198,15 @@ pub fn rescue(input: &[u8]) -> Result<Output, Error> {
         });
     }
 
+    images::plan(
+        &mut archive,
+        &name_set,
+        &placements,
+        &mut replaced,
+        &mut additions,
+    )?;
     let styles_bytes = styles.as_ref().map(styles::Styles::render);
-    let bytes = rebuild(input, &replaced, styles_bytes)?;
+    let bytes = rebuild(input, &replaced, styles_bytes, &additions)?;
     Ok(Output { bytes, report })
 }
 
@@ -327,6 +349,7 @@ fn rebuild(
     input: &[u8],
     replaced: &HashMap<String, Vec<u8>>,
     styles: Option<Vec<u8>>,
+    additions: &[(String, Vec<u8>)],
 ) -> Result<Vec<u8>, Error> {
     let mut archive = ZipArchive::new(Cursor::new(input)).map_err(|_| Error::NotXlsx)?;
     // zip 9 的 `ZipWriter<W>` 要求 `W: Write + Seek`（要回填本地头与中央目录），
@@ -370,6 +393,18 @@ fn rebuild(
         out.start_file(name.as_str(), options)
             .map_err(|err| Error::Malformed(format!("{name}: {err}")))?;
         out.write_all(&payload)
+            .map_err(|err| Error::Malformed(format!("{name}: {err}")))?;
+    }
+    for (name, payload) in additions {
+        let method = if name.starts_with("xl/media/") {
+            CompressionMethod::Stored
+        } else {
+            CompressionMethod::Deflated
+        };
+        let options = FileOptions::<()>::default().compression_method(method);
+        out.start_file(name.as_str(), options)
+            .map_err(|err| Error::Malformed(format!("{name}: {err}")))?;
+        out.write_all(payload)
             .map_err(|err| Error::Malformed(format!("{name}: {err}")))?;
     }
     out.finish()

@@ -1,4 +1,4 @@
-// 拿 CI 编出的**真 wasm 产物**验一遍 ABI：加载 wasm-bindgen 胶水 → 喂三种输入 → 逐字段解帧。
+// 拿 CI 编出的**真 wasm 产物**验一遍 ABI：加载 wasm-bindgen 胶水 → 喂四种输入 → 逐字段解帧。
 //
 // 为什么要有这个文件：`cargo build --target wasm32-unknown-unknown` 只证明能编译，
 // 不证明页面能加载它。会漏的三类问题都在这里挡：
@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_PKG = resolve(HERE, '../dist/nodejs');
-const ABI = 1;
+const ABI = 2;
 const ST = { OK: 0, NOT_XLSX: 1, NO_WORKSHEET: 2, MALFORMED: 3, EMPTY_INPUT: 4 };
 
 let checks = 0;
@@ -60,9 +60,9 @@ function zipStore(parts) {
   const locals = [];
   const centrals = [];
   let offset = 0;
-  for (const { name, text } of parts) {
+  for (const { name, text, bytes: rawBytes } of parts) {
     const nameBytes = encoder.encode(name);
-    const data = encoder.encode(text);
+    const data = rawBytes ?? encoder.encode(text);
     const crc = crc32(data);
     const local = new Uint8Array(30 + nameBytes.length + data.length);
     const lv = new DataView(local.buffer);
@@ -143,6 +143,32 @@ const FIXTURE_PARTS = [
 ];
 const fixture = () => zipStore(FIXTURE_PARTS);
 
+// 格内嵌图样张（图片函数路）：A1 的公式指向 cellimages 里的 ID_CARD，媒体是指向
+// xl/media/image1.png 的 1×1 透明 PNG。跑完 images 应为 1、locked 为 0。
+const IMAGE_SHEET = `${XML_HEAD}
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" s="0" t="e"><f>_xlfn.DISPIMG("ID_CARD",1)</f><v>#VALUE!</v></c><c r="B1"><v>42.5</v></c></row></sheetData></worksheet>`;
+const CELLIMAGES = `${XML_HEAD}
+<etc:cellImages xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:etc="http://www.wps.cn/officeDocument/2017/etCustomData"><etc:cellImage><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="1" name="ID_CARD"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill></xdr:pic></etc:cellImage></etc:cellImages>`;
+const CELLIMAGES_RELS = `${XML_HEAD}
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/></Relationships>`;
+const PNG_1X1 = Uint8Array.from(
+  Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64'
+  )
+);
+const IMAGE_PARTS = [
+  { name: '[Content_Types].xml', text: CONTENT_TYPES },
+  { name: '_rels/.rels', text: ROOT_RELS },
+  { name: 'xl/workbook.xml', text: WORKBOOK },
+  { name: 'xl/_rels/workbook.xml.rels', text: WORKBOOK_RELS },
+  { name: 'xl/styles.xml', text: STYLES },
+  { name: 'xl/worksheets/sheet1.xml', text: IMAGE_SHEET },
+  { name: 'xl/cellimages.xml', text: CELLIMAGES },
+  { name: 'xl/_rels/cellimages.xml.rels', text: CELLIMAGES_RELS },
+  { name: 'xl/media/image1.png', bytes: PNG_1X1 },
+];
+
 const dumpAt = process.argv.indexOf('--dump-fixture');
 if (dumpAt >= 0) {
   const target = process.argv[dumpAt + 1] ?? fail('--dump-fixture 需要一个路径');
@@ -208,6 +234,7 @@ function decode(bytes) {
   const message = text();
   const sheets = u32();
   const locked = u32();
+  const images = u32();
   const truncated = u32();
   const changeCount = u32();
   const changes = [];
@@ -218,7 +245,7 @@ function decode(bytes) {
   const xlsx = bytes.subarray(state.at, state.at + xlsxLen);
   state.at += xlsxLen;
   expect(state.at, bytes.length, `解帧后剩余字节（声明 xlsx_len=${xlsxLen}，帧长 ${bytes.length}）`);
-  return { status, message, sheets, locked, truncated, changes, xlsx };
+  return { status, message, sheets, locked, images, truncated, changes, xlsx };
 }
 
 function run(bytes) {
@@ -249,6 +276,7 @@ const out = run(input);
 expect(out.status, ST.OK, `样张的 status（message=${JSON.stringify(out.message)}）`);
 expect(out.sheets, 1, '扫过的工作表数');
 expect(out.locked, 1, '被锁成文本的单元格数——为 0 说明 wasm 里判据没命中');
+expect(out.images, 0, '无嵌图样张的图片数');
 expect(out.truncated, 0, 'truncated');
 expect(out.changes.length, 1, '明细条数');
 expect(out.changes[0].sheet, '订单明细', '明细表名（rels 映射）');
@@ -265,9 +293,35 @@ expect(out.xlsx[1], 0x4b, '产出包次字节（应为 PK）');
 const again = run(out.xlsx);
 expect(again.status, ST.OK, `二次修复 status（message=${JSON.stringify(again.message)}）`);
 expect(again.locked, 0, '二次修复不应再锁任何格子');
+expect(again.images, 0, '二次修复不应再有图片改动');
 expect(again.changes.length, 0, '二次修复不应有明细');
 expectTrue(again.xlsx.length === out.xlsx.length && again.xlsx.every((b, i) => b === out.xlsx[i]),
   `二次修复的干净输入被改写了：${again.xlsx.length} vs ${out.xlsx.length} 字节`);
 
+// 5) 格内嵌图样张：图片函数路在 wasm 里命中，抬成浮动图片，并报清张数
+const imageInput = zipStore(IMAGE_PARTS);
+const imageOut = run(imageInput);
+expect(imageOut.status, ST.OK, `图片样张的 status（message=${JSON.stringify(imageOut.message)}）`);
+expect(imageOut.sheets, 1, '图片样张的工作表数');
+expect(imageOut.locked, 0, '图片样张不应锁文本');
+expect(imageOut.images, 1, '被抬成浮动图片的格内嵌图数——为 0 说明图片路没命中');
+expect(imageOut.changes.length, 1, '图片样张明细条数');
+expect(imageOut.changes[0].sheet, '订单明细', '图片样张明细表名');
+expect(imageOut.changes[0].cell, 'A1', '图片样张明细坐标');
+expect(imageOut.changes[0].value, '_xlfn.DISPIMG("ID_CARD",1)', '图片样张明细原值');
+expect(imageOut.changes[0].reason, 'CELL_IMAGE_DISPIMG', '图片样张命中判据');
+expect(imageOut.xlsx[0], 0x50, '图片样张产出包首字节');
+expect(imageOut.xlsx[1], 0x4b, '图片样张产出包次字节');
+
+// 6) 图片样张幂等：再跑一次零改动、原样返回
+const imageAgain = run(imageOut.xlsx);
+expect(imageAgain.status, ST.OK, `图片样张二次修复 status（message=${JSON.stringify(imageAgain.message)}）`);
+expect(imageAgain.locked, 0, '图片样张二次修复不应锁文本');
+expect(imageAgain.images, 0, '图片样张二次修复不应再抬图片');
+expect(imageAgain.changes.length, 0, '图片样张二次修复不应有明细');
+expectTrue(imageAgain.xlsx.length === imageOut.xlsx.length && imageAgain.xlsx.every((b, i) => b === imageOut.xlsx[i]),
+  `图片样张二次修复的干净输入被改写了：${imageAgain.xlsx.length} vs ${imageOut.xlsx.length} 字节`);
+
 console.log(`PASS ${checks} assertions — artifact ${(wasmBytes.length / 1024).toFixed(1)} KB, ` +
-  `fixture ${(input.length / 1024).toFixed(1)} KB -> fixed ${(out.xlsx.length / 1024).toFixed(1)} KB`);
+  `fixture ${(input.length / 1024).toFixed(1)} KB -> fixed ${(out.xlsx.length / 1024).toFixed(1)} KB, ` +
+  `image ${(imageInput.length / 1024).toFixed(1)} KB -> fixed ${(imageOut.xlsx.length / 1024).toFixed(1)} KB`);
