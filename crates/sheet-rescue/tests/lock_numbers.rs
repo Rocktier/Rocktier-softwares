@@ -113,9 +113,14 @@ fn read_sheet(bytes: &[u8], sheet: &str) -> calamine::Range<Data> {
     workbook.worksheet_range(sheet).expect("应能按表名读到这张表")
 }
 
-/// calamine 把 `<v>7</v>` 读成 Int 还是 Float 取决于实现，数值口径才是我们要断言的
-fn number(range: &calamine::Range<Data>, row: usize, col: usize) -> Option<f64> {
-    match range.get((row, col)) {
+/// 数值口径才是断言重点（calamine 把 `<v>7</v>` 读成 Int 还是 Float 属实现细节），
+/// 所以 Int/Float 都归一到 f64。
+///
+/// calamine 的 `Range::get` 收**区间相对**坐标，`get_value` 才收 A1 口径的绝对地址：
+/// range 的起点取决于表里第一个有值的格子，用相对坐标断言会在首行空格时静默指错格。
+/// 回读一律按绝对地址，断言说的才是「这个单元格」本身。
+fn number(range: &calamine::Range<Data>, row: u32, col: u32) -> Option<f64> {
+    match range.get_value((row, col)) {
         Some(Data::Int(value)) => Some(*value as f64),
         Some(Data::Float(value)) => Some(*value),
         _ => None,
@@ -171,13 +176,13 @@ fn locks_a_16_digit_order_number_and_keeps_its_format() {
 
     let range = read_sheet(&out.bytes, "订单明细");
     assert_eq!(
-        range.get((1, 0)),
+        range.get_value((1, 0)),
         Some(&Data::String("1234567890123456".into())),
         "calamine 应读到文本，而不是被截断的浮点"
     );
     assert_eq!(number(&range, 1, 1), Some(42.5));
     assert_eq!(
-        range.get((0, 0)),
+        range.get_value((0, 0)),
         Some(&Data::String("单号".into())),
         "未改动的文本单元格应读回原样"
     );
@@ -296,7 +301,7 @@ fn works_without_a_styles_part() {
     assert!(body.contains(r#"t="inlineStr""#));
     let range = read_sheet(&out.bytes, "订单明细");
     assert_eq!(
-        range.get((1, 0)),
+        range.get_value((1, 0)),
         Some(&Data::String("1234567890123456".into())),
         "缺样式表的包也应被 calamine 读回文本，实际 range = {range:?}"
     );
@@ -329,12 +334,12 @@ fn a_table_generated_workbook_round_trips() {
     let out = rescue(&input).expect("Table 产物应能被 rescue 处理");
     let range = read_sheet(&out.bytes, "Sheet1");
     assert_eq!(
-        range.get((0, 0)),
+        range.get_value((0, 0)),
         Some(&Data::String("型号".into())),
         "表头不该被改动"
     );
     assert_eq!(
-        range.get((1, 0)),
+        range.get_value((1, 0)),
         Some(&Data::String("00123456789012345678".into())),
         "写手已经存成文本的长编号，rescue 不该把它变成别的形态"
     );
