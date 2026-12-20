@@ -59,13 +59,14 @@ fn sheet(rows: &str) -> String {
 }
 
 fn xlsx(parts: &[(&str, &str)]) -> Vec<u8> {
-    let mut writer = ZipWriter::new(Vec::new());
+    // zip 9 的 ZipWriter 要求 `W: Write + Seek`，Vec 不实现 Seek —— 套 Cursor
+    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
     for (name, body) in parts {
         let options = FileOptions::default().compression_method(CompressionMethod::Deflated);
         writer.start_file(*name, options).unwrap();
         writer.write_all(body.as_bytes()).unwrap();
     }
-    writer.finish().unwrap()
+    writer.finish().unwrap().into_inner()
 }
 
 fn base_parts<'a>(sheet_xml: &'a str, styles_xml: &'a str) -> Vec<(&'a str, &'a str)> {
@@ -93,7 +94,7 @@ fn entry(bytes: &[u8], name: &str) -> String {
 fn names(bytes: &[u8]) -> Vec<String> {
     let mut archive = ZipArchive::new(Cursor::new(bytes.to_vec())).unwrap();
     (0..archive.len())
-        .map(|i| archive.by_index(i).unwrap().name().to_string())
+        .map(|i| archive.by_index(i).unwrap().name().unwrap().to_string())
         .collect()
 }
 

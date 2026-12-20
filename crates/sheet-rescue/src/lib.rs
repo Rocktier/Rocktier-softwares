@@ -115,7 +115,8 @@ pub fn is_xlsx(input: &[u8]) -> bool {
 pub fn rescue(input: &[u8]) -> Result<Output, Error> {
     let mut archive = ZipArchive::new(Cursor::new(input)).map_err(|_| Error::NotXlsx)?;
     let names: Vec<String> = (0..archive.len())
-        .filter_map(|i| archive.by_index(i).ok().map(|f| f.name().to_string()))
+        .filter_map(|i| archive.by_index(i).ok())
+        .filter_map(|f| f.name().ok().map(|n| n.into_owned()))
         .collect();
     let worksheets: Vec<String> = names
         .iter()
@@ -229,23 +230,25 @@ fn read_entry<R: Read + std::io::Seek>(
 
 fn relationship_targets(xml: &[u8]) -> HashMap<String, String> {
     let mut out = HashMap::new();
-    let mut reader = Reader::from_slice(xml);
-    let mut buf: Vec<u8> = Vec::new();
+    let Ok(text) = std::str::from_utf8(xml) else {
+        return out;
+    };
+    let mut reader = Reader::from_str(text);
     loop {
-        match reader.read_event(&mut buf) {
+        match reader.read_event() {
             Err(_) => break,
             Ok(Event::Eof) => break,
             Ok(Event::Start(e) | Event::Empty(e))
-                if tag_name(e.name().into_inner()) == b"Relationship" =>
+                if tag_local(e.name().as_ref()) == "Relationship" =>
             {
                 let mut id = String::new();
                 let mut target = String::new();
                 if let Ok(attrs) = collect_attrs(&e) {
                     for (key, value) in &attrs {
-                        if key.as_slice() == b"Id" {
-                            id = String::from_utf8_lossy(value).into_owned();
-                        } else if key.as_slice() == b"Target" {
-                            target = String::from_utf8_lossy(value).into_owned();
+                        if key == "Id" {
+                            id = value.clone();
+                        } else if key == "Target" {
+                            target = value.clone();
                         }
                     }
                 }
@@ -261,23 +264,23 @@ fn relationship_targets(xml: &[u8]) -> HashMap<String, String> {
 
 fn sheet_entries(xml: &[u8]) -> Vec<(String, String)> {
     let mut out = Vec::new();
-    let mut reader = Reader::from_slice(xml);
-    let mut buf: Vec<u8> = Vec::new();
+    let Ok(text) = std::str::from_utf8(xml) else {
+        return out;
+    };
+    let mut reader = Reader::from_str(text);
     loop {
-        match reader.read_event(&mut buf) {
+        match reader.read_event() {
             Err(_) => break,
             Ok(Event::Eof) => break,
-            Ok(Event::Empty(e) | Event::Start(e))
-                if tag_name(e.name().into_inner()) == b"sheet" =>
-            {
+            Ok(Event::Empty(e) | Event::Start(e)) if tag_local(e.name().as_ref()) == "sheet" => {
                 let mut name = String::new();
                 let mut rid = String::new();
                 if let Ok(attrs) = collect_attrs(&e) {
                     for (key, value) in &attrs {
-                        if key.as_slice() == b"name" {
-                            name = String::from_utf8_lossy(value).into_owned();
-                        } else if key.as_slice().ends_with(b":id") || key.as_slice() == b"id" {
-                            rid = String::from_utf8_lossy(value).into_owned();
+                        if key == "name" {
+                            name = value.clone();
+                        } else if key.ends_with(":id") || key == "id" {
+                            rid = value.clone();
                         }
                     }
                 }
@@ -319,12 +322,18 @@ fn rebuild(
     styles: Option<Vec<u8>>,
 ) -> Result<Vec<u8>, Error> {
     let mut archive = ZipArchive::new(Cursor::new(input)).map_err(|_| Error::NotXlsx)?;
-    let mut out = ZipWriter::new(Vec::new());
+    // zip 9 的 `ZipWriter<W>` 要求 `W: Write + Seek`（要回填本地头与中央目录），
+    // `Vec<u8>` 不实现 Seek，故套一层 Cursor。
+    let mut out = ZipWriter::new(Cursor::new(Vec::new()));
     for index in 0..archive.len() {
         let mut file = archive
             .by_index(index)
             .map_err(|err| Error::Malformed(format!("entry {index}: {err}")))?;
-        let name = file.name().to_string();
+        // zip 9 里 `name()` 返回 `ZipResult<Cow<str>>`：条目名不保证是合法 UTF-8。
+        let name = file
+            .name()
+            .map_err(|err| Error::Malformed(format!("entry {index}: {err}")))?
+            .into_owned();
         let override_bytes = if let Some(replacement) = replaced.get(&name) {
             Some(replacement.clone())
         } else if name == "xl/styles.xml" {
@@ -355,40 +364,41 @@ fn rebuild(
             .map_err(|err| Error::Malformed(format!("{name}: {err}")))?;
     }
     out.finish()
+        .map(|cursor| cursor.into_inner())
         .map_err(|err| Error::Malformed(format!("finish: {err}")))
 }
 
-pub(crate) type Attr = (Vec<u8>, Vec<u8>);
+pub(crate) type Attr = (String, String);
 pub(crate) type Rendered = Vec<u8>;
 
 /// `x:c` → `c`。工作表通常用默认命名空间（无前缀），但导出工具不都守这个习惯。
-pub(crate) fn tag_name(name: &[u8]) -> &[u8] {
-    match name.iter().position(|&b| b == b':') {
+pub(crate) fn tag_local(name: &str) -> &str {
+    match name.rfind(':') {
         Some(at) => &name[at + 1..],
         None => name,
     }
 }
 
+/// 取属性原文（quick-xml 的 `Attribute::value` 是未归一化的源字面量）：
+/// 实体在源文件里本就是转义形态，逐字搬回新标签仍然正确，先 unescape 反而要
+/// 自己承担一遍转义责任。
 pub(crate) fn collect_attrs(e: &BytesStart) -> Result<Vec<Attr>, Error> {
     let mut out: Vec<Attr> = Vec::new();
     for attr in e.attributes().with_checks(false) {
         let attr = attr.map_err(|err| Error::Malformed(format!("attribute: {err}")))?;
-        out.push((
-            attr.key.into_inner().to_vec(),
-            attr.value.into_owned().to_vec(),
-        ));
+        out.push((attr.key.as_ref().to_string(), attr.value.into_owned()));
     }
     Ok(out)
 }
 
 /// 自关闭或带子元素的完整元素。`inner` 为源文件里的原文，逐字搬运。
-pub(crate) fn render_element(name: &[u8], attrs: &[Attr], inner: Option<&[u8]>) -> Rendered {
+pub(crate) fn render_element(name: &str, attrs: &[Attr], inner: Option<&[u8]>) -> Rendered {
     let mut out = render_open_tag(name, attrs);
     match inner {
         Some(body) => {
             out.extend_from_slice(body);
             out.extend_from_slice(b"</");
-            out.extend_from_slice(name);
+            out.extend_from_slice(name.as_bytes());
             out.push(b'>');
         }
         None => {
@@ -399,15 +409,15 @@ pub(crate) fn render_element(name: &[u8], attrs: &[Attr], inner: Option<&[u8]>) 
     out
 }
 
-pub(crate) fn render_open_tag(name: &[u8], attrs: &[Attr]) -> Rendered {
+pub(crate) fn render_open_tag(name: &str, attrs: &[Attr]) -> Rendered {
     let mut out: Rendered = Vec::with_capacity(name.len() + 16 * attrs.len());
     out.push(b'<');
-    out.extend_from_slice(name);
+    out.extend_from_slice(name.as_bytes());
     for (key, value) in attrs {
         out.push(b' ');
-        out.extend_from_slice(key);
+        out.extend_from_slice(key.as_bytes());
         out.extend_from_slice(b"=\"");
-        out.extend_from_slice(value);
+        out.extend_from_slice(value.as_bytes());
         out.push(b'"');
     }
     out.push(b'>');
