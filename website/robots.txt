@@ -1,3 +1,5 @@
 User-agent: *
 Allow: /
+# API endpoints (checkout redirects, webhooks, license lookup) are not pages.
+Disallow: /api/
 Sitemap: https://rocktier.com/sitemap.xml
