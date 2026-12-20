@@ -1,7 +1,8 @@
 name: Sheet Rescue WASM
 
 # 把共享内核 `crates/sheet-rescue` 编成浏览器能加载的 wasm 产物，并**用真产物**验一遍
-# 边界（实例化 + 逐字段解帧 + 一次完整修复 + 一次幂等回跑），产出进 artifact。
+# 边界（加载胶水 + 逐字段解帧 + 一次完整修复 + 一次幂等回跑），产物是 `dist/web` 那一对
+# （胶水 js + 二进制），页面 Worker 两个文件都要拿到。
 #
 # ── 为什么单独一条工作流，而不是塞进 Checks ──
 # Checks 是各款的门禁，每次 main push 都跑；这条只在内核或边界改动时才有意义，
@@ -81,14 +82,55 @@ jobs:
         working-directory: crates/sheet-rescue-wasm
         run: cargo build --release --target wasm32-unknown-unknown
 
+      # 产物不是裸二进制：zip 9 在 wasm32 上强开 getrandom/wasm_js，二进制带 `__wbindgen_*`
+      # host import，页面必须连同 wasm-bindgen 生成的胶水一起加载（详见 lib.rs 模块文档）。
+      # 胶水 CLI 与 rust crate 版本必须严格一致，否则当场报版本不匹配——所以版本从
+      # cargo metadata 现读，不去手写一个会过期的常量。
+      - name: Install version-matched wasm-bindgen-cli
+        working-directory: crates/sheet-rescue-wasm
+        run: |
+          set -euo pipefail
+          vers=$(cargo metadata --format-version 1 \
+            | jq -r '[.packages[] | select(.name == "wasm-bindgen") | .version] | unique | join(" ")')
+          echo "resolved wasm-bindgen: ${vers:-未解析到}"
+          set -- $vers
+          test $# -eq 1 || { echo "解析出 0 个或多个 wasm-bindgen 版本，无法对齐 CLI"; exit 1; }
+          ver=$1
+          pkg="wasm-bindgen-${ver}-x86_64-unknown-linux-musl"
+          url="https://github.com/rustwasm/wasm-bindgen/releases/download/${ver}/${pkg}.tar.gz"
+          echo "fetching ${url}"
+          curl -fsSL --retry 5 --retry-all-errors "$url" -o /tmp/wbg.tar.gz
+          mkdir -p /tmp/wbg
+          tar -xzf /tmp/wbg.tar.gz -C /tmp/wbg --strip-components=1
+          echo /tmp/wbg >> "$GITHUB_PATH"
+          wasm-bindgen --version
+
+      # 两份胶水：web 给页面的 Worker 用，nodejs 给下面这一步在 CI 里用。
+      - name: Generate glue
+        working-directory: crates/sheet-rescue-wasm
+        run: |
+          set -euo pipefail
+          wasm=target/wasm32-unknown-unknown/release/sheet_rescue_wasm.wasm
+          wasm-bindgen --target web --out-dir dist/web "$wasm"
+          wasm-bindgen --target nodejs --out-dir dist/nodejs "$wasm"
+
       # 这一步才是这条腿的意义：编译过不等于页面能用。
       - name: Verify the real artifact
-        run: node crates/sheet-rescue-wasm/tools/verify-wasm.mjs
+        run: node crates/sheet-rescue-wasm/tools/verify-wasm.mjs crates/sheet-rescue-wasm/dist/nodejs
+
+      # 页面 Worker 是按固定文件名去取那份 .wasm 的，名字对不上就是 404。
+      - name: Check the web pair
+        working-directory: crates/sheet-rescue-wasm
+        run: |
+          set -euo pipefail
+          test -f dist/web/sheet_rescue_wasm.js
+          test -f dist/web/sheet_rescue_wasm_bg.wasm
+          grep -q 'sheet_rescue_wasm_bg.wasm' dist/web/sheet_rescue_wasm.js
 
       - name: Upload wasm artifact
         uses: actions/upload-artifact@v4
         with:
           name: sheet-rescue-wasm
-          path: crates/sheet-rescue-wasm/target/wasm32-unknown-unknown/release/sheet_rescue_wasm.wasm
+          path: crates/sheet-rescue-wasm/dist/web
           if-no-files-found: error
           retention-days: 30

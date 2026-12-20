@@ -1,22 +1,24 @@
-// 拿 CI 编出的**真 wasm 产物**验一遍 ABI：实例化 → 核对导出 → 喂三种输入 → 逐字段解帧。
+// 拿 CI 编出的**真 wasm 产物**验一遍 ABI：加载 wasm-bindgen 胶水 → 喂三种输入 → 逐字段解帧。
 //
 // 为什么要有这个文件：`cargo build --target wasm32-unknown-unknown` 只证明能编译，
 // 不证明页面能加载它。会漏的三类问题都在这里挡：
-//   1) 产物带了页面给不了的 import（比如不小心引入了 wasi 依赖）；
-//   2) `#[no_mangle]` 的名字或参数与页面约定不符，JS 侧调到一个 undefined 上；
+//   1) 产物需要页面给不了的 host import——首版就是这里抓住的：zip 9 在 wasm32 上强开
+//      getrandom/wasm_js，裸二进制带出 6 个 `__wbindgen_*` import，`instantiate` 直接抛；
+//   2) `#[wasm_bindgen]` 导出的名字或签名与页面约定不符，JS 侧调到一个 undefined 上；
 //   3) 帧的字节布局与 lib.rs 文档写的不一致——错位后页面列的是「另一个单元格」。
 // 内核逻辑本身不在这里验，那是 crates/sheet-rescue 的 CI 测试（那边有 calamine 回读）。
 //
-// 用法：node crates/sheet-rescue-wasm/tools/verify-wasm.mjs [wasm 路径]
+// 用法：node crates/sheet-rescue-wasm/tools/verify-wasm.mjs [nodejs 胶水目录]
 //       node crates/sheet-rescue-wasm/tools/verify-wasm.mjs --dump-fixture /tmp/f.xlsx
 // 后者只把内嵌样张写出去，供本机（零编译铁律下）用 unzip -t 先验样张本身是合法 zip。
 
-import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { readFileSync, existsSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const DEFAULT_WASM = resolve(HERE, '../target/wasm32-unknown-unknown/release/sheet_rescue_wasm.wasm');
+const DEFAULT_PKG = resolve(HERE, '../dist/nodejs');
 const ABI = 1;
 const ST = { OK: 0, NOT_XLSX: 1, NO_WORKSHEET: 2, MALFORMED: 3, EMPTY_INPUT: 4 };
 
@@ -149,48 +151,47 @@ if (dumpAt >= 0) {
   process.exit(0);
 }
 
-const wasmPath = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : DEFAULT_WASM;
+const pkgDir = process.argv[2] && !process.argv[2].startsWith('--') ? resolve(process.argv[2]) : DEFAULT_PKG;
+const gluePath = join(pkgDir, 'sheet_rescue_wasm.js');
+const wasmPath = join(pkgDir, 'sheet_rescue_wasm_bg.wasm');
+if (!existsSync(gluePath) || !existsSync(wasmPath)) {
+  fail(`胶水目录缺文件（要 sheet_rescue_wasm.js + sheet_rescue_wasm_bg.wasm）：${pkgDir}\n` +
+    '先跑 wasm-bindgen --target nodejs --out-dir dist/nodejs');
+}
+
 let wasmBytes;
 try {
   wasmBytes = readFileSync(wasmPath);
 } catch {
-  fail(`找不到 wasm 产物：${wasmPath}（先跑 cargo build --release --target wasm32-unknown-unknown）`);
+  fail(`读不到 wasm：${wasmPath}`);
 }
 console.log(`artifact ${wasmPath} ${wasmBytes.length} bytes`);
 expectTrue(wasmBytes.length > 10_000, `产物小到不像话（${wasmBytes.length} 字节），八成是编错目标或空文件`);
 // 页面每次打开都要拉它，超过这个体积就先想想要不要 -C opt-level=z 或 wasm-opt。
 expectTrue(wasmBytes.length < 3_000_000, `产物 ${wasmBytes.length} 字节，超了 3 MB 的页面预算`);
 
-const module = new WebAssembly.Module(wasmBytes);
-
-// 页面是纯浏览器 Worker，给不出任何 host function：有 import 就是这条链在 wasm 里断了。
-const imports = WebAssembly.Module.imports(module);
-if (imports.length > 0) {
-  fail(`产物需要 ${imports.length} 个 host import，页面无法提供：\n` +
-    imports.map((i) => `  ${i.module}.${i.name} (${i.kind})`).join('\n'));
+// 加载胶水 = 用产物自带的 import 真正实例化一次，这一步就是首版红的那一步。
+// 页面侧 Worker 走 --target web 那份，import 面一模一样，差别只在加载方式。
+const require = createRequire(import.meta.url);
+let sr;
+try {
+  sr = require(gluePath);
+} catch (err) {
+  fail(`加载 nodejs 胶水失败（产物与胶水版本可能不匹配）：${err && err.message}`);
 }
-const exportsSeen = WebAssembly.Module.exports(module);
-for (const name of ['sr_abi_version', 'sr_alloc', 'sr_free', 'sr_rescue', 'sr_frame_len', 'sr_frame_ptr', 'sr_frame_free', 'memory']) {
-  const hit = exportsSeen.find((e) => e.name === name);
-  expectTrue(hit, `缺少导出 ${name}（实际导出：${exportsSeen.map((e) => e.name).join(', ')}）`);
-  expect(hit.kind, name === 'memory' ? 'memory' : 'function', `${name} 的导出种类`);
+for (const name of ['sr_abi_version', 'sr_rescue']) {
+  checks += 1;
+  if (typeof sr[name] !== 'function') {
+    fail(`胶水没导出可调用的 ${name}（实际：${Object.keys(sr).join(', ')}）`);
+  }
 }
-
-const instance = new WebAssembly.Instance(module, {});
-const ex = instance.exports;
-expect(ex.sr_alloc.length, 1, 'sr_alloc 参数个数');
-expect(ex.sr_rescue.length, 2, 'sr_rescue 参数个数');
-expect(ex.sr_abi_version(), ABI, 'sr_abi_version');
+expect(sr.sr_abi_version(), ABI, 'sr_abi_version');
 
 const decoder = new TextDecoder('utf-8');
 
-function decode(handle) {
-  const len = ex.sr_frame_len(handle);
-  expectTrue(len > 0, `handle ${handle} 的帧长度为 0，说明帧没存进去`);
-  // 拷一份：后面还会再调 wasm，线性内存一旦增长，旧 view 会失效。
-  const bytes = new Uint8Array(ex.memory.buffer, ex.sr_frame_ptr(handle), len).slice();
-  const view = new DataView(bytes.buffer);
-  const state = { bytes, at: 0 };
+function decode(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const state = { at: 0 };
   const u32 = () => {
     const v = view.getUint32(state.at, true);
     state.at += 4;
@@ -221,19 +222,12 @@ function decode(handle) {
 }
 
 function run(bytes) {
-  const ptr = ex.sr_alloc(bytes.length);
-  expectTrue(ptr !== 0 || bytes.length === 0, 'sr_alloc 返回空指针');
-  new Uint8Array(ex.memory.buffer, ptr, bytes.length).set(bytes);
-  const handle = ex.sr_rescue(ptr, bytes.length);
-  ex.sr_free(ptr, bytes.length);
-  expectTrue(handle !== 0, 'sr_rescue 返回 0 号 handle');
-  const frame = decode(handle);
-  const before = ex.memory.buffer;
-  ex.sr_frame_free(handle);
-  expect(ex.sr_frame_len(handle), 0, `帧释放后 handle ${handle} 仍能读到长度，内存还不了`);
-  expectTrue(ex.memory.buffer === before || ex.memory.buffer.byteLength <= before.byteLength,
-    'sr_frame_free 之后内存反而涨了');
-  return frame;
+  const frame = sr.sr_rescue(bytes);
+  expectTrue(frame instanceof Uint8Array, `sr_rescue 返回 ${Object.prototype.toString.call(frame)}，不是 Uint8Array`);
+  expectTrue(frame.length > 0, '空帧：胶水或 ABI 版本对不上');
+  // 拷一份再解：wasm-bindgen 交出来的 Vec<u8> 是线性内存上的视图，由 GC 负责还。
+  // 后面还要再调 wasm，攥着旧视图不放就会读到下一块分配的内容。
+  return decode(frame.slice());
 }
 
 // 1) 空入参：走边界自己的分支

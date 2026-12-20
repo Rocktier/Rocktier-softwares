@@ -15,3 +15,6 @@ path = "src/lib.rs"
 
 [dependencies]
 sheet-rescue = { path = "../sheet-rescue" }
+# 不钉小版本：CI 用 cargo metadata 读出实际解析结果，再下同名 release 的 wasm-bindgen-cli。
+# 两边版本必须一致，写死一个反而会随时间对不上。
+wasm-bindgen = "0.2"

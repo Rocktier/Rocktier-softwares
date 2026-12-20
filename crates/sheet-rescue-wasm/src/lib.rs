@@ -4,7 +4,7 @@
 //! 读数判据、样式派生、包重建全在 `crates/sheet-rescue` 内核里，这里**一个判据
 //! 都不写**。理由和 Table 那条一样：同一规则出现第二份，两边就会漂。
 //!
-//! # 结果帧（`sr_rescue` 返回的 handle 指向的字节，全部小端）
+//! # 结果帧（`sr_rescue` 返回的 `Uint8Array` 内容，全部小端）
 //! ```text
 //! u32  abi        恒为 1
 //! u32  status     0 成功 / 1 非 xlsx / 2 无工作表 / 3 XML 或打包坏 / 4 入参为空
@@ -20,21 +20,25 @@
 //! `str` = `u32` 字节长度 + 原始 UTF-8 字节（**不做任何转义**，所以 JS 侧直接
 //! `TextDecoder` 就拿到原样文本，表名里有引号或中文都不受影响）。
 //! `reasons` 汇总不编码——它能从明细自己聚合，少一份口径就少一处会漂的地方。
+//! 页面按顺序读到底即可：`tools/verify-wasm.mjs` 断言「读完正好消耗整帧」，
+//! 布局一旦漂，CI 当场红，不会让用户看到错位的单元格。
+//!
+//! # 为什么走 wasm-bindgen，而不是手写 `extern "C"` + 裸 `WebAssembly.instantiate`
+//! 裸边界本来更合页面口味（单文件、零胶水、`fetch().arrayBuffer()` 直接实例化），
+//! 但 `zip` 9.x 起在 `cfg(target_arch = "wasm32")` 上**非可选**地依赖
+//! `getrandom` 且强开 `wasm_js`（9.8.2 / 9.9.0 / 9.10.0 三个版本的发布清单实测一致，
+//! 首版 CI 产物因此带出 6 个 `__wbindgen_*` host import，裸实例化直接抛）。
+//! 内核必须留在 zip 9（与 apps/table 已解析的那份对齐，否则同一个二进制里出现两个 zip），
+//! 所以这条链接受 wasm-bindgen 生成的胶水，而不是去 patch 掉一个随机数 crate。
 //!
 //! # 调用方契约
-//! - `sr_alloc` 出来的内存必须交给 `sr_free` 归还，否则泄漏在 wasm 线性内存里。
-//! - `sr_frame_ptr` 返回的指针在该 handle 被 `sr_frame_free` 之前有效；
-//!   期间别再调 `sr_rescue` 去动同一 handle（不会发生：每次 rescue 发新 handle）。
-//! - **panic 不接**：`wasm32-unknown-unknown` 没有 EH 胶水，`catch_unwind` 兜不住
-//!   跨界展开，真 panic 就是 JS 侧的一个 trap。内核的错误全是 `Result`，
-//!   页面侧另有 >50 MB 与非 xlsx 前置守卫。
-
-use std::cell::RefCell;
-use std::collections::BTreeMap;
-use std::mem::ManuallyDrop;
-use std::slice;
+//! - `sr_rescue` 进出都是 JS 拥有的拷贝：`&[u8]` 进来时 wasm 复制一份，
+//!   返回的 `Vec<u8>` 交出去时也复制一份。50 MB 上限因此是**页面侧**的前置守卫。
+//! - **panic 不接**：`wasm32-unknown-unknown` 没有 EH 胶水，真 panic 就是 JS 侧
+//!   的一个 trap。内核的错误全是 `Result`，页面侧另有 >50 MB 与非 xlsx 前置守卫。
 
 use sheet_rescue::{rescue, Error};
+use wasm_bindgen::prelude::*;
 
 const ABI: u32 = 1;
 const ST_OK: u32 = 0;
@@ -42,24 +46,6 @@ const ST_NOT_XLSX: u32 = 1;
 const ST_NO_WORKSHEET: u32 = 2;
 const ST_MALFORMED: u32 = 3;
 const ST_EMPTY_INPUT: u32 = 4;
-
-/// handle -> 结果帧。单线程模型（一个 Worker 一份实例），所以 thread_local 足够，
-/// 不需要 `Send`/`Sync`，也不引入锁。
-struct Store {
-    next: u32,
-    frames: BTreeMap<u32, Vec<u8>>,
-}
-
-thread_local! {
-    // `const` 块是 clippy::missing_const_for_thread_local 要求的（-D warnings 下致命），
-    // 顺带走更快的一次性初始化路径。
-    static STORE: RefCell<Store> = const {
-        RefCell::new(Store {
-            next: 1,
-            frames: BTreeMap::new(),
-        })
-    };
-}
 
 fn push_u32(out: &mut Vec<u8>, value: u32) {
     out.extend_from_slice(&value.to_le_bytes());
@@ -108,94 +94,31 @@ fn frame_ok(output: &sheet_rescue::Output) -> Vec<u8> {
     out
 }
 
-fn insert_frame(frame: Vec<u8>) -> u32 {
-    STORE.with(|store| {
-        let mut store = store.borrow_mut();
-        let handle = store.next;
-        store.next = store.next.wrapping_add(1).max(1);
-        store.frames.insert(handle, frame);
-        handle
-    })
-}
-
 /// ABI 版本，页面启动时先核对它，对不上就明确报错而不是把帧读歪。
-#[no_mangle]
-pub extern "C" fn sr_abi_version() -> u32 {
+#[wasm_bindgen]
+pub fn sr_abi_version() -> u32 {
     ABI
 }
 
-/// 给 JS 一块放输入文件的线性内存。用完必须 `sr_free`。
-#[no_mangle]
-pub extern "C" fn sr_alloc(len: u32) -> *mut u8 {
-    // ManuallyDrop 而不是 mem::forget：后者会撞 clippy::mem_forget（style，默认 warn），
-    // 而这条链的 clippy 是 -D warnings；所有权交给调用方这件事本来就该写明白。
-    let mut buf = ManuallyDrop::new(vec![0u8; len as usize]);
-    buf.as_mut_ptr()
-}
-
-/// 归还 `sr_alloc` 的内存。`len` 必须是当初申请的那个数。
-///
-/// # Safety
-/// `ptr`/`len` 必须来自一次未归还的 `sr_alloc`。
-#[no_mangle]
-pub unsafe extern "C" fn sr_free(ptr: *mut u8, len: u32) {
-    if ptr.is_null() {
-        return;
+/// 分派 + 成帧，和 wasm 边界分开写：host 的 `cargo test` 走这个函数，
+/// 不依赖 wasm-bindgen 的宏在非 wasm target 上生成的那层 shim。
+fn rescue_frame(input: &[u8]) -> Vec<u8> {
+    if input.is_empty() {
+        return frame_error(ST_EMPTY_INPUT, "EMPTY_INPUT 0");
     }
-    drop(Vec::from_raw_parts(ptr, len as usize, len as usize));
-}
-
-/// 跑一次修复。返回结果帧的 handle（非 0），JS 用 `sr_frame_*` 读。
-///
-/// # Safety
-/// `ptr`/`len` 必须来自一次未归还的 `sr_alloc`，且指向完整输入。
-#[no_mangle]
-pub unsafe extern "C" fn sr_rescue(ptr: *const u8, len: u32) -> u32 {
-    if ptr.is_null() || len == 0 {
-        return insert_frame(frame_error(ST_EMPTY_INPUT, &format!("EMPTY_INPUT {len}")));
-    }
-    let input = slice::from_raw_parts(ptr, len as usize);
-    let frame = match rescue(input) {
+    match rescue(input) {
         Ok(output) => frame_ok(&output),
         Err(Error::NotXlsx) => frame_error(ST_NOT_XLSX, &Error::NotXlsx.to_string()),
         Err(Error::NoWorksheet) => frame_error(ST_NO_WORKSHEET, &Error::NoWorksheet.to_string()),
         Err(Error::Malformed(detail)) => frame_error(ST_MALFORMED, &detail),
-    };
-    insert_frame(frame)
+    }
 }
 
-/// 帧长度；handle 不存在返回 0。
-#[no_mangle]
-pub extern "C" fn sr_frame_len(handle: u32) -> u32 {
-    STORE.with(|store| {
-        store
-            .borrow()
-            .frames
-            .get(&handle)
-            .map(|frame| frame.len() as u32)
-            .unwrap_or(0)
-    })
-}
-
-/// 帧首地址；handle 不存在返回空指针。指针在 `sr_frame_free` 前有效。
-#[no_mangle]
-pub extern "C" fn sr_frame_ptr(handle: u32) -> *const u8 {
-    STORE.with(|store| {
-        store
-            .borrow()
-            .frames
-            .get(&handle)
-            .map(|frame| frame.as_ptr())
-            .unwrap_or(std::ptr::null())
-    })
-}
-
-/// 释放结果帧。大文件修复后那几 MB 全靠这一步还回去，否则多跑几次就顶满内存。
-#[no_mangle]
-pub extern "C" fn sr_frame_free(handle: u32) {
-    STORE.with(|store| {
-        store.borrow_mut().frames.remove(&handle);
-    });
+/// 修一次：进 `.xlsx` 字节，出结果帧字节（布局见模块文档）。
+/// 空输入由边界自己判，内核只吃 `Result`；`reasons` 不在帧里，页面从明细聚合。
+#[wasm_bindgen]
+pub fn sr_rescue(input: &[u8]) -> Vec<u8> {
+    rescue_frame(input)
 }
 
 #[cfg(test)]
@@ -301,17 +224,19 @@ mod tests {
         assert_eq!(reader.rest(), &output.bytes[..]);
     }
 
+    /// 边界自己的两条前置分支必须成帧，不能把空输入或 CSV 递进内核再指望它报错。
     #[test]
-    fn frames_are_reachable_by_handle_until_freed() {
-        let handle = insert_frame(frame_error(ST_MALFORMED, "MALFORMED: x"));
-        assert_ne!(handle, 0);
-        assert_eq!(sr_frame_len(handle), frame_error(ST_MALFORMED, "MALFORMED: x").len() as u32);
-        let ptr = sr_frame_ptr(handle);
-        assert!(!ptr.is_null());
-        assert_eq!(unsafe { *ptr }, ABI as u8);
-        sr_frame_free(handle);
-        assert_eq!(sr_frame_len(handle), 0);
-        assert!(sr_frame_ptr(handle).is_null());
-        assert_eq!(sr_frame_len(0), 0, "0 号 handle 永远不存在");
+    fn guard_branches_frame_before_the_kernel_runs() {
+        let empty = rescue_frame(&[]);
+        let mut reader = Reader::new(&empty);
+        assert_eq!(reader.next_u32(), ABI);
+        assert_eq!(reader.next_u32(), ST_EMPTY_INPUT);
+        assert_eq!(reader.next_text(), "EMPTY_INPUT 0");
+
+        let csv = rescue_frame(b"name,qty\ncn,1\n");
+        let mut reader = Reader::new(&csv);
+        assert_eq!(reader.next_u32(), ABI);
+        assert_eq!(reader.next_u32(), ST_NOT_XLSX);
+        assert_eq!(reader.next_text(), "NOT_XLSX");
     }
 }
