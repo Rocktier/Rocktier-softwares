@@ -2886,6 +2886,7 @@ dependencies = [
  "rust_xlsxwriter",
  "serde",
  "serde_json",
+ "sheet-rescue",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
@@ -3167,6 +3168,14 @@ dependencies = [
  "cfg-if",
  "cpufeatures 0.3.2",
  "digest 0.11.3",
+]
+
+[[package]]
+name = "sheet-rescue"
+version = "0.1.0"
+dependencies = [
+ "quick-xml",
+ "zip",
 ]
 
 [[package]]
