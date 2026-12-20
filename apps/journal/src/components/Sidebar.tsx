@@ -56,7 +56,7 @@ const PATHS: Record<string, React.ReactNode> = {
   ),
 };
 
-export default function Sidebar({ currentView, onViewChange, onLock }: Props) {
+export default function Sidebar({ currentView, onViewChange, onLock, license, onLicenseClick }: Props) {
   const { t } = useTranslation();
   const { theme, toggleTheme } = useTheme();
   const themeLabel =
