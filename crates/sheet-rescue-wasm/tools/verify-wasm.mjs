@@ -255,8 +255,9 @@ expect(out.changes[0].sheet, '订单明细', '明细表名（rels 映射）');
 expect(out.changes[0].cell, 'A2', '明细坐标');
 expect(out.changes[0].value, '1234567890123456', '明细原值');
 expect(out.changes[0].reason, 'LONG_DIGITS', '命中判据');
-expectTrue(out.xlsx.length > input.length - 100 && out.xlsx.length < input.length * 4,
-  `产出包 ${out.xlsx.length} 字节，与输入 ${input.length} 字节不成比例`);
+// 产出比输入小是正常的：样张是 STORE 法拼的（不压缩），内核写包走 deflate。
+// 「产出是不是一个真能被再次打开的包」不靠体积猜，靠下面第 4 个场景去证。
+expectTrue(out.xlsx.length > 500, `产出包 ${out.xlsx.length} 字节，不像一个完整包`);
 expect(out.xlsx[0], 0x50, '产出包首字节（应为 PK）');
 expect(out.xlsx[1], 0x4b, '产出包次字节（应为 PK）');
 
