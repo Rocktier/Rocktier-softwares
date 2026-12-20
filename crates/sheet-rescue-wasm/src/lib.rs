@@ -51,10 +51,14 @@ struct Store {
 }
 
 thread_local! {
-    static STORE: RefCell<Store> = RefCell::new(Store {
-        next: 1,
-        frames: BTreeMap::new(),
-    });
+    // `const` 块是 clippy::missing_const_for_thread_local 要求的（-D warnings 下致命），
+    // 顺带走更快的一次性初始化路径。
+    static STORE: RefCell<Store> = const {
+        RefCell::new(Store {
+            next: 1,
+            frames: BTreeMap::new(),
+        })
+    };
 }
 
 fn push_u32(out: &mut Vec<u8>, value: u32) {
