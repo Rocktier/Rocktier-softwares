@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 use calamine::{Data, Reader};
 use rust_xlsxwriter::{ExcelDateTime, Format, Workbook, Worksheet};
+use sheet_rescue::protect::{has_precision_risk, is_plain_number, protection_reason};
 
 /// 免费预览的数据行数上限。
 pub const FREE_ROW_LIMIT: u64 = 10_000;
@@ -1161,103 +1162,6 @@ struct XlsxLayout {
     data_offset: usize,
 }
 
-/// 返回需要按文本保护的规则名；`None` 表示可按普通值处理。
-pub fn protection_reason(value: &str) -> Option<&'static str> {
-    let text = value.trim();
-    if text.is_empty() {
-        return None;
-    }
-    if text.len() >= 2 && text.starts_with('0') && text.bytes().all(|b| b.is_ascii_digit()) {
-        return Some("LEADING_ZERO");
-    }
-    if text.len() >= 16 && text.bytes().all(|b| b.is_ascii_digit()) {
-        return Some("LONG_DIGITS");
-    }
-    if is_plain_number(text) {
-        return None;
-    }
-    if looks_like_date_or_sci(text) {
-        return Some("DATE_OR_SCIENTIFIC");
-    }
-    None
-}
-
-fn numeric_literal_digits(value: &str) -> Option<usize> {
-    let text = value.trim();
-    let core = text
-        .strip_prefix('-')
-        .or_else(|| text.strip_prefix('+'))
-        .unwrap_or(text);
-    let mut parts = core.split('.');
-    let int_part = parts.next().unwrap_or("");
-    let frac_part = parts.next();
-    if parts.next().is_some() {
-        return None;
-    }
-    if !int_part.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    let frac = match frac_part {
-        Some(part) => {
-            if part.is_empty() || !part.bytes().all(|b| b.is_ascii_digit()) {
-                return None;
-            }
-            part
-        }
-        None => "",
-    };
-    if int_part.is_empty() && frac.is_empty() {
-        return None;
-    }
-    let int_sig = int_part.trim_start_matches('0').len();
-    let frac_sig = frac.trim_end_matches('0').trim_start_matches('0').len();
-    Some(int_sig + frac_sig)
-}
-
-fn has_precision_risk(value: &str) -> bool {
-    matches!(numeric_literal_digits(value), Some(digits) if digits > 15)
-}
-
-fn is_plain_number(value: &str) -> bool {
-    let bytes = value.as_bytes();
-    if bytes.is_empty() {
-        return false;
-    }
-    let mut i = 0usize;
-    if bytes[0] == b'-' {
-        i = 1;
-    }
-    let int_start = i;
-    while i < bytes.len() && bytes[i].is_ascii_digit() {
-        i += 1;
-    }
-    if i == int_start {
-        return false;
-    }
-    let int_part = &value[int_start..i];
-    if int_part.len() > 1 && int_part.starts_with('0') {
-        return false;
-    }
-    let mut frac_part = "";
-    if i < bytes.len() && bytes[i] == b'.' {
-        i += 1;
-        let frac_start = i;
-        while i < bytes.len() && bytes[i].is_ascii_digit() {
-            i += 1;
-        }
-        if i == frac_start {
-            return false;
-        }
-        frac_part = &value[frac_start..i];
-    }
-    if i != bytes.len() {
-        return false;
-    }
-    let int_sig = int_part.trim_start_matches('0').len();
-    let frac_sig = frac_part.trim_end_matches('0').trim_start_matches('0').len();
-    int_sig + frac_sig <= 15
-}
-
 fn parse_plain_number(value: &str) -> Option<f64> {
     if !is_plain_number(value) {
         return None;
@@ -1302,61 +1206,6 @@ fn parse_override_date(value: &str) -> Option<(ExcelDateTime, bool)> {
     }
     let has_time = text.contains(':');
     ExcelDateTime::parse_from_str(text).ok().map(|dt| (dt, has_time))
-}
-
-fn looks_like_date_or_sci(value: &str) -> bool {
-    let bytes = value.as_bytes();
-    if bytes.is_empty() {
-        return false;
-    }
-    let mut i = 0usize;
-    if matches!(bytes.get(i).copied(), Some(b'+') | Some(b'-')) {
-        i += 1;
-    }
-    let mant_start = i;
-    while i < bytes.len() && (bytes[i].is_ascii_digit() || bytes[i] == b'.') {
-        i += 1;
-    }
-    if i > mant_start && i < bytes.len() && (bytes[i] == b'e' || bytes[i] == b'E') {
-        let mantissa = &value[mant_start..i];
-        if mantissa.bytes().any(|b| b.is_ascii_digit()) {
-            i += 1;
-            if matches!(bytes.get(i).copied(), Some(b'+') | Some(b'-')) {
-                i += 1;
-            }
-            let exp_start = i;
-            while i < bytes.len() && bytes[i].is_ascii_digit() {
-                i += 1;
-            }
-            if i > exp_start && i == bytes.len() {
-                return true;
-            }
-        }
-    }
-    let mut groups = 1usize;
-    let mut separators = 0usize;
-    let mut digits = 0usize;
-    for &b in bytes {
-        if b.is_ascii_digit() {
-            digits += 1;
-            if digits > 4 {
-                return false;
-            }
-        } else if matches!(b, b'-' | b'/' | b'.' | b':') {
-            if digits == 0 {
-                return false;
-            }
-            separators += 1;
-            groups += 1;
-            digits = 0;
-            if groups > 3 {
-                return false;
-            }
-        } else {
-            return false;
-        }
-    }
-    separators > 0 && digits > 0
 }
 
 fn scan_xlsx_layout(
@@ -2282,17 +2131,10 @@ mod tests {
         workbook.worksheet_range_at(0).unwrap().unwrap()
     }
 
+    /// 判据本身已上收 `crates/sheet-rescue/src/protect.rs`，断言跟着搬过去；
+    /// 这里只留 Table 自己的「按判据选出的存储形态能不能解析回数值」这一层。
     #[test]
-    fn text_protection_classifier_matches_prd_rules() {
-        assert_eq!(protection_reason("001234"), Some("LEADING_ZERO"));
-        assert_eq!(protection_reason("0"), None);
-        assert_eq!(protection_reason("1234567890123456"), Some("LONG_DIGITS"));
-        assert_eq!(protection_reason("123456789012345"), None);
-        assert_eq!(protection_reason("1E5"), Some("DATE_OR_SCIENTIFIC"));
-        assert_eq!(protection_reason("0012-03"), Some("DATE_OR_SCIENTIFIC"));
-        assert_eq!(protection_reason("2025-01-02"), Some("DATE_OR_SCIENTIFIC"));
-        assert_eq!(protection_reason("hello"), None);
-        assert_eq!(protection_reason("1234.50"), None);
+    fn plain_number_parser_accepts_only_safe_literals() {
         assert_eq!(parse_plain_number("1234.50"), Some(1234.5));
         assert_eq!(parse_plain_number("001234"), None);
         assert_eq!(parse_plain_number("1234567890123456"), None);

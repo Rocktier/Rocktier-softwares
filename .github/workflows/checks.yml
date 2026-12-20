@@ -57,6 +57,10 @@ jobs:
               - 'apps/journal/**'
             table:
               - 'apps/table/**'
+              # 内核是 Table 的 path 依赖：只改 crates/sheet-rescue 而不动 apps/table，
+              # 这一腿不跑的话，判据签名变了（多个参数、换个 Option 口径）要等到下次
+              # 改 Table 才发现编译不过——错误落在离起因最远的地方。
+              - 'crates/sheet-rescue/**'
 
   # 家族前端共享层（packages/core-ui）。**总是跑**，不挂 paths-filter ——
   # 共享层被 6 款引用，而上面的 filter 只按 apps/<app> 分桶，`packages/core-ui/**`
