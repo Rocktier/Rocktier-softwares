@@ -6,16 +6,17 @@
 //!
 //! # 结果帧（`sr_rescue` 返回的 `Uint8Array` 内容，全部小端）
 //! ```text
-//! u32  abi        恒为 2
-//! u32  status     0 成功 / 1 非 xlsx / 2 无工作表 / 3 XML 或打包坏 / 4 入参为空
+//! u32  abi        恒为 3
+//! u32  status     0 成功 / 1 非 xlsx 也非 xls / 2 无工作表 / 3 结构坏 / 4 入参为空
 //! str  message    status != 0 时是人能读的原因（内核 Error 的 Display 文本）
 //! u32  sheets     扫过的工作表数
 //! u32  locked     被锁成文本的单元格数
-//! u32  images     被抬成浮动图片的格内嵌图数
+//! u32  images     被抬成浮动图片的格内嵌图数（老 .xls 转换时是摆好的图片张数）
+//! u32  converted  输入是老 .xls、整份转成了 .xlsx（0/1）
 //! u32  truncated  明细是否被 MAX_CHANGES 截断（0/1）
 //! u32  changes    明细条数，随后每条依次是
 //!     str sheet, str cell, str value, str reason
-//! u32  xlsx_len   修复后的 xlsx 字节数
+//! u32  xlsx_len   修复/转换后的 xlsx 字节数
 //! u8[xlsx_len] xlsx
 //! ```
 //! `str` = `u32` 字节长度 + 原始 UTF-8 字节（**不做任何转义**，所以 JS 侧直接
@@ -36,12 +37,12 @@
 //! - `sr_rescue` 进出都是 JS 拥有的拷贝：`&[u8]` 进来时 wasm 复制一份，
 //!   返回的 `Vec<u8>` 交出去时也复制一份。50 MB 上限因此是**页面侧**的前置守卫。
 //! - **panic 不接**：`wasm32-unknown-unknown` 没有 EH 胶水，真 panic 就是 JS 侧
-//!   的一个 trap。内核的错误全是 `Result`，页面侧另有 >50 MB 与非 xlsx 前置守卫。
+//!   的一个 trap。内核的错误全是 `Result`，页面侧另有 >50 MB 与扩展名前置守卫。
 
 use sheet_rescue::{rescue, Error};
 use wasm_bindgen::prelude::*;
 
-const ABI: u32 = 2;
+const ABI: u32 = 3;
 const ST_OK: u32 = 0;
 const ST_NOT_XLSX: u32 = 1;
 const ST_NO_WORKSHEET: u32 = 2;
@@ -84,6 +85,7 @@ fn frame_ok(output: &sheet_rescue::Output) -> Vec<u8> {
     push_u32(&mut out, report.images as u32);
     // bool 直接 `as u32` 会撞 clippy::bool_to_int_with_if（style，默认 warn），
     // 而这条链的 clippy 是 -D warnings。
+    push_u32(&mut out, if report.converted { 1 } else { 0 });
     push_u32(&mut out, if report.truncated { 1 } else { 0 });
     push_u32(&mut out, report.changes.len() as u32);
     for change in &report.changes {
@@ -117,7 +119,7 @@ fn rescue_frame(input: &[u8]) -> Vec<u8> {
     }
 }
 
-/// 修一次：进 `.xlsx` 字节，出结果帧字节（布局见模块文档）。
+/// 修一次：进 `.xlsx` / `.xls` 字节，出结果帧字节（布局见模块文档）。
 /// 空输入由边界自己判，内核只吃 `Result`；`reasons` 不在帧里，页面从明细聚合。
 #[wasm_bindgen]
 pub fn sr_rescue(input: &[u8]) -> Vec<u8> {
@@ -179,6 +181,7 @@ mod tests {
             sheets: 2,
             locked: 3,
             images: 1,
+            converted: true,
             reasons: vec![("LEADING_ZERO", 3)],
             changes: vec![
                 Change {
@@ -213,6 +216,7 @@ mod tests {
         assert_eq!(reader.next_text(), "");
         assert_eq!(reader.next_u32(), 2);
         assert_eq!(reader.next_u32(), 3);
+        assert_eq!(reader.next_u32(), 1);
         assert_eq!(reader.next_u32(), 1);
         assert_eq!(reader.next_u32(), 1);
         assert_eq!(reader.next_u32(), 2);

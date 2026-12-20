@@ -2,14 +2,16 @@
 //! 这一类读数损坏，在本地读回成原样文本，并给出可核对的改动清单。
 //!
 //! # 边界
-//! - 输入是 `.xlsx`（OOXML）包，输出仍是 `.xlsx`：**除被改单元格、派生样式
+//! - 输入是 `.xlsx`（OOXML）包时，输出仍是 `.xlsx`：**除被改单元格、派生样式
 //!   条目与新增的浮动图片部件（drawing / rels / `[Content_Types]` 补项）之外，
 //!   其余字节一字不改**。不做「读一遍再用写手重写」的事，那会把条件格式、
 //!   图表、批注、共享公式等本内核不认识的东西一起抹平。
+//! - 输入是老 `.xls`（OLE2 复合文档 + BIFF8）时，整份转成标准 `.xlsx`：单元格
+//!   文本与数值、行列尺寸、合并格、常见字体/边框/填充/数字格式、以及按原位
+//!   锚定的浮动图片；公式带缓存结果，图表/宏/透视表等不搬。转换后的包可用
+//!   同一流程再次核验。
 //! - 全程无网络、无落盘、无服务端参与。同一份逻辑既给 Web Worker 用（编成
 //!   `.wasm`），也给桌面端 `Rocktier Table` 用。
-//! - 老 `.xls`（OLE2）不在 Phase 1 范围，由 `Error::NotXlsx` 挡回，Phase 2 用
-//!   `cfb` 补。
 //!
 //! # Phase 1 覆盖的两类损坏
 //! - 读数损坏（[`protect`]）：15 位以上有效数字被双精度截断、`2025-01-02`
@@ -24,6 +26,7 @@ pub mod protect;
 mod images;
 mod sheet;
 mod styles;
+mod xls;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{Cursor, Read, Write};
@@ -58,8 +61,11 @@ pub struct Report {
     pub sheets: usize,
     /// 被锁成文本的单元格数
     pub locked: usize,
-    /// 被抬成浮动图片的格内嵌图数
+    /// 被抬成浮动图片的格内嵌图数（老 `.xls` 转换时是摆好的图片张数）
     pub images: usize,
+    /// 输入是老 `.xls`，整份转成了 `.xlsx`；此时 `changes` 为空，`images` 是
+    /// 摆好的图片张数
+    pub converted: bool,
     /// 按判据聚合的条数，按条数从多到少排列
     pub reasons: Vec<(&'static str, usize)>,
     /// 明细，最多 [`MAX_CHANGES`] 条；超出时 `truncated` 为真
@@ -70,7 +76,7 @@ pub struct Report {
 
 impl Report {
     fn is_clean(&self) -> bool {
-        self.locked == 0 && self.images == 0
+        !self.converted && self.locked == 0 && self.images == 0
     }
 }
 
@@ -81,11 +87,11 @@ const MAX_CHANGES: usize = 1_000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
-    /// 不是 `.xlsx` 包：老 `.xls`（OLE2）、纯 CSV 改了后缀，或文件已损坏
+    /// 不是 `.xlsx` 包也不是老 `.xls` 容器：纯 CSV 改了后缀，或文件已损坏
     NotXlsx,
-    /// 包里没有一张工作表
+    /// 包里/老格式里没有一张工作表
     NoWorksheet,
-    /// XML 读不下去，或包内条目写不出去
+    /// 结构读不下去，或包内条目写不出去
     Malformed(String),
 }
 
@@ -102,7 +108,8 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 pub struct Output {
-    /// 修好的完整 `.xlsx` 字节。没有需要改的地方时就是输入的原样字节
+    /// 修好的完整 `.xlsx` 字节。没有需要改的地方时就是输入的原样字节；
+    /// 老 `.xls` 输入则总是新转出的 `.xlsx`
     pub bytes: Vec<u8>,
     pub report: Report,
 }
@@ -113,8 +120,18 @@ pub fn is_xlsx(input: &[u8]) -> bool {
     input.starts_with(b"PK\x03\x04")
 }
 
-/// 读入一个 `.xlsx`，把会被读数损坏的数值单元格锁成文本，产出新包与改动清单。
+/// 快速判断输入是否老 `.xls` 容器（OLE2 复合文档起始 `D0 CF 11 E0 A1 B1 1A E1`）。
+pub fn is_xls(input: &[u8]) -> bool {
+    xls::is_xls(input)
+}
+
+/// 读入一个 `.xlsx` 或老 `.xls`，把读数损坏的数值单元格锁成文本 / 把格内
+/// 嵌图抬成浮动图片，产出标准 `.xlsx` 与改动清单；老 `.xls` 则整份转成
+/// `.xlsx`，转换后的图片与工作表数记入报告。
 pub fn rescue(input: &[u8]) -> Result<Output, Error> {
+    if xls::is_xls(input) {
+        return xls::convert(input);
+    }
     let mut archive = ZipArchive::new(Cursor::new(input)).map_err(|_| Error::NotXlsx)?;
     // zip 9 的 `by_index` 返 `ZipFile<'_>`（借用 archive），迭代器闭包带不出去，
     // 所以这里用普通 for 循环逐条取名字。
@@ -184,6 +201,7 @@ pub fn rescue(input: &[u8]) -> Result<Output, Error> {
         sheets: worksheets.len(),
         locked,
         images: image_cells,
+        converted: false,
         reasons,
         changes: all,
         truncated,

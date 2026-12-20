@@ -312,10 +312,11 @@ fn rejects_a_file_that_is_not_a_package() {
     let csv = b"id,name\n1,x\n";
     assert!(!sheet_rescue::is_xlsx(csv));
     assert_eq!(rescue(csv).err(), Some(Error::NotXlsx));
-    // 老 OLE2 容器（.xls）也不是 zip：Phase 1 明确挡回，Phase 2 才用 cfb 补
+    // 老 OLE2 容器头走 .xls 转换分支；只有 8 字节头的残片应报结构坏而不是 NotXlsx
     let legacy = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
     assert!(!sheet_rescue::is_xlsx(&legacy));
-    assert_eq!(rescue(&legacy).err(), Some(Error::NotXlsx));
+    assert!(sheet_rescue::is_xls(&legacy));
+    assert!(matches!(rescue(&legacy), Err(Error::Malformed(_))));
 }
 
 /// 与 `apps/table` 现成的写手栈对一次：Table 导出的 xlsx 走 rescue 必须无损，

@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_PKG = resolve(HERE, '../dist/nodejs');
-const ABI = 2;
+const ABI = 3;
 const ST = { OK: 0, NOT_XLSX: 1, NO_WORKSHEET: 2, MALFORMED: 3, EMPTY_INPUT: 4 };
 
 let checks = 0;
@@ -235,6 +235,7 @@ function decode(bytes) {
   const sheets = u32();
   const locked = u32();
   const images = u32();
+  const converted = u32();
   const truncated = u32();
   const changeCount = u32();
   const changes = [];
@@ -245,7 +246,7 @@ function decode(bytes) {
   const xlsx = bytes.subarray(state.at, state.at + xlsxLen);
   state.at += xlsxLen;
   expect(state.at, bytes.length, `解帧后剩余字节（声明 xlsx_len=${xlsxLen}，帧长 ${bytes.length}）`);
-  return { status, message, sheets, locked, images, truncated, changes, xlsx };
+  return { status, message, sheets, locked, images, converted, truncated, changes, xlsx };
 }
 
 function run(bytes) {
@@ -277,6 +278,7 @@ expect(out.status, ST.OK, `样张的 status（message=${JSON.stringify(out.messa
 expect(out.sheets, 1, '扫过的工作表数');
 expect(out.locked, 1, '被锁成文本的单元格数——为 0 说明 wasm 里判据没命中');
 expect(out.images, 0, '无嵌图样张的图片数');
+expect(out.converted, 0, 'xlsx 样张不应报 converted');
 expect(out.truncated, 0, 'truncated');
 expect(out.changes.length, 1, '明细条数');
 expect(out.changes[0].sheet, '订单明细', '明细表名（rels 映射）');
@@ -294,6 +296,7 @@ const again = run(out.xlsx);
 expect(again.status, ST.OK, `二次修复 status（message=${JSON.stringify(again.message)}）`);
 expect(again.locked, 0, '二次修复不应再锁任何格子');
 expect(again.images, 0, '二次修复不应再有图片改动');
+expect(again.converted, 0, '二次修复不应报 converted');
 expect(again.changes.length, 0, '二次修复不应有明细');
 expectTrue(again.xlsx.length === out.xlsx.length && again.xlsx.every((b, i) => b === out.xlsx[i]),
   `二次修复的干净输入被改写了：${again.xlsx.length} vs ${out.xlsx.length} 字节`);
@@ -305,6 +308,7 @@ expect(imageOut.status, ST.OK, `图片样张的 status（message=${JSON.stringif
 expect(imageOut.sheets, 1, '图片样张的工作表数');
 expect(imageOut.locked, 0, '图片样张不应锁文本');
 expect(imageOut.images, 1, '被抬成浮动图片的格内嵌图数——为 0 说明图片路没命中');
+expect(imageOut.converted, 0, 'xlsx 图片样张不应报 converted');
 expect(imageOut.changes.length, 1, '图片样张明细条数');
 expect(imageOut.changes[0].sheet, '订单明细', '图片样张明细表名');
 expect(imageOut.changes[0].cell, 'A1', '图片样张明细坐标');
@@ -318,10 +322,41 @@ const imageAgain = run(imageOut.xlsx);
 expect(imageAgain.status, ST.OK, `图片样张二次修复 status（message=${JSON.stringify(imageAgain.message)}）`);
 expect(imageAgain.locked, 0, '图片样张二次修复不应锁文本');
 expect(imageAgain.images, 0, '图片样张二次修复不应再抬图片');
+expect(imageAgain.converted, 0, '图片样张二次修复不应报 converted');
 expect(imageAgain.changes.length, 0, '图片样张二次修复不应有明细');
 expectTrue(imageAgain.xlsx.length === imageOut.xlsx.length && imageAgain.xlsx.every((b, i) => b === imageOut.xlsx[i]),
   `图片样张二次修复的干净输入被改写了：${imageAgain.xlsx.length} vs ${imageOut.xlsx.length} 字节`);
 
+// 7) 老 .xls（OLE2 + BIFF8）整份转 .xlsx：样张与 tests/legacy_xls.rs 同一份
+const legacyPath = resolve(HERE, '../../sheet-rescue/tests/fixtures/legacy-wps.xls');
+let legacyInput;
+try {
+  legacyInput = readFileSync(legacyPath);
+} catch {
+  fail(`读不到老 .xls 样张：${legacyPath}`);
+}
+const legacyOut = run(legacyInput);
+expect(legacyOut.status, ST.OK, `老 xls 样张的 status（message=${JSON.stringify(legacyOut.message)}）`);
+expect(legacyOut.sheets, 2, '老 xls 样张的工作表数');
+expect(legacyOut.locked, 0, '老 xls 转换不应锁文本');
+expect(legacyOut.images, 2, '老 xls 样张的摆图张数');
+expect(legacyOut.converted, 1, '老 xls 样张应报 converted');
+expect(legacyOut.truncated, 0, '老 xls 样张的 truncated');
+expect(legacyOut.changes.length, 0, '老 xls 转换不应有明细');
+expect(legacyOut.xlsx[0], 0x50, '老 xls 产出包首字节');
+expect(legacyOut.xlsx[1], 0x4b, '老 xls 产出包次字节');
+
+// 8) 老 xls 转出的 .xlsx 再跑一次：converted=0、零改动、原样返回
+const legacyAgain = run(legacyOut.xlsx);
+expect(legacyAgain.status, ST.OK, `老 xls 产出包二次核验 status（message=${JSON.stringify(legacyAgain.message)}）`);
+expect(legacyAgain.locked, 0, '老 xls 产出包二次核验不应锁文本');
+expect(legacyAgain.images, 0, '老 xls 产出包二次核验不应再有图片改动');
+expect(legacyAgain.converted, 0, '老 xls 产出包二次核验不应再报 converted');
+expect(legacyAgain.changes.length, 0, '老 xls 产出包二次核验不应有明细');
+expectTrue(legacyAgain.xlsx.length === legacyOut.xlsx.length && legacyAgain.xlsx.every((b, i) => b === legacyOut.xlsx[i]),
+  `老 xls 产出包二次核验被改写了：${legacyAgain.xlsx.length} vs ${legacyOut.xlsx.length} 字节`);
+
 console.log(`PASS ${checks} assertions — artifact ${(wasmBytes.length / 1024).toFixed(1)} KB, ` +
   `fixture ${(input.length / 1024).toFixed(1)} KB -> fixed ${(out.xlsx.length / 1024).toFixed(1)} KB, ` +
-  `image ${(imageInput.length / 1024).toFixed(1)} KB -> fixed ${(imageOut.xlsx.length / 1024).toFixed(1)} KB`);
+  `image ${(imageInput.length / 1024).toFixed(1)} KB -> fixed ${(imageOut.xlsx.length / 1024).toFixed(1)} KB, ` +
+  `legacy ${(legacyInput.length / 1024).toFixed(1)} KB -> fixed ${(legacyOut.xlsx.length / 1024).toFixed(1)} KB`);
