@@ -102,7 +102,12 @@ jobs:
           curl -fsSL --retry 5 --retry-all-errors "$url" -o /tmp/wbg.tar.gz
           mkdir -p /tmp/wbg
           tar -xzf /tmp/wbg.tar.gz -C /tmp/wbg --strip-components=1
+          # 释放清单变了（顶层目录名、二进制名）时，这里直接说出实际有什么，
+          # 而不是让下一步以一个「command not found」去猜。
+          test -x /tmp/wbg/wasm-bindgen || { echo "tarball 里没有 /tmp/wbg/wasm-bindgen，实际是：$(ls -1 /tmp/wbg)"; exit 1; }
+          # $GITHUB_PATH 是本步结束后才生效的，同一步内要用得自己 export。
           echo /tmp/wbg >> "$GITHUB_PATH"
+          export PATH="/tmp/wbg:$PATH"
           wasm-bindgen --version
 
       # 两份胶水：web 给页面的 Worker 用，nodejs 给下面这一步在 CI 里用。
