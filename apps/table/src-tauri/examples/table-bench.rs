@@ -572,8 +572,9 @@ fn run_group1_inner(work_dir: &Path, out: &mut GroupOutcome) -> Result<(), Strin
     let mut row = seed.total_rows;
     let mut columns = seed.columns;
     let mut warnings = seed.warnings;
-    let mut complete = seed.complete;
-    let mut capped = seed.capped;
+    // complete / capped 不进 scan_chunk 入参，循环首轮即被赋值：从 seed 取初值是死写
+    let mut complete;
+    let mut capped;
     let mut anchors = seed.anchors.clone();
     loop {
         let (chunk, more_anchors) = engine::scan_chunk(
