@@ -66,7 +66,8 @@ pub(crate) fn rewrite(
                 if !numeric {
                     continue;
                 }
-                let mut cell_end = reader.buffer_position() as usize;
+                // 只在 `</c>` 那条 break 上赋值，别再给个立刻被盖掉的初值。
+                let cell_end;
                 let mut value: Option<String> = None;
                 let mut has_formula = false;
                 loop {

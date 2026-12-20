@@ -114,10 +114,17 @@ pub fn is_xlsx(input: &[u8]) -> bool {
 /// 读入一个 `.xlsx`，把会被读数损坏的数值单元格锁成文本，产出新包与改动清单。
 pub fn rescue(input: &[u8]) -> Result<Output, Error> {
     let mut archive = ZipArchive::new(Cursor::new(input)).map_err(|_| Error::NotXlsx)?;
-    let names: Vec<String> = (0..archive.len())
-        .filter_map(|i| archive.by_index(i).ok())
-        .filter_map(|f| f.name().ok().map(|n| n.into_owned()))
-        .collect();
+    // zip 9 的 `by_index` 返 `ZipFile<'_>`（借用 archive），迭代器闭包带不出去，
+    // 所以这里用普通 for 循环逐条取名字。
+    let mut names: Vec<String> = Vec::with_capacity(archive.len());
+    for index in 0..archive.len() {
+        let file = archive
+            .by_index(index)
+            .map_err(|err| Error::Malformed(format!("entry {index}: {err}")))?;
+        if let Ok(name) = file.name() {
+            names.push(name.into_owned());
+        }
+    }
     let worksheets: Vec<String> = names
         .iter()
         .filter(|n| is_worksheet_part(n))
@@ -357,7 +364,9 @@ fn rebuild(
         } else {
             CompressionMethod::Deflated
         };
-        let options = FileOptions::default().compression_method(method);
+        // `FileOptions` 的扩展参数 `T` 有 `()` 与 `ExtendedFileOptions` 两个实现，
+        // 不写死就推不出来（E0283）；本内核不用扩展元数据，取默认的 `()`。
+        let options = FileOptions::<()>::default().compression_method(method);
         out.start_file(name.as_str(), options)
             .map_err(|err| Error::Malformed(format!("{name}: {err}")))?;
         out.write_all(&payload)

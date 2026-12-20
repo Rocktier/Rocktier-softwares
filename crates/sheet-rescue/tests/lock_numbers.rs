@@ -62,7 +62,7 @@ fn xlsx(parts: &[(&str, &str)]) -> Vec<u8> {
     // zip 9 的 ZipWriter 要求 `W: Write + Seek`，Vec 不实现 Seek —— 套 Cursor
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
     for (name, body) in parts {
-        let options = FileOptions::default().compression_method(CompressionMethod::Deflated);
+        let options = FileOptions::<()>::default().compression_method(CompressionMethod::Deflated);
         writer.start_file(*name, options).unwrap();
         writer.write_all(body.as_bytes()).unwrap();
     }
@@ -93,9 +93,13 @@ fn entry(bytes: &[u8], name: &str) -> String {
 
 fn names(bytes: &[u8]) -> Vec<String> {
     let mut archive = ZipArchive::new(Cursor::new(bytes.to_vec())).unwrap();
-    (0..archive.len())
-        .map(|i| archive.by_index(i).unwrap().name().unwrap().to_string())
-        .collect()
+    // `by_index` 返的 `ZipFile<'_>` 借用 archive，闭包里带不出去；逐条取名字用 for。
+    let mut out = Vec::with_capacity(archive.len());
+    for index in 0..archive.len() {
+        let file = archive.by_index(index).unwrap();
+        out.push(file.name().unwrap().to_string());
+    }
+    out
 }
 
 fn read_sheet(bytes: &[u8], sheet: &str) -> calamine::Range<Data> {
