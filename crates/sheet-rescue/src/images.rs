@@ -481,12 +481,12 @@ pub(crate) fn plan(
         };
         let drawing_rels = relationships(drawing_rels_xml.as_bytes());
         let mut next_rid = max_rel_number(&drawing_rels) + 1;
-        let mut shape_id = next_shape_id(&drawing_xml);
+        let first_shape_id = next_shape_id(&drawing_xml);
 
         let mut media_rid: HashMap<String, String> = HashMap::new();
         let mut rel_entries: Vec<String> = Vec::new();
         let mut anchors = String::new();
-        for cell in cells {
+        for (offset, cell) in cells.iter().enumerate() {
             let ext = extension_of(&cell.media);
             if !ext.is_empty() && !used_exts.contains(&ext) {
                 used_exts.push(ext);
@@ -504,8 +504,12 @@ pub(crate) fn plan(
                     rid
                 }
             };
-            anchors.push_str(&anchor_xml(cell.col, cell.row, &rid, shape_id));
-            shape_id += 1;
+            anchors.push_str(&anchor_xml(
+                cell.col,
+                cell.row,
+                &rid,
+                first_shape_id + offset as u32,
+            ));
         }
         drawing_xml = insert_before_close(&drawing_xml, "</xdr:wsDr>", &anchors)?;
         drawing_rels_xml =
