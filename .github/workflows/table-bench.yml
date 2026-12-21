@@ -63,7 +63,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          BIN="apps/table/src-tauri/target/release/table-bench"
+          BIN="apps/table/src-tauri/target/release/examples/table-bench"
           if [ -f "$BIN.exe" ]; then BIN="$BIN.exe"; fi
           WORK="$PWD/.table-bench-work"
           REPORT="apps/table/bench-report/report-${RUNNER_OS}.json"
