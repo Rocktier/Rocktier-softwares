@@ -184,3 +184,22 @@ test("MAS 渠道的 ⋯ 菜单不给应用外更新入口，改显式购买入�
   assert.match(b, /item\(t\("license\.buy"\),\s*\{\s*run:\s*\(\)\s*=>\s*openLicenseDialog\(\)\s*\}/, "MAS 菜单项必须打开内购许可弹窗");
   assert.match(b, /:\s*item\(t\("update\.check"\)/, "仅在非 MAS 渠道保留检查更新");
 });
+
+// ─── 许可 / 更新对话框必须有基础样式（MAS 1.10.11 被拒 2.1(b) 回归）──
+//
+// license.js / updates.js 把 overlay append 在 body 末尾，body 又是
+// overflow:hidden、#app 占满一屏。CSS 里只有动画选择器、没有定位与遮罩时，
+// 弹窗落在视口外 —— 点「购买」看起来就是应用无响应。
+test("许可对话框必须有遮罩定位、玻璃面板与 hidden 规则", () => {
+  const css = lf(join(here, "..", "src", "styles", "macos.css"));
+  const overlay = css.slice(css.indexOf(".license-overlay,\n.update-overlay {"));
+  assert.ok(overlay, "找不到 .license-overlay 基础样式");
+  const overlayBlock = overlay.slice(0, overlay.indexOf("}"));
+  assert.match(overlayBlock, /position:\s*fixed/, "遮罩必须 fixed 到视口");
+  assert.match(overlayBlock, /inset:\s*0/, "遮罩必须铺满视口");
+  assert.match(overlayBlock, /display:\s*flex/, "遮罩必须 flex 居中");
+  assert.match(css, /\.license-overlay\[hidden\],\s*\.update-overlay\[hidden\]\s*\{\s*display:\s*none;/, "display:flex 会盖掉 UA 的 [hidden]，必须显式隐藏");
+  const dialog = css.slice(css.indexOf(".license-dialog,\n.update-dialog {"));
+  assert.ok(dialog, "找不到 .license-dialog 基础样式");
+  assert.match(dialog.slice(0, dialog.indexOf("}")), /display:\s*flex/, "面板必须纵向排布");
+});
