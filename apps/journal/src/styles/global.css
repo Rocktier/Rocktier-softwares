@@ -79,6 +79,13 @@ body {
               color var(--dur-state) var(--ease);
 }
 
+/* macOS 原生 Sidebar 材质（window-vibrancy）：窗口透明，侧栏半透透出桌面壁纸；
+   主内容区在 html.is-mac .app-main 里补回原来的柔光底，对比度与原方案一致。 */
+html.is-mac body,
+html.is-mac .app-root {
+  background: transparent;
+}
+
 /* ============ Lock Screen ============ */
 
 .lock-screen {
@@ -375,6 +382,8 @@ html.is-mac .mac-drag-strip {
 }
 html.is-mac .sidebar {
   padding-top: 40px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 /* 深色档侧栏分隔增强：#000 主背景与 #0a0a0a 侧栏的亮度差肉眼几乎为 0，
@@ -540,6 +549,12 @@ html.is-mac .sidebar {
 }
 html.is-mac .app-main {
   padding-top: 48px;
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(120% 90% at 12% 0%, color-mix(in srgb, var(--wash-1) 55%, transparent) 0%, transparent 55%),
+    radial-gradient(100% 80% at 92% 8%, color-mix(in srgb, var(--wash-2) 55%, transparent) 0%, transparent 52%),
+    radial-gradient(120% 100% at 60% 110%, color-mix(in srgb, var(--wash-3) 55%, transparent) 0%, transparent 58%),
+    linear-gradient(160deg, var(--canvas) 0%, var(--canvas-2) 50%, var(--canvas-3) 100%);
 }
 
 @keyframes jn-view-in {

@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 /** 两态：light ⇄ dark。
@@ -58,6 +59,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   // Drive the document-level attribute so CSS variables switch
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
+    // macOS 原生侧栏材质跟随窗口外观深浅；浏览器 dev 没有 Tauri 后端，忽略即可。
+    try {
+      void invoke("set_native_window_theme", { theme }).catch(() => {});
+    } catch {
+      /* ignore */
+    }
   }, [theme]);
 
   // 「跟随系统」已取消：不再监听 prefers-color-scheme 变化，

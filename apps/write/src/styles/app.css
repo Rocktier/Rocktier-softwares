@@ -414,6 +414,22 @@ html.is-mac .topbar {
   border-right: none;
 }
 
+/* macOS 原生 Sidebar 材质（window-vibrancy）：窗口透明，侧栏用 drawer 半透
+   令牌透出桌面壁纸；顶栏/状态栏垫 canvas 保持原对比度，稿纸区各自不透明。 */
+html.is-mac body,
+html.is-mac .app-shell {
+  background: transparent;
+}
+html.is-mac .topbar,
+html.is-mac .status-bar {
+  background-color: var(--canvas);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html.is-mac .sidebar {
+  background: linear-gradient(180deg, var(--glass-drawer-a) 0%, var(--glass-drawer-b) 100%);
+}
+
 /* nav.chapter-tree 铺满 sidebar（折叠由 .sidebar.closed 负责）；
    FrontmatterPanel 打开时排在它上面。 */
 .chapter-tree {

@@ -310,6 +310,23 @@ fn force_close(window: tauri::Window) {
     let _ = window.destroy();
 }
 
+/// 把应用主题同步给 macOS 窗口外观 —— NSVisualEffectView 的材质跟随窗口
+/// appearance 的深浅；不跟的话，深色应用挂在浅色系统上时侧栏会透出浅色材质。
+#[tauri::command]
+fn set_native_window_theme(theme: String, window: tauri::WebviewWindow) {
+    #[cfg(target_os = "macos")]
+    {
+        let theme = if theme == "dark" {
+            tauri::Theme::Dark
+        } else {
+            tauri::Theme::Light
+        };
+        let _ = window.set_theme(Some(theme));
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (theme, window);
+}
+
 /// 弹出系统打印面板（用户可选"存储为 PDF"完成导出）。
 /// 根因修复：WKWebView 对 JS 的 window.print() 是静默 no-op，
 /// 必须从原生侧调用 wry 的 printOperationWithPrintInfo。
@@ -1177,6 +1194,18 @@ pub fn run() {
                 crate::license::warm_mas_cache();
             }
             init_app_handle(app.handle().clone());
+            // macOS 原生 Sidebar 材质：窗口在 tauri.macos.conf.json 设为透明，
+            // 这层 NSVisualEffectView 垫在 WebView 下方，CSS 侧栏半透即透出桌面壁纸。
+            #[cfg(target_os = "macos")]
+            if let Some(window) = app.get_webview_window("main") {
+                use window_vibrancy::{apply_vibrancy, NSVisualEffectMaterial, NSVisualEffectState};
+                let _ = apply_vibrancy(
+                    &window,
+                    NSVisualEffectMaterial::Sidebar,
+                    Some(NSVisualEffectState::FollowsWindowActiveState),
+                    None,
+                );
+            }
             // Windows：关掉 WebView2 的「浏览器加速键」，否则 Ctrl+F 会同时弹出
             // Edge 原生查找条与应用自己的查找替换条（页面级 preventDefault 拦不住
             // 宿主层的这批键）。同键位的 F5/Ctrl+R/Ctrl+U/F12 也一并关掉 ——
@@ -1214,6 +1243,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             force_close,
+            set_native_window_theme,
             print_doc,
             mark_ready,
             close_ack,

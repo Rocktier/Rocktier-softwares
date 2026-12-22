@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 
 /** 两态：light ⇄ dark。
  *  2026-11-15 用户令：全家族取消「跟随系统」，原 §6.5 三态状态机
@@ -45,6 +46,12 @@ function readMode(): ThemeMode {
 
 function applyResolved(resolved: Resolved) {
   document.documentElement.setAttribute("data-theme", resolved);
+  // macOS 原生侧栏材质跟随窗口外观深浅；浏览器 dev 没有 Tauri 后端，忽略即可。
+  try {
+    void invoke("set_native_window_theme", { theme: resolved }).catch(() => {});
+  } catch {
+    /* ignore */
+  }
 }
 
 export function useTheme() {

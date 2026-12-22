@@ -31,7 +31,8 @@
       "pattern": {
         "use": "brownfield"
       }
-    }
+    },
+    "macOSPrivateApi": true
   },
   "bundle": {
     "active": true,

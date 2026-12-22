@@ -5,6 +5,23 @@
 use rocktier_journal_lib::{license_gate, menu, vault};
 use tauri::Manager;
 
+/// 把应用主题同步给 macOS 窗口外观 —— NSVisualEffectView 的材质跟随窗口
+/// appearance 的深浅；不跟的话，深色应用挂在浅色系统上时侧栏会透出浅色材质。
+#[tauri::command]
+fn set_native_window_theme(theme: String, window: tauri::WebviewWindow) {
+    #[cfg(target_os = "macos")]
+    {
+        let theme = if theme == "dark" {
+            tauri::Theme::Dark
+        } else {
+            tauri::Theme::Light
+        };
+        let _ = window.set_theme(Some(theme));
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (theme, window);
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_fs::init())
@@ -40,9 +57,22 @@ fn main() {
             license_gate::init_app_handle(app.handle().clone());
             // MAS 渠道启动时预热 StoreKit 授权缓存（直发/商店渠道内部会自行跳过）。
             rocktier_journal_lib::license::warm_mas_cache();
+            // macOS 原生 Sidebar 材质：窗口在 tauri.macos.conf.json 设为透明，
+            // 这层 NSVisualEffectView 垫在 WebView 下方，CSS 侧栏半透即透出桌面壁纸。
+            #[cfg(target_os = "macos")]
+            if let Some(window) = app.get_webview_window("main") {
+                use window_vibrancy::{apply_vibrancy, NSVisualEffectMaterial, NSVisualEffectState};
+                let _ = apply_vibrancy(
+                    &window,
+                    NSVisualEffectMaterial::Sidebar,
+                    Some(NSVisualEffectState::FollowsWindowActiveState),
+                    None,
+                );
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            set_native_window_theme,
             menu::build_menu,
             menu::open_url,
             vault::force_create_vault,

@@ -84,7 +84,8 @@
         "scope": ["**"]
       },
       "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; style-src-elem 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http: asset: http://asset.localhost; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://github.com https://objects.githubusercontent.com https://rocktier.com https://api.github.com; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'self'"
-    }
+    },
+    "macOSPrivateApi": true
   },
   "plugins": {
     "dialog": null,

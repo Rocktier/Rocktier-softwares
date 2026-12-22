@@ -19,7 +19,7 @@ rocktier-core = { path = "../../../crates/rocktier-core" }
 # Mac App Store 内购（StoreKit 2）。仅 mas feature 打开时才编 Swift shim。
 rocktier-storekit = { path = "../../../crates/rocktier-storekit" }
 tauri-plugin-opener = "2"
-tauri = { version = "2.0", features = ["protocol-asset"] }
+tauri = { version = "2.0", features = ["protocol-asset", "macos-private-api"] }
 tauri-plugin-dialog = "2.0"
 # 2026-11-29：钉在 2.4.x 而不是 "2"。2.5.0 要求 tauri >= 2.12，会让整张
 # 依赖图重解（tauri crate 2.11.5 → 2.12.7），与 npm @tauri-apps/api 2.11.1
@@ -43,6 +43,10 @@ docx-rs = "0.4"
 # 线上仍走 src/services/updates.ts 的官网检查。
 # 授权回执的 Ed25519 离线验签（license.rs，FAMILY-LICENSE.md §2）
 ed25519-dalek = "2"
+
+# macOS：原生 Sidebar 材质，让侧栏透出桌面壁纸（与 tauri.macos.conf.json 的透明窗口配套）
+[target.'cfg(target_os = "macos")'.dependencies]
+window-vibrancy = "0.6"
 
 # Windows：关掉 WebView2 浏览器加速键（Ctrl+F 原生查找条等），见 lib.rs setup。
 # 版本与 wry 0.55.1 使用的完全一致（Cargo.lock 已有），只声明不新增下载。
