@@ -394,11 +394,6 @@ export function App() {
   // app already running): the matching RunEvent becomes "open-file". The
   // page-load re-emit can deliver the same path a second time; the
   // current-document check swallows that echo.
-  const docPathRef = useRef<string | null>(null);
-  useEffect(() => {
-    docPathRef.current = pdf.doc?.path ?? null;
-  }, [pdf.doc?.path]);
-
   /* 这里必须只跑一次。
      `requestOpen` 经 `runOpen` 依赖整个 `usePdf()` 返回值，而那个对象每次渲染
      都是新的 —— 把它放进依赖数组，effect 就每帧重跑。`initial_file` 后端只
