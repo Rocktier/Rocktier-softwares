@@ -76,7 +76,7 @@
 <style>
   .about-open-failed {
     margin-top: 12px;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     color: var(--text2);
     line-height: 1.5;
   }
@@ -84,7 +84,7 @@
     display: block;
     margin-top: 4px;
     font-family: var(--mono);
-    font-size: 0.66rem;
+    font-size: 0.75rem;
     color: var(--text3);
     word-break: break-all;
     user-select: all;

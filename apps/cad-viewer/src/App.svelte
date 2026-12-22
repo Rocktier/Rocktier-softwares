@@ -447,12 +447,12 @@
         </span>
       {/if}
       {#if app.loading}
-        <span class="status-item">
+        <span class="status-item status-info">
           {t("opening")}{#if app.progress.pct >= 0} {Math.round(app.progress.pct)}%{/if}
         </span>
       {:else}
         <!-- 单布局时布局名并入结果句（多布局走上方 tabs），信息不丢 -->
-        <span class="status-item">
+        <span class="status-item status-info">
           {app.scene.meta.layouts[0]?.name ? `${app.scene.meta.layouts[0].name} · ` : ""}{t("loaded")} · {formatCount(app.scene.meta.layers.length)} {t("layers")} · {formatDuration(app.scene.meta.parse_ms + app.scene.meta.convert_ms)}{app.scene.meta.was_dwg ? " (dwg)" : ""}
         </span>
       {/if}
@@ -478,11 +478,11 @@
         </span>
       {/if}
       <span class="status-item mono">{t("zoom")} {app.zoomPct}%</span>
-      <span class="status-item mono">{t("segs")} {formatCount(app.scene.meta.segments)}</span>
-      <span class="status-item mono">{t("texts")} {formatCount(app.scene.meta.text_count)}</span>
+      <span class="status-item mono status-opt">{t("segs")} {formatCount(app.scene.meta.segments)}</span>
+      <span class="status-item mono status-opt">{t("texts")} {formatCount(app.scene.meta.text_count)}</span>
     {:else}
       {#if app.loading}
-        <span class="status-item">
+        <span class="status-item status-info">
           {t("opening")}{#if app.progress.pct >= 0} {Math.round(app.progress.pct)}%{/if}
         </span>
       {:else}

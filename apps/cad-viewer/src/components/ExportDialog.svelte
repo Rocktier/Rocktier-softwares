@@ -153,13 +153,13 @@
     gap: 6px;
   }
   .export-label {
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     text-transform: uppercase;
     letter-spacing: 0.16em;
     color: var(--text3);
   }
   .export-hint {
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     color: var(--text3);
     line-height: 1.5;
   }

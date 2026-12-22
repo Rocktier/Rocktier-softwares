@@ -239,7 +239,7 @@
     line-height: 1.6;
   }
   .license-note {
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     color: var(--text3);
     line-height: 1.55;
   }
@@ -263,12 +263,14 @@
     gap: 6px;
   }
   .license-field label {
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     text-transform: uppercase;
     letter-spacing: 0.16em;
     color: var(--text3);
   }
   .license-field input {
+    width: 100%;
+    min-width: 0;
     padding: 9px 12px;
     background: var(--card);
     border: 1px solid var(--border);
@@ -287,6 +289,7 @@
   }
   .license-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     justify-content: flex-end;
     margin-top: 4px;
