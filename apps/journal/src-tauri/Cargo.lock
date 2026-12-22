@@ -3323,6 +3323,7 @@ dependencies = [
  "tauri-plugin-window-state",
  "thiserror 1.0.69",
  "uuid",
+ "window-vibrancy",
  "zeroize",
  "zip 0.6.6",
 ]
