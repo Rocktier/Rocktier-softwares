@@ -55,7 +55,10 @@ export default {
   "hero.title": "小工具，只在本机运行。",
   "hero.sub":
     "八款 Windows / macOS 桌面工具。文件不上传，一次买断，{p1} 起。",
+  "hero.ctaPrimary": "下载免费试用",
   "hero.ctaGhost": "看看工具",
+  "hero.ctaFamily": "全部 8 款：{p1}",
+  "hero.trust": "7 天试用 · 免注册 · 零上传",
   "index.cta.title": "先试用，再决定买不买。",
   "philosophy.title": "我们做到的三件事。",
 
@@ -617,7 +620,7 @@ export default {
   "vs-online-tools.h2.3": "换用之前人们常问的问题",
   "vs-online-tools.h2.4": "试试离线的方式",
   "vs-online-tools.h1": "别再把文件上传到陌生的网页工具里。",
-  "idx.priceNote": "美元计价 · 一次买断",
+  "idx.priceNote": "美元计价 · 一次买断 · 全家桶 {p1} 省 65%",
   "idx.group.docs": "文档与 PDF",
   "idx.group.images": "图像转换",
   "idx.group.writing": "写作与日记",

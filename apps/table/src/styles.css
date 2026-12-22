@@ -153,7 +153,7 @@ body {
 .t-title-btn {
   height: 28px;
   padding: 0 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   background: var(--bg-card-hover);
   color: var(--text-secondary);
@@ -216,7 +216,7 @@ body {
 .t-select {
   height: 28px;
   padding: 0 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-8);
   border: 1px solid var(--border);
   background: var(--bg-input);
   color: var(--text-primary);
@@ -245,7 +245,7 @@ body {
 .t-btn {
   height: 28px;
   padding: 0 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-8);
   border: 1px solid var(--border);
   background: var(--bg-card);
   color: var(--text-primary);
@@ -302,7 +302,7 @@ body {
   align-items: center;
   justify-content: center;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-8);
   background: transparent;
   color: var(--text-secondary);
   font-family: inherit;
@@ -321,7 +321,7 @@ body {
 .t-input {
   height: 28px;
   padding: 0 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-8);
   border: 1px solid var(--border);
   background: var(--bg-input);
   color: var(--text-primary);
@@ -408,7 +408,7 @@ body {
   text-align: center;
   gap: 12px;
   padding: 36px 32px;
-  border-radius: 20px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--glass-hairline);
   background: linear-gradient(180deg, var(--glass-panel-a), var(--glass-panel-b));
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
@@ -503,7 +503,7 @@ body {
 
 .t-grid-scroll::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   border: 2px solid transparent;
   background-clip: padding-box;
 }
@@ -689,7 +689,7 @@ body {
   display: inline-block;
   width: 60%;
   height: 10px;
-  border-radius: 4px;
+  border-radius: var(--radius-4);
   background: var(--t-skel-bg);
   vertical-align: middle;
   animation: t-skel-pulse 1.2s ease-in-out infinite alternate;
@@ -780,7 +780,7 @@ body {
   display: inline-block;
   width: 90px;
   height: 4px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--glass-track);
   overflow: hidden;
 }
@@ -788,7 +788,7 @@ body {
 .t-progress-fill {
   display: block;
   height: 100%;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--accent);
   transition: width var(--dur-state) var(--ease);
 }
@@ -799,7 +799,7 @@ body {
   min-height: 22px;
   padding: 0 10px;
   margin-left: 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-family: inherit;
   font-size: 11px;
   font-weight: 500;
@@ -943,7 +943,7 @@ body {
   align-items: center;
   justify-content: center;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-8);
   background: transparent;
   color: var(--text-secondary);
   font-family: inherit;
@@ -1022,7 +1022,7 @@ body {
 .license-input {
   width: 100%;
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: var(--radius-10);
   border: 1px solid var(--border);
   background: var(--bg-input);
   color: var(--text-primary);
@@ -1040,7 +1040,7 @@ body {
 .license-error {
   margin: 0;
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: var(--radius-10);
   border: 1px solid var(--border);
   background: var(--bg-card);
   color: var(--danger);
@@ -1053,7 +1053,7 @@ body {
   flex-direction: column;
   gap: 8px;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--bg-card);
 }
@@ -1124,7 +1124,7 @@ body {
   font-size: 10px;
   font-weight: 500;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   color: var(--text-tertiary);
 }
@@ -1166,7 +1166,7 @@ body {
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
-  border-radius: 9px;
+  border-radius: var(--radius-9);
   border: 1px solid var(--border);
   background: var(--bg-input);
 }
@@ -1225,7 +1225,7 @@ body {
   flex-direction: column;
   gap: 6px;
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: var(--radius-10);
   border: 1px solid var(--border);
   background: var(--bg-input);
   font-size: 11px;
@@ -1252,7 +1252,7 @@ body {
   z-index: 200;
   max-width: 72vw;
   padding: 8px 14px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   border: 1px solid var(--glass-hairline-strong);
   background: var(--glass-float-a);
   backdrop-filter: blur(20px) saturate(var(--glass-saturate));
@@ -1274,7 +1274,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 14px;
+  border-radius: var(--radius-14);
   border: 2px dashed var(--accent);
   background: var(--t-drop-bg);
   backdrop-filter: blur(4px);

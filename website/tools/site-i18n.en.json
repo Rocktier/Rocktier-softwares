@@ -248,8 +248,11 @@
     "fb.after4": "We cannot promise every report lands in the next release. We can promise we will not quietly drop it, and that we will tell you if we decide not to do it.",
     "hero.title": "Offline desktop tools. Buy once.",
     "hero.sub": "Eight fast desktop apps for Windows and macOS. Zero uploads. From {p1}, one-time payment.",
+    "hero.ctaPrimary": "Download Free Trial",
+    "hero.ctaFamily": "All 8 apps: {p1}",
+    "hero.trust": "7-day trial · No account · Zero uploads",
     "products.title": "Eight tools, all on your own machine.",
-    "idx.priceNote": "Prices in USD · one-time purchase",
+    "idx.priceNote": "Prices in USD · one-time purchase · save 65% with the {p1} family bundle",
     "idx.group.docs": "Documents and PDF",
     "idx.platform": "Win · macOS",
     "idx.group.images": "Image conversion",
@@ -1535,7 +1538,9 @@
     "feedback::fb.after4": "fb.after4",
     "index::hero.title": "hero.title",
     "index::hero.sub": "hero.sub",
-    "index::hero.ctaPrimary": "cp.ctaDl",
+    "index::hero.ctaPrimary": "hero.ctaPrimary",
+    "index::hero.ctaFamily": "hero.ctaFamily",
+    "index::hero.trust": "hero.trust",
     "index::products.title": "products.title",
     "index::idx.priceNote": "idx.priceNote",
     "index::idx.group.docs": "idx.group.docs",
@@ -2171,6 +2176,12 @@
     "hero.sub": [
       "$4.99"
     ],
+    "hero.ctaFamily": [
+      "$29.99"
+    ],
+    "idx.priceNote": [
+      "$29.99"
+    ],
     "promise.3b": [
       "$4.99",
       "$14.99",
@@ -2594,9 +2605,11 @@
       "nav.download": "Download",
       "hero.title": "Offline desktop tools. Buy once.",
       "hero.sub": "Eight fast desktop apps for Windows and macOS. Zero uploads. From $4.99, one-time payment.",
-      "hero.ctaPrimary": "Download",
+      "hero.ctaPrimary": "Download Free Trial",
+      "hero.ctaFamily": "All 8 apps: $29.99",
+      "hero.trust": "7-day trial · No account · Zero uploads",
       "products.title": "Eight tools, all on your own machine.",
-      "idx.priceNote": "Prices in USD · one-time purchase",
+      "idx.priceNote": "Prices in USD · one-time purchase · save 65% with the $29.99 family bundle",
       "idx.group.docs": "Documents and PDF",
       "products.pdf": "Read, search, merge, encrypt, compress and sign PDFs, offline.",
       "idx.platform": "Win · macOS",
