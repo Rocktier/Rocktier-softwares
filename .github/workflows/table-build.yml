@@ -24,9 +24,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # macos-latest 的 arm64 池连续两次（51379159562/51381568215）15m 无步骤排队后被取消；
-          # 与 MAS workflow 同口径改用 macos-15 固定 arm64 池。
-          - runner: macos-15
+          # arm64 池在 macos-latest / macos-15 都连续 15m 零步骤排队后被取消（51379159562/51381568215/51384911817）；
+          # 改在可用的 macos-15-intel x64 池交叉编译 aarch64-apple-darwin。
+          - runner: macos-15-intel
             arch: aarch64
             target: aarch64-apple-darwin
             filearch: arm64
