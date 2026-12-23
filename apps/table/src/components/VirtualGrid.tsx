@@ -5,8 +5,9 @@ import * as api from "../services/api";
 import {
   buildTsv,
   clamp,
-  columnInitialWidth,
   formatCount,
+  gutterWidth,
+  initialColumnWidths,
   isCellSelected,
   normalizeSelection,
   type CellSelection,
@@ -14,7 +15,6 @@ import {
 
 const ROW_H = 28;
 const HEADER_H = 28;
-const GUTTER_W = 56;
 const MAX_SCROLL_H = 20_000_000;
 const BLOCK = 200;
 const MAX_COPY_ROWS = 10_000;
@@ -58,10 +58,15 @@ export function VirtualGrid({ lang, session, seed, goto, hits, onTopRowChange, o
 
   const totalRows = session.totalRows;
   const totalCols = Math.max(1, session.columns);
+  const gutterW = gutterWidth(totalRows);
   const colWidths = useMemo(() => {
     if (widths.length === totalCols) return widths;
-    return Array.from({ length: totalCols }, (_, c) => columnInitialWidth(session.header[c] ?? ""));
-  }, [widths, totalCols, session.header]);
+    const sampleRows = seed && seed.job === session.job ? seed.rows : [];
+    return initialColumnWidths(
+      Array.from({ length: totalCols }, (_, c) => session.header[c] ?? ""),
+      sampleRows,
+    );
+  }, [widths, totalCols, session.header, seed, session.job]);
 
   const colOffsets = useMemo(() => {
     const offsets = new Array<number>(totalCols);
@@ -73,7 +78,7 @@ export function VirtualGrid({ lang, session, seed, goto, hits, onTopRowChange, o
     return { offsets, total: acc };
   }, [colWidths, totalCols]);
   const totalDataW = colOffsets.total;
-  const totalWidth = GUTTER_W + totalDataW;
+  const totalWidth = gutterW + totalDataW;
 
   const contentH = totalRows * ROW_H;
   const scaled = contentH + HEADER_H > MAX_SCROLL_H;
@@ -92,7 +97,7 @@ export function VirtualGrid({ lang, session, seed, goto, hits, onTopRowChange, o
 
   let endCol = 0;
   for (let c = 1; c < totalCols; c++) {
-    if (GUTTER_W + colOffsets.offsets[c] - scroll.left < viewport.w) endCol = c;
+    if (gutterW + colOffsets.offsets[c] - scroll.left < viewport.w) endCol = c;
     else break;
   }
 
@@ -102,10 +107,13 @@ export function VirtualGrid({ lang, session, seed, goto, hits, onTopRowChange, o
     const jobChanged = jobRef.current !== session.job;
     jobRef.current = session.job;
     const n = Math.max(1, session.columns);
+    const sampleRows = seed && seed.job === session.job ? seed.rows : [];
+    const headers = Array.from({ length: n }, (_, c) => session.header[c] ?? "");
+    const initial = initialColumnWidths(headers, sampleRows);
     setWidths((prev) => {
       const next = new Array<number>(n);
       for (let c = 0; c < n; c++) {
-        next[c] = !jobChanged && prev[c] ? prev[c] : columnInitialWidth(session.header[c] ?? "");
+        next[c] = !jobChanged && prev[c] ? prev[c] : initial[c];
       }
       return next;
     });
@@ -210,10 +218,10 @@ export function VirtualGrid({ lang, session, seed, goto, hits, onTopRowChange, o
       if (col > 0) {
         const leftEdge = colOffsets.offsets[col];
         const rightEdge = leftEdge + colWidths[col];
-        const viewStart = el.scrollLeft + GUTTER_W + colWidths[0];
+        const viewStart = el.scrollLeft + gutterW + colWidths[0];
         const viewEnd = el.scrollLeft + el.clientWidth;
-        if (leftEdge < viewStart) el.scrollLeft = Math.max(0, leftEdge - GUTTER_W - colWidths[0]);
-        else if (rightEdge > viewEnd) el.scrollLeft = rightEdge - el.clientWidth + GUTTER_W;
+        if (leftEdge < viewStart) el.scrollLeft = Math.max(0, leftEdge - gutterW - colWidths[0]);
+        else if (rightEdge > viewEnd) el.scrollLeft = rightEdge - el.clientWidth + gutterW;
       } else {
         el.scrollLeft = 0;
       }
@@ -346,12 +354,12 @@ export function VirtualGrid({ lang, session, seed, goto, hits, onTopRowChange, o
         role="row"
         aria-rowindex={r + 1}
       >
-        <div className="t-gutter" role="rowheader">
+        <div className="t-gutter" role="rowheader" style={{ width: gutterW }}>
           {formatCount(r + 1)}
         </div>
         <div
           className={`t-cell t-cell-sticky${sel0 ? " t-cell-sel" : ""}${hit0 ? " t-cell-hit" : ""}`}
-          style={{ width: colWidths[0] }}
+          style={{ left: gutterW, width: colWidths[0] }}
           role="gridcell"
           aria-colindex={1}
           onMouseDown={(e) => cellMouseDown(e, r, 0)}
@@ -395,8 +403,8 @@ export function VirtualGrid({ lang, session, seed, goto, hits, onTopRowChange, o
       >
         <div className="t-sizer" style={{ height: sizerH, width: totalWidth }}>
           <div className="t-header" style={{ height: HEADER_H, width: totalWidth }} role="row">
-            <div className="t-head-gutter" />
-            <div className="t-head-cell t-head-sticky" style={{ width: colWidths[0] }} role="columnheader">
+            <div className="t-head-gutter" style={{ width: gutterW }} />
+            <div className="t-head-cell t-head-sticky" style={{ left: gutterW, width: colWidths[0] }} role="columnheader">
               <span className="t-head-label">{headerLabel(0)}</span>
               <span className="t-col-resizer" onMouseDown={(e) => onResizeDown(e, 0)} />
             </div>

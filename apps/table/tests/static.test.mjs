@@ -116,6 +116,9 @@ test("renderer source makes no network calls", async () => {
   const grid = await read("src/components/VirtualGrid.tsx");
   assert.match(grid, /getRows\(/);
   assert.match(grid, /MAX_SCROLL_H/);
+  assert.match(grid, /gutterWidth\(totalRows\)/);
+  assert.match(grid, /initialColumnWidths\(headers, sampleRows\)/);
+  assert.match(grid, /style=\{\{ left: gutterW, width: colWidths\[0\] \}\}/);
   const empty = await read("src/components/EmptyState.tsx");
   assert.match(empty, /data-testid="empty-state"/);
   assert.match(empty, /Try Sample/);

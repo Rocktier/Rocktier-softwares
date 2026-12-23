@@ -81,9 +81,37 @@ export function delimiterLabel(delim: string): string {
   }
 }
 
-export function columnInitialWidth(header: string): number {
-  const len = header ? header.length : 0;
-  return Math.max(96, Math.min(240, len * 8 + 40));
+function widthForLen(maxLen: number): number {
+  return Math.max(96, Math.min(240, maxLen * 8 + 40));
+}
+
+export function columnInitialWidth(header: string, samples?: readonly string[]): number {
+  let maxLen = header ? header.length : 0;
+  if (samples) {
+    for (const value of samples) {
+      if (value && value.length > maxLen) maxLen = value.length;
+    }
+  }
+  return widthForLen(maxLen);
+}
+
+export function initialColumnWidths(
+  headers: readonly string[],
+  rows: readonly (readonly string[])[] = [],
+): number[] {
+  return headers.map((header, c) => {
+    let maxLen = header ? header.length : 0;
+    for (const row of rows) {
+      const value = row[c];
+      if (value && value.length > maxLen) maxLen = value.length;
+    }
+    return widthForLen(maxLen);
+  });
+}
+
+export function gutterWidth(totalRows: number): number {
+  const rows = Number.isFinite(totalRows) ? Math.max(1, Math.trunc(totalRows)) : 1;
+  return Math.max(56, Math.min(120, formatCount(rows).length * 7 + 22));
 }
 
 export function normalizeSelection(sel: CellSelection): NormalizedSelection {

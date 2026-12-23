@@ -10,6 +10,8 @@ import {
   formatBytes,
   formatCount,
   guardFormulaFields,
+  gutterWidth,
+  initialColumnWidths,
   isCellSelected,
   needsFormulaGuard,
   normalizeSelection,
@@ -52,6 +54,37 @@ test("columnInitialWidth clamps between 96 and 240", () => {
   assert.equal(columnInitialWidth("Name"), 96);
   assert.equal(columnInitialWidth("Order Date"), 120);
   assert.equal(columnInitialWidth("x".repeat(60)), 240);
+});
+
+test("columnInitialWidth widens to fit sample values", () => {
+  assert.equal(columnInitialWidth("Order ID"), 104);
+  assert.equal(columnInitialWidth("Order ID", ["ORD-0000001"]), 128);
+  assert.equal(columnInitialWidth("Order ID", ["A", "ORD-0000001"]), 128);
+  assert.equal(columnInitialWidth("Order ID", ["x".repeat(60)]), 240);
+  assert.equal(columnInitialWidth("Order ID", []), 104);
+});
+
+test("initialColumnWidths computes per-column widths from header and sample rows", () => {
+  assert.deepEqual(
+    initialColumnWidths(
+      ["Order ID", "Name"],
+      [
+        ["ORD-0000001", "Bo"],
+        ["ORD-0000002", "Alexandria"],
+      ],
+    ),
+    [128, 120],
+  );
+  assert.deepEqual(initialColumnWidths(["Ticket", "Code"], []), [96, 96]);
+});
+
+test("gutterWidth grows with formatted row number length", () => {
+  assert.equal(gutterWidth(0), 56);
+  assert.equal(gutterWidth(999), 56);
+  assert.equal(gutterWidth(1000), 57);
+  assert.equal(gutterWidth(100_000), 71);
+  assert.equal(gutterWidth(10_000_000), 92);
+  assert.equal(gutterWidth(Number.NaN), 56);
 });
 
 test("selection normalization and membership", () => {
