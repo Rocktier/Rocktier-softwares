@@ -893,7 +893,7 @@ fn scan_chunk_streaming(
     let final_offset: usize;
 
     macro_rules! finish_record {
-        ($fields:expr, $field_len:expr, $rec_start:expr, $track_limit:expr) => {{
+        ($fields:expr, $field_len:expr, $rec_start:expr) => {{
             let blank = $fields == 1 && $field_len == 0;
             if !blank {
                 if limit_reached {
@@ -914,11 +914,9 @@ fn scan_chunk_streaming(
                         columns = $fields;
                     }
                     total_rows += 1;
-                    if $track_limit {
-                        if let Some(cap) = limit {
-                            if total_rows >= cap {
-                                limit_reached = true;
-                            }
+                    if let Some(cap) = limit {
+                        if total_rows >= cap {
+                            limit_reached = true;
                         }
                     }
                 }
@@ -930,7 +928,28 @@ fn scan_chunk_streaming(
         let n = file.read(&mut buf).map_err(|e| format!("IO_ERROR: {e}"))?;
         if n == 0 {
             if record_start < file_len {
-                finish_record!(fields, field_len, record_start, false);
+                let blank = fields == 1 && field_len == 0;
+                if !blank {
+                    if limit_reached {
+                        capped = true;
+                        stopped = true;
+                        capped_offset = record_start;
+                    } else {
+                        if total_rows.is_multiple_of(ANCHOR_STRIDE) {
+                            anchors.push(Anchor {
+                                row: total_rows,
+                                offset: record_start as u64,
+                            });
+                        }
+                        if fields != header_len {
+                            warnings += 1;
+                        }
+                        if fields > columns {
+                            columns = fields;
+                        }
+                        total_rows += 1;
+                    }
+                }
             }
             if stopped {
                 final_offset = capped_offset;
@@ -1004,7 +1023,7 @@ fn scan_chunk_streaming(
                     skip_lf = true;
                 }
                 let next_abs = base + i;
-                finish_record!(fields, field_len, rec_start, true);
+                finish_record!(fields, field_len, rec_start);
                 fields = 1;
                 field_len = 0;
                 in_quotes = false;
@@ -1024,7 +1043,7 @@ fn scan_chunk_streaming(
             if b == b'\n' {
                 let rec_start = record_start;
                 let next_abs = base + i + 1;
-                finish_record!(fields, field_len, rec_start, true);
+                finish_record!(fields, field_len, rec_start);
                 fields = 1;
                 field_len = 0;
                 in_quotes = false;
