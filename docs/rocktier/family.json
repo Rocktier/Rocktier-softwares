@@ -547,6 +547,28 @@
       "notes": "2026-10-01 收编为第 9 款：前端重写（默认英文+持久化、menu-action、关窗守卫、拖放/文件夹、Geist）、CI 用 PDF 范式 + 发版闸门；P0-16/17/18 已修（0c50c76/fc187e9）。遗留见 task_plan 阶段 8C（xlsx/pdf 忽略参数、覆盖确认、浅色主题、OFL.txt）"
     },
     {
+      "id": "table",
+      "displayName": "Rocktier Table",
+      "repo": "Rocktier/Rocktier-softwares",
+      "identifier": "Rocktier.RocktierTable",
+      "stack": "Tauri2+React+Rust",
+      "shell": "S",
+      "license": "MIT（代码许可；桌面买断 $14.99，产品码 TB）",
+      "pricing": {
+        "direct": 14.99
+      },
+      "status": "v0.1.0-release-prep",
+      "base": [
+        "L0",
+        "L1",
+        "L2",
+        "L3",
+        "L5",
+        "L6"
+      ],
+      "notes": "2026-12-23 首版直发规划：$14.99 买断，免费预览前 10,000 行，产品码 TB/FL；M4 商店/MAS/商店截图待排。"
+    },
+    {
       "id": "sign",
       "displayName": "Rocktier Sign",
       "repo": "Rocktier/Rocktier-Sign",

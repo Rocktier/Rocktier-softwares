@@ -577,9 +577,7 @@ fn run_group1_inner(work_dir: &Path, out: &mut GroupOutcome) -> Result<(), Strin
     let mut capped;
     let mut anchors = seed.anchors.clone();
     loop {
-        let (chunk, more_anchors) = engine::scan_chunk(
-            source.data(),
-            source.delimiter,
+        let (chunk, more_anchors) = source.scan_chunk(
             seed.header.len(),
             None,
             offset,
@@ -587,7 +585,7 @@ fn run_group1_inner(work_dir: &Path, out: &mut GroupOutcome) -> Result<(), Strin
             columns,
             warnings,
             engine::SCAN_CHUNK_BYTES,
-        );
+        )?;
         offset = chunk.next_offset;
         row = chunk.total_rows;
         columns = chunk.columns;

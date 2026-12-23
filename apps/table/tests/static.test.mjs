@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir, stat } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -52,6 +53,21 @@ test("tauri config identity, CSP and window contract", async () => {
   assert.equal(conf.plugins.updater, undefined);
   assert.deepEqual(Object.keys(conf.plugins), ["dialog"]);
   assert.equal(conf.bundle.fileAssociations, undefined);
+});
+
+test("macOS background scan streams via File::read and Table is registered in the family contract", async () => {
+  const engine = await read("src-tauri/src/engine.rs");
+  assert.match(engine, /scan_path: Option<PathBuf>/);
+  assert.match(engine, /fn scan_chunk_streaming\(/);
+  assert.match(engine, /file\.read\(&mut buf\)/);
+  const family = JSON.parse(await read("../../docs/rocktier/family.json"));
+  const table = family.products.find((p) => p.id === "table");
+  assert.ok(table, "Table must be registered in docs/rocktier/family.json");
+  assert.equal(table.pricing.direct, 14.99);
+  const hash = (buf) => createHash("sha256").update(buf).digest("hex");
+  const ownIcon = hash(await readFile(path.join(root, "src-tauri/icons/icon.png")));
+  const compressorIcon = hash(await readFile(path.join(root, "../compressor/src-tauri/icons/icon.png")));
+  assert.notEqual(ownIcon, compressorIcon, "Table must not ship the Compressor placeholder icon");
 });
 
 test("bundle icon files exist", async () => {

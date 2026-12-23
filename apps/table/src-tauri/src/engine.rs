@@ -39,6 +39,8 @@ pub struct Source {
     pub delimiter: u8,
     pub size: u64,
     temp_path: Option<PathBuf>,
+    /// 已准备好的 UTF-8 文件路径，供 macOS 后台扫描按 4MB 分块 File::read（避免 mmap 全片驻留）。
+    scan_path: Option<PathBuf>,
 }
 
 impl Source {
@@ -58,6 +60,7 @@ impl Source {
             delimiter,
             size,
             temp_path: None,
+            scan_path: None,
         }
     }
 
@@ -103,6 +106,51 @@ impl Source {
         if matches!(self.backing, Backing::Mmap(_)) {
             windows_memory::empty_working_set();
         }
+    }
+}
+
+impl Source {
+    /// 后台续扫一批。macOS 上改用固定 4MB 的 `File::read` 分块读已准备好的 UTF-8 文件，
+    /// 避免 1GB `mmap` 扫描时文件页全部计入 RSS；其他平台保持原有 mmap 切片扫描。
+    #[allow(clippy::too_many_arguments)]
+    pub fn scan_chunk(
+        &self,
+        header_len: usize,
+        limit: Option<u64>,
+        start_offset: usize,
+        start_row: u64,
+        start_columns: usize,
+        start_warnings: u64,
+        max_bytes: usize,
+    ) -> Result<(ScanChunk, Vec<Anchor>), String> {
+        #[cfg(target_os = "macos")]
+        if let Some(path) = self.scan_path.as_deref() {
+            return scan_chunk_streaming(
+                path,
+                self.skip,
+                self.delimiter,
+                header_len,
+                limit,
+                start_offset,
+                start_row,
+                start_columns,
+                start_warnings,
+                max_bytes,
+            );
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = &self.scan_path;
+        Ok(scan_chunk(
+            self.data(),
+            self.delimiter,
+            header_len,
+            limit,
+            start_offset,
+            start_row,
+            start_columns,
+            start_warnings,
+            max_bytes,
+        ))
     }
 }
 
@@ -242,6 +290,7 @@ pub fn prepare_source(
                 delimiter,
                 size: file_size,
                 temp_path: None,
+                scan_path: Some(path.to_path_buf()),
             });
         }
         return transcode_source(path, enc, forced_delimiter, cache_dir, job);
@@ -269,6 +318,7 @@ pub fn prepare_source(
                 delimiter,
                 size: file_size,
                 temp_path: None,
+                scan_path: Some(path.to_path_buf()),
             });
         }
         drop(mmap);
@@ -287,6 +337,7 @@ pub fn prepare_source(
             delimiter,
             size: file_size,
             temp_path: None,
+            scan_path: Some(path.to_path_buf()),
         });
     }
 
@@ -336,7 +387,8 @@ fn transcode_source(
         encoding: enc.name().to_string(),
         delimiter,
         size,
-        temp_path: Some(temp_path),
+        temp_path: Some(temp_path.clone()),
+        scan_path: Some(temp_path),
     })
 }
 
@@ -790,6 +842,224 @@ pub fn scan_chunk(
         next_row: total_rows,
     };
     (chunk, anchors)
+}
+
+/// macOS 后台扫描：按固定大小的 `File::read` 读取已准备好 UTF-8 文件，复用 4MB 缓冲区，
+/// 逐字节推进与 `scan_chunk` 相同的 RFC 4180 状态机（含跨块引号/CRLF/记录边界搬运）。
+#[cfg(target_os = "macos")]
+#[allow(clippy::too_many_arguments)]
+fn scan_chunk_streaming(
+    path: &Path,
+    base_skip: usize,
+    delimiter: u8,
+    header_len: usize,
+    limit: Option<u64>,
+    start_offset: usize,
+    start_row: u64,
+    start_columns: usize,
+    start_warnings: u64,
+    max_bytes: usize,
+) -> Result<(ScanChunk, Vec<Anchor>), String> {
+    use std::io::{Read, Seek, SeekFrom};
+
+    let raw_len = fs::metadata(path)
+        .map_err(|e| format!("IO_ERROR: {e}"))?
+        .len() as usize;
+    let file_len = raw_len.saturating_sub(base_skip);
+    let mut file = File::open(path).map_err(|e| format!("IO_ERROR: {e}"))?;
+    file.seek(SeekFrom::Start((base_skip + start_offset) as u64))
+        .map_err(|e| format!("IO_ERROR: {e}"))?;
+
+    let read_size = max_bytes.clamp(64 * 1024, SCAN_CHUNK_BYTES);
+    let mut buf = vec![0u8; read_size];
+    let mut abs_base = start_offset;
+    let mut record_start = start_offset;
+    let mut fields = 1usize;
+    let mut field_len = 0usize;
+    let mut in_quotes = false;
+    let mut at_field_start = true;
+    let mut pending_quote = false;
+    let mut skip_lf = false;
+
+    let mut total_rows = start_row;
+    let mut columns = start_columns;
+    let mut warnings = start_warnings;
+    let mut anchors: Vec<Anchor> = Vec::new();
+    let mut limit_reached = limit.is_some_and(|cap| start_row >= cap);
+    let mut capped = false;
+    let mut complete = false;
+    let mut stopped = false;
+    let mut capped_offset = start_offset;
+    let mut final_offset = start_offset;
+
+    macro_rules! finish_record {
+        ($fields:expr, $field_len:expr, $rec_start:expr) => {{
+            let blank = $fields == 1 && $field_len == 0;
+            if !blank {
+                if limit_reached {
+                    capped = true;
+                    stopped = true;
+                    capped_offset = $rec_start;
+                } else {
+                    if total_rows.is_multiple_of(ANCHOR_STRIDE) {
+                        anchors.push(Anchor {
+                            row: total_rows,
+                            offset: $rec_start as u64,
+                        });
+                    }
+                    if $fields != header_len {
+                        warnings += 1;
+                    }
+                    if $fields > columns {
+                        columns = $fields;
+                    }
+                    total_rows += 1;
+                    if let Some(cap) = limit {
+                        if total_rows >= cap {
+                            limit_reached = true;
+                        }
+                    }
+                }
+            }
+        }};
+    }
+
+    'outer: loop {
+        let n = file.read(&mut buf).map_err(|e| format!("IO_ERROR: {e}"))?;
+        if n == 0 {
+            if record_start < file_len {
+                finish_record!(fields, field_len, record_start);
+                record_start = file_len;
+            }
+            if stopped {
+                final_offset = capped_offset;
+            } else {
+                final_offset = file_len;
+                complete = !capped;
+            }
+            break 'outer;
+        }
+        let base = abs_base;
+        let mut i = 0usize;
+        while i < n {
+            if skip_lf {
+                skip_lf = false;
+                if buf[i] == b'\n' {
+                    i += 1;
+                    record_start = base + i;
+                    continue;
+                }
+                record_start = base + i;
+            }
+            if pending_quote {
+                pending_quote = false;
+                if buf[i] == b'"' {
+                    field_len += 1;
+                    i += 1;
+                    continue;
+                }
+                in_quotes = false;
+            }
+            let b = buf[i];
+            if in_quotes {
+                if b == b'"' {
+                    if i + 1 < n {
+                        if buf[i + 1] == b'"' {
+                            field_len += 1;
+                            i += 2;
+                            continue;
+                        }
+                        in_quotes = false;
+                        i += 1;
+                        continue;
+                    }
+                    pending_quote = true;
+                    i += 1;
+                    continue;
+                }
+                field_len += 1;
+                i += 1;
+                continue;
+            }
+            if at_field_start && b == b'"' {
+                in_quotes = true;
+                at_field_start = false;
+                i += 1;
+                continue;
+            }
+            if b == delimiter {
+                fields += 1;
+                field_len = 0;
+                at_field_start = true;
+                i += 1;
+                continue;
+            }
+            if b == b'\r' {
+                let rec_start = record_start;
+                if i + 1 < n && buf[i + 1] == b'\n' {
+                    i += 2;
+                } else {
+                    i += 1;
+                    skip_lf = true;
+                }
+                let next_abs = base + i;
+                finish_record!(fields, field_len, rec_start);
+                fields = 1;
+                field_len = 0;
+                in_quotes = false;
+                at_field_start = true;
+                record_start = next_abs;
+                if stopped {
+                    final_offset = capped_offset;
+                    break 'outer;
+                }
+                if !limit_reached && next_abs.saturating_sub(start_offset) >= max_bytes {
+                    complete = next_abs >= file_len;
+                    final_offset = next_abs;
+                    break 'outer;
+                }
+                continue;
+            }
+            if b == b'\n' {
+                let rec_start = record_start;
+                let next_abs = base + i + 1;
+                finish_record!(fields, field_len, rec_start);
+                fields = 1;
+                field_len = 0;
+                in_quotes = false;
+                at_field_start = true;
+                record_start = next_abs;
+                i += 1;
+                if stopped {
+                    final_offset = capped_offset;
+                    break 'outer;
+                }
+                if !limit_reached && next_abs.saturating_sub(start_offset) >= max_bytes {
+                    complete = next_abs >= file_len;
+                    final_offset = next_abs;
+                    break 'outer;
+                }
+                continue;
+            }
+            field_len += 1;
+            at_field_start = false;
+            i += 1;
+        }
+        abs_base = base + n;
+    }
+
+    Ok((
+        ScanChunk {
+            total_rows,
+            columns,
+            warnings,
+            complete,
+            capped,
+            next_offset: final_offset,
+            next_row: total_rows,
+        },
+        anchors,
+    ))
 }
 
 fn locate(index: &IndexState, data_len: usize, start: u64) -> (usize, u64) {
@@ -2024,6 +2294,120 @@ mod tests {
         assert_eq!(rows.len(), 10);
         assert_eq!(rows[0][0], "995");
         assert_eq!(rows[9][0], "1004");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn streaming_scan_matches_slice_scan_across_buffer_boundaries() {
+        let dir = temp_dir("stream-scan");
+        let path = dir.join("scan.csv");
+        let mut data = String::from("id,note\n");
+        for i in 0..65_000 {
+            if i % 5_000 == 0 {
+                data.push('\n');
+            }
+            data.push_str(&format!(
+                "{i},\"line {i}\nquoted, \"\"q\"\" {}\"\r\n",
+                "x".repeat(42)
+            ));
+        }
+        fs::write(&path, &data).unwrap();
+        let bytes = data.as_bytes();
+        let (_, start_offset) = parse_record(bytes, 0, b',').unwrap();
+        let header_len = 2;
+
+        let mut s_off = start_offset;
+        let mut s_row = 0u64;
+        let mut s_cols = header_len;
+        let mut s_warn = 0u64;
+        let mut s_anchors: Vec<Anchor> = Vec::new();
+        loop {
+            let (chunk, anchors) = scan_chunk_streaming(
+                &path,
+                0,
+                b',',
+                header_len,
+                None,
+                s_off,
+                s_row,
+                s_cols,
+                s_warn,
+                SCAN_CHUNK_BYTES,
+            )
+            .unwrap();
+            s_anchors.extend(anchors);
+            s_off = chunk.next_offset;
+            s_row = chunk.total_rows;
+            s_cols = chunk.columns;
+            s_warn = chunk.warnings;
+            if chunk.complete || chunk.capped {
+                assert!(chunk.complete && !chunk.capped);
+                break;
+            }
+        }
+
+        let mut f_off = start_offset;
+        let mut f_row = 0u64;
+        let mut f_cols = header_len;
+        let mut f_warn = 0u64;
+        let mut f_anchors: Vec<Anchor> = Vec::new();
+        loop {
+            let (chunk, anchors) = scan_chunk(
+                bytes,
+                b',',
+                header_len,
+                None,
+                f_off,
+                f_row,
+                f_cols,
+                f_warn,
+                SCAN_CHUNK_BYTES,
+            );
+            f_anchors.extend(anchors);
+            f_off = chunk.next_offset;
+            f_row = chunk.total_rows;
+            f_cols = chunk.columns;
+            f_warn = chunk.warnings;
+            if chunk.complete || chunk.capped {
+                break;
+            }
+        }
+        assert_eq!(s_row, 65_000);
+        assert_eq!(s_row, f_row);
+        assert_eq!(s_cols, f_cols);
+        assert_eq!(s_warn, f_warn);
+        assert_eq!(s_anchors, f_anchors);
+        assert_eq!(s_off, bytes.len());
+
+        let (capped_chunk, capped_anchors) = scan_chunk_streaming(
+            &path,
+            0,
+            b',',
+            header_len,
+            Some(12_000),
+            start_offset,
+            0,
+            header_len,
+            0,
+            SCAN_CHUNK_BYTES,
+        )
+        .unwrap();
+        let (slice_chunk, slice_anchors) = scan_chunk(
+            bytes,
+            b',',
+            header_len,
+            Some(12_000),
+            start_offset,
+            0,
+            header_len,
+            0,
+            SCAN_CHUNK_BYTES,
+        );
+        assert_eq!(capped_chunk.capped, slice_chunk.capped);
+        assert_eq!(capped_chunk.complete, slice_chunk.complete);
+        assert_eq!(capped_chunk.total_rows, slice_chunk.total_rows);
+        assert_eq!(capped_anchors, slice_anchors);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

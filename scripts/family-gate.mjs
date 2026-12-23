@@ -64,6 +64,7 @@ const LEGACY_DIRS = {
   ocr: "Rocktier OCR",
   journal: "Rocktier-Journal",
   compressor: "Rocktier-Compressor",
+  table: "Rocktier Table",
 };
 
 /* ---------- 建农场 ---------- */

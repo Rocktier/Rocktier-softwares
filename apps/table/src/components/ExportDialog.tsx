@@ -320,11 +320,7 @@ export function ExportDialog({ lang, session, onClose, onExported, onNeedLicense
                           value={value}
                           disabled={busy}
                           onChange={(e) => setColumnOverride(col.index, e.target.value as ColumnType)}
-                          aria-label={
-                            zh
-                              ? `第 ${col.index + 1} 列导出类型`
-                              : `Export type for column ${col.index + 1}`
-                          }
+                          aria-label={zh ? `第 ${col.index + 1} 列导出类型` : `Export type for column ${col.index + 1}`}
                         >
                           <option value="auto">{zh ? "自动" : "Auto"}</option>
                           <option value="text">{zh ? "文本" : "Text"}</option>
@@ -338,13 +334,7 @@ export function ExportDialog({ lang, session, onClose, onExported, onNeedLicense
                 {needsPrecisionAck && (
                   <div className="export-warning">
                     <p>
-                      {zh
-                        ? `以下列含超过 15 位有效数字的值，转为数字会丢失精度：${precisionRiskColumns
-                            .map((col) => col.name || `#${col.index + 1}`)
-                            .join("、")}`
-                        : `These columns contain values with more than 15 significant digits; exporting as numbers will lose precision: ${precisionRiskColumns
-                            .map((col) => col.name || `#${col.index + 1}`)
-                            .join(", ")}`}
+                      {zh ? `以下列含超过 15 位有效数字的值，转为数字会丢失精度：${precisionRiskColumns.map((col) => col.name || `#${col.index + 1}`).join("、")}` : `These columns contain values with more than 15 significant digits; exporting as numbers will lose precision: ${precisionRiskColumns.map((col) => col.name || `#${col.index + 1}`).join(", ")}`}
                     </p>
                     <label className="t-check">
                       <input

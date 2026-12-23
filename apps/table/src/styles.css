@@ -935,33 +935,6 @@ body {
   border-color: var(--accent-hover);
 }
 
-.icon-btn {
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid transparent;
-  border-radius: var(--radius-8);
-  background: transparent;
-  color: var(--text-secondary);
-  font-family: inherit;
-  cursor: pointer;
-  flex: none;
-}
-
-.icon-btn:hover:not(:disabled) {
-  background: var(--bg-card-hover);
-  border-color: var(--border);
-  color: var(--text-primary);
-}
-
-.icon-btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
 .link-btn {
   background: none;
   border: none;

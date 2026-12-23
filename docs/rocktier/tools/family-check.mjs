@@ -117,6 +117,7 @@ const LOCAL_DIRS = {
   journal: "Rocktier-Journal",
   sign: "Rocktier Sign",
   compressor: "Rocktier-Compressor",
+  table: "Rocktier Table",
 };
 
 /* ---------- 产品目录解析：兼容「平铺检出」与「嵌套检出」 ----------

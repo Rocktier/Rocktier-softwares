@@ -35,6 +35,7 @@ const APPS = [
   { id: "pic2webp", pub: "public" },
   { id: "cad-viewer", pub: "public" },
   { id: "journal", pub: "public" },
+  { id: "table", pub: "public" },
 ];
 
 const PNG_SOURCES = ["256x256.png", "128x128@2x.png"];
@@ -116,5 +117,5 @@ if (selfTest) {
     for (const f of failures) console.error(`  - ${f}`);
     process.exit(1);
   }
-  console.log("\n图标一致性：8/8 全绿");
+  console.log(`\n图标一致性：${APPS.length}/${APPS.length} 全绿`);
 }

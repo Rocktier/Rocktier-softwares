@@ -421,10 +421,18 @@ fn install_session(
                     s.source.hint_normal();
                     return;
                 }
-                let (chunk, anchors) = {
-                    let data = s.source.data();
-                    engine::scan_chunk(
-                        data,
+                let (chunk, anchors) = match s.source.scan_chunk(
+                    header_len,
+                    limit,
+                    off,
+                    row,
+                    cols,
+                    warns,
+                    engine::SCAN_CHUNK_BYTES,
+                ) {
+                    Ok(v) => v,
+                    Err(_) => engine::scan_chunk(
+                        s.source.data(),
                         s.source.delimiter,
                         header_len,
                         limit,
@@ -433,7 +441,7 @@ fn install_session(
                         cols,
                         warns,
                         engine::SCAN_CHUNK_BYTES,
-                    )
+                    ),
                 };
                 off = chunk.next_offset;
                 row = chunk.total_rows;

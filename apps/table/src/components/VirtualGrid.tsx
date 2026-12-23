@@ -285,9 +285,7 @@ export function VirtualGrid({ lang, session, seed, goto, hits, onTopRowChange, o
           ? zh
             ? `已复制 ${count}${capped ? "（已截断）" : ""}`
             : `Copied ${count}${capped ? " (truncated)" : ""}`
-          : zh
-            ? "复制失败"
-            : "Copy failed",
+          : zh ? "复制失败" : "Copy failed",
       );
     };
     window.addEventListener("keydown", onKey);

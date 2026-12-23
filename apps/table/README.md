@@ -12,9 +12,9 @@
 
 ## 未完成（后续里程碑）
 
-- M2：清洗流水线（去重/筛选/列操作/撤销）；魔鬼压测 5 组基准已落 `src-tauri/examples/table-bench.rs` 并由 `.github/workflows/table-bench.yml` 手动/每周执行（1GB/1000 万行样本已纳入，基线数字待首次 CI 报告回填；`protect.xlsx` 用真实 Microsoft Excel 人工打开仍是 Windows 发版前硬门槛）。
+- M2：清洗流水线（去重/筛选/列操作/撤销）；魔鬼压测 5 组基准已落 `src-tauri/examples/table-bench.rs` 并由 `.github/workflows/table-bench.yml` 手动/每周执行（1GB/1000 万行样本已纳入；macOS 后台扫描已改 4MB File::read 分块读压 peak RSS；`protect.xlsx` 用真实 Microsoft Excel 人工打开仍是 Windows 发版前硬门槛）。
 - M3：Excel/JSON/JSONL 导入与 JSON/JSONL/Markdown 导出；pipe (`|`) 分隔符导出。
-- M4：商店/MAS 产品化（含 MSIX 打包与发布）、Table 专属图标（当前 `public/favicon.*` 与 `src-tauri/icons/*` 复用 Compressor 占位）、`family-gate`/`icon-sync` 纳入 Table、官网支付 map `TB` 同步、商店文案与截图。
+- M4：商店/MAS 产品化（含 MSIX 打包与发布）、官网支付 map `TB` 同步、商店文案与截图。Table 专属图标与 `family-gate`/`icon-sync` 登记已于 2026-12-23 完成。
 
 ## 魔鬼压测基准（M2）
 
