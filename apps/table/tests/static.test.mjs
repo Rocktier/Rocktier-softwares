@@ -230,4 +230,8 @@ test("frontend i18n, fonts and private theme tokens stay symmetric", async () =>
   const lightTokens = tokens(lightBlock[1]);
   assert.ok(rootTokens.length >= 10);
   assert.deepEqual(lightTokens, rootTokens);
+  // 深色档原生 <select>/<option> 弹出层必须声明 color-scheme，否则 WebView2
+  // 用浅色底渲染弹层而文字仍是 --text-primary (#F5F5F7)，形成白底白字。
+  assert.match(css, /:root,\s*\[data-theme="dark"\]\s*\{[^}]*color-scheme:\s*dark/);
+  assert.match(css, /\[data-theme="light"\]\s*\{[^}]*color-scheme:\s*light/);
 });

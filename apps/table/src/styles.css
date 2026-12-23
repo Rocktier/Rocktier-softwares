@@ -62,6 +62,19 @@
   --t-drop-bg: rgba(255, 255, 255, 0.68);
 }
 
+/* 原生 <select> 弹出层必须跟随主题配色：深色档文字是 --text-primary (#F5F5F7)，
+   若未声明 color-scheme，WebView2 会用系统浅色底渲染 <option> 弹层 → 白底白字。
+   口径与家族 apps/pic2webp/src/styles/macos.css 一致；只写产品层 styles.css，
+   不动 L0 母版拷贝 tokens.css。 */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+}
+
 * {
   box-sizing: border-box;
 }
