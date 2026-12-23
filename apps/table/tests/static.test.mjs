@@ -32,7 +32,7 @@ test("tauri config identity, CSP and window contract", async () => {
   assert.equal(conf.productName, "Rocktier Table");
   assert.equal(conf.mainBinaryName, "RocktierTable");
   assert.equal(conf.identifier, "Rocktier.RocktierTable");
-  assert.equal(conf.version, "0.1.0");
+  assert.equal(conf.version, "1.0.0");
   assert.equal(conf.bundle.copyright, "Copyright 2026 Rocktier");
   assert.equal(conf.app.windows[0].label, "main");
   assert.equal(conf.app.windows[0].titleBarStyle, "Overlay");
