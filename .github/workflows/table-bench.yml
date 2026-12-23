@@ -73,6 +73,16 @@ jobs:
           "$BIN" run --work-dir "$WORK" --report "$REPORT" > /dev/null
           echo "report=$REPORT" >> "$GITHUB_OUTPUT"
 
+      - name: Upload manual-readback XLSX (Windows)
+        if: always() && runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: table-bench-readback-windows-${{ github.run_number }}
+          path: |
+            .table-bench-work/out/protect_auto.xlsx
+            .table-bench-work/out/protect_override.xlsx
+          if-no-files-found: warn
+
       - name: Cleanup fixtures
         if: always()
         shell: bash
