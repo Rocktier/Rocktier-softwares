@@ -72,8 +72,9 @@ const ALLOWED_FOREIGN = [
      JSON 为导出格式、App Group 为 iOS 共享容器术语，均不译。 */
   "Longown", "longown", "JSON", "App Group",
   /* Pro 是买断档位名（Deeplog Pro / Rocktier Pro），CSV 是导出格式 —— 
-     与 DOCX / HTML 同一类，不译。 */
-  "Pro", "CSV",
+     与 DOCX / HTML 同一类，不译。2026-12-24 加 Table 页：Table 为产品名，
+     TSV/XLSX 为格式名，UTF/GBK/GB18030/Shift-JIS 为编码名。 */
+  "Pro", "CSV", "Table", "TSV", "XLSX", "UTF", "GBK", "GB18030", "Shift-JIS",
   /* 2026-11-30 /verify 页新增：验证流程里出现的工具名与签名术语。 */
   "PowerShell", "Get-AuthenticodeSignature", "resmon", "nettop",
   "Little Snitch", "Developer ID",

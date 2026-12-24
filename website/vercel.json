@@ -89,6 +89,10 @@
       "destination": "/changelog.html"
     },
     {
+      "source": "/table",
+      "destination": "/table.html"
+    },
+    {
       "source": "/open-md",
       "destination": "/open-md.html"
     },
@@ -220,6 +224,11 @@
     {
       "source": "/changelog.html",
       "destination": "/changelog",
+      "permanent": true
+    },
+    {
+      "source": "/table.html",
+      "destination": "/table",
       "permanent": true
     }
   ]

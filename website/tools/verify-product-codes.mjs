@@ -35,6 +35,7 @@ const OWN_CODE = {
   write: "WR",
   journal: "JO",
   compressor: "CO",
+  table: "TB",
 };
 
 const problems = [];

@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-18T16:44:01.143Z",
+  "generated": "2026-12-24T07:28:49.483Z",
   "note": "SHA-256 digests as published by GitHub for each release asset. Verify with: Get-FileHash <file> -Algorithm SHA256  |  shasum -a 256 <file>",
   "products": {
     "pdf": {
@@ -173,6 +173,28 @@
           "name": "Rocktier.Compressor_0.1.25_x64.dmg",
           "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/compressor/v0.1.25/Rocktier.Compressor_0.1.25_x64.dmg",
           "sha256": "8f5ffad09cd7e1aceac9f59fa2f34d1a0d07b91512a4ab3dda8def5007ff9cff"
+        }
+      }
+    },
+    "table": {
+      "repo": "Rocktier/Rocktier-softwares",
+      "version": "table/v1.0.0",
+      "published": "2026-12-23T17:30:08Z",
+      "windows": {
+        "name": "Rocktier.Table_1.0.0_x64-setup.exe",
+        "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/table/v1.0.0/Rocktier.Table_1.0.0_x64-setup.exe",
+        "sha256": "60730e4cdbf6ee5e6b7d59fae614f2fbfcf9db2e40d4a1a6a1ff4ea0067a60f7"
+      },
+      "macos": {
+        "aarch64": {
+          "name": "Rocktier.Table_1.0.0_aarch64.dmg",
+          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/table/v1.0.0/Rocktier.Table_1.0.0_aarch64.dmg",
+          "sha256": "eb273da9bed1c80db04fac210fbb74926e1f6eb8c470aabee332248b81d05369"
+        },
+        "x64": {
+          "name": "Rocktier.Table_1.0.0_x64.dmg",
+          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/table/v1.0.0/Rocktier.Table_1.0.0_x64.dmg",
+          "sha256": "d1a0d04831707be1dd675fc0b38f192d65fa772a70e70220f9047e0d7d6350b4"
         }
       }
     }

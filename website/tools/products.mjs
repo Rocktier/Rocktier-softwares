@@ -18,6 +18,7 @@ export const PRODUCTS = [
   ["write", "write"],
   ["journal", "journal"],
   ["compressor", "compressor"],
+  ["table", "table"],
 ];
 
 /* OCR 没有 Intel 腿（ort-sys 不支持 x86_64，见 task_plan 阶段 90 遗留登记）。

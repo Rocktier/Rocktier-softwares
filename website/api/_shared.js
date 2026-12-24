@@ -116,6 +116,8 @@ var CATALOG = {
         creem: "prod_6GZMSHYC0paDLKguyWC1Et", paypal: null },
   CO: { label: "Rocktier Compressor", price: "9.99",
         creem: "prod_7LNvNTzDcfIAP2RyNjKOg7", paypal: null },
+  TB: { label: "Rocktier Table", price: "14.99",
+        creem: "prod_3jnnsh5cXUnt9f7flnu2Ui", paypal: null },
   FL: { label: "Rocktier Whole Family", price: "29.99",
         creem: "prod_36hw8U5U2f87OIxJnNEi9J",
         paypal: "pri_01m2x14mct6vj7fyrg59wtjrtj" }

@@ -39,7 +39,7 @@ export default {
     "Rock（稳）：软件装在自己电脑里，不靠云端服务器活着，也不会某天突然改版涨价或关停服务。",
   "about.tier.title": "Tier",
   "about.tier.body":
-    "Tier（层层叠加）：每款工具只专注把一件日常小事做好；八款共用相近的快捷键和界面逻辑，合起来就是一套称手的桌面工具箱。",
+    "Tier（层层叠加）：每款工具只专注把一件日常小事做好；九款共用相近的快捷键和界面逻辑，合起来就是一套称手的桌面工具箱。",
   "about.meaning.title": "三条原则",
   "about.meaning.a": "快是对你时间的尊重。点开就干活，没有花哨加载页。",
   "about.meaning.b": "文件永远留在本机，我们看不到、也存不了你的任何内容。",
@@ -47,17 +47,17 @@ export default {
   "about.cta.title": "和我们一起开始。",
   "about.cta.button": "获取更新",
   "about.cta":
-    "八款软件均可免费试用 7 天。遇到任何问题欢迎发邮件，我们通常在 48 小时内回复。",
+    "九款软件均可免费试用 7 天。遇到任何问题欢迎发邮件，我们通常在 48 小时内回复。",
   "about.studio":
     "Rocktier 由位于武汉的小团队——武汉汉阳罗克网络科技工作室——自己设计、自己写代码、自己做售后支持。",
 
   /* ── 首页 ── */
   "hero.title": "小工具，只在本机运行。",
   "hero.sub":
-    "八款 Windows / macOS 桌面工具。文件不上传，一次买断，{p1} 起。",
+    "九款 Windows / macOS 桌面工具。文件不上传，一次买断，{p1} 起。",
   "hero.ctaPrimary": "下载免费试用",
   "hero.ctaGhost": "看看工具",
-  "hero.ctaFamily": "全部 8 款：{p1}",
+  "hero.ctaFamily": "全部 9 款：{p1}",
   "hero.trust": "7 天试用 · 免注册 · 零上传",
   "index.cta.title": "先试用，再决定买不买。",
   "philosophy.title": "我们做到的三件事。",
@@ -77,7 +77,7 @@ export default {
     "直接下载即含 7 天完整试用，无需绑卡。单款 {p1} 起，全家桶 {p2}，买一次一直用。",
 
   /* ── 产品合集 ── */
-  "products.title": "八款工具，都在你自己电脑里。",
+  "products.title": "九款工具，都在你自己电脑里。",
   "products.pdf": "本机处理 PDF：阅读、搜索、合并、涂黑、压缩、签名。",
   "products.compressor": "按目标体积批量压缩 PDF、图片和 Office 文件，先预览再保存。",
   "products.journal": "本地 AES-256-GCM 加密日记本，数据只留本机。",
@@ -99,23 +99,23 @@ export default {
   "dl.trialCP": "7 天试用，之后 {p1}",
   "dl.checksums": "校验和与发布说明在 GitHub 发布页。",
   "dl.smartscreen": "Windows 安装包未购买商业代码签名。如系统提示「Windows 已保护你的电脑」，点「更多信息」→「仍要运行」即可，也可在 /verify 核对 SHA-256。",
-  "dlp.title": "八款应用，一处下载。",
+  "dlp.title": "九款应用，一处下载。",
   "dlp.sub":
     "Windows 与 macOS 原生客户端。在本机离线运行，无需账号，不收集任何数据。",
   "dlp.updateNote": "每款应用的「帮助」菜单里均内置「检查更新」与「导出诊断报告（脱敏）」。不点不联网，排查问题不传隐私。",
-  "dlp.note": "无需注册，无需账号。单款一次买断从 {p1} 起，八款全家桶 {p2}。",
+  "dlp.note": "无需注册，无需账号。单款一次买断从 {p1} 起，九款全家桶 {p2}。",
   "dlp.firstRunNote":
     "Windows 安装包未购买商业代码签名。如系统提示「Windows 已保护你的电脑」，点「更多信息」→「仍要运行」即可，也可在 /verify 核对 SHA-256。macOS 包已做 Developer ID 签名并经 Apple 公证；若系统拦截，右键 App 选「打开」即可。",
 
   /* ── 授权码（购买后回跳页）── */
   "lic.title": "这是你的激活码。",
   "lic.sub": "打开应用，进入「License」，输入下面的码。Windows 与 macOS 通用。",
-  "lic.subFamily": "一个码，八款通用。打开每一款 Rocktier 应用，进「License」粘贴同一个码即可。Windows 与 macOS 通用。签名能力已随 Rocktier PDF 1.1.0 一起提供，你手上的 Rocktier Sign 回执在那边照样解锁签名。",
+  "lic.subFamily": "一个码，九款通用。打开每一款 Rocktier 应用，进「License」粘贴同一个码即可。Windows 与 macOS 通用。签名能力已随 Rocktier PDF 1.1.0 一起提供，你手上的 Rocktier Sign 回执在那边照样解锁签名。",
   "lic.retry": "重试",
   "lic.help": "需要帮助？",
   "lic.ctaDl": "下载应用",
   "lic.note": "收好这个码。它绑着你的购买，永久解锁这个应用。",
-  "lic.noteFamily": "收好这个码。它绑着你的购买，永久解锁全部八款应用，Rocktier PDF 1.1.0 起的数字签名也在其中。",
+  "lic.noteFamily": "收好这个码。它绑着你的购买，永久解锁全部九款应用，Rocktier PDF 1.1.0 起的数字签名也在其中。",
   "dev.note": "一个码，最多用在 3 台电脑上。重装过系统、换了机器？在这里解绑旧的那台。",
 
   /* ── CAD Viewer ── */
@@ -245,7 +245,7 @@ export default {
   "jr.q4.a": "不需要。写作、搜索与导出全在你的机器上离线运行。",
 
   /* ── 家族区块（各产品页共用同一段；键名取最先出现的产品页）── */
-  "family.title": "另外七款工具，同样的承诺。",
+  "family.title": "另外八款工具，同样的承诺。",
   "ocr.family.mdDesc": "双击直接打开 .md，四视图排版预览。",
   "ocr.family.cadDesc": "不用 AutoCAD，本机看 DWG / DXF、开关图层与测量。",
   "family.webpDesc": "批量把图片转成 WebP / AVIF，体积更小、画质保住。",
@@ -436,7 +436,7 @@ export default {
      事实来源：3 台 = license.html 设备区；7 天窗口 = refund-policy §2；
      后续应用 = familyF3；试用到期弹购买框 = 家族准则 §12.3。
      familySave 里的价格由 {pN} 回填，改价只动 pricing.html 并重跑抽取。 */
-  "pr.familySave": "八款单买合计 {p1}；全家桶一次付清，省 {p2}（65%）。",
+  "pr.familySave": "九款单买合计 {p1}；全家桶一次付清，省 {p2}（70%）。",
   "pr.faqTitle": "买之前",
   "pr.faqT1": "一份授权能用在几台电脑上？",
   "pr.faqA1":
@@ -448,7 +448,7 @@ export default {
   "pr.faqA3a":
     "每笔购买都带 7 天退款窗口：发邮件附上订单号即可全额退款，不填表、不问原因。欧盟与英国用户的法定权利，",
   "pr.faqT4": "以后新增的应用也算在全家桶里吗？",
-  "pr.faqA4": "算。一次付清，既覆盖今天的八款，也覆盖以后加入家族的新应用。",
+  "pr.faqA4": "算。一次付清，既覆盖今天的九款，也覆盖以后加入家族的新应用。",
 
   /* ── 隐私 ── */
   "privacy.title": "你的文件从不离开你的设备。",
@@ -456,7 +456,7 @@ export default {
     "一份隐私政策，覆盖整个 Rocktier 家族。每个应用都在本地处理你的文件，你不开口，它就不联网。没有账号，没有上传，没有追踪。",
   "privacy.scopeT": "适用范围",
   "privacy.scopeP":
-    "本政策适用于每一款 Rocktier 应用和 rocktier.com。现在的家族成员：Rocktier PDF、Rocktier Pic2WebP、Rocktier Markdown、Rocktier OCR、Rocktier CAD Viewer、Rocktier Write、Rocktier Journal 和 Rocktier Compressor。以后新加入的应用，也照这一份来。",
+    "本政策适用于每一款 Rocktier 应用和 rocktier.com。现在的家族成员：Rocktier PDF、Rocktier Pic2WebP、Rocktier Markdown、Rocktier OCR、Rocktier CAD Viewer、Rocktier Write、Rocktier Journal、Rocktier Compressor 和 Rocktier Table。以后新加入的应用，也照这一份来。",
   "privacy.collectT": "我们收集什么",
   "privacy.collectP1":
     "Rocktier 应用的设计目标：不靠任何个人信息也能干活。我们不要姓名、邮箱、电话、位置，也没有账号体系。没什么要注册的，我们也不做使用分析。",
@@ -620,13 +620,13 @@ export default {
   "vs-online-tools.h2.3": "换用之前人们常问的问题",
   "vs-online-tools.h2.4": "试试离线的方式",
   "vs-online-tools.h1": "别再把文件上传到陌生的网页工具里。",
-  "idx.priceNote": "美元计价 · 一次买断 · 全家桶 {p1} 省 65%",
+  "idx.priceNote": "美元计价 · 一次买断 · 全家桶 {p1} 省 70%",
   "idx.group.docs": "文档与 PDF",
   "idx.group.images": "图像转换",
   "idx.group.writing": "写作与日记",
   "idx.group.cad": "工程图纸",
   "buy.one": "单个应用",
-  "buy.family": "全家桶（8 款）",
+  "buy.family": "全家桶（9 款）",
   "buy.trial": "免费试用",
   "buy.oneValue": "{p1} 至 {p2}",
   "idx.platform": "Windows · macOS",
@@ -817,7 +817,7 @@ export default {
   "reel.journal.4b": "标题和正文一起搜，全在你自己的机器上。库小是瞬时的；库大了，就边搜边在内存里解。",
   "promise.1b": "打开、处理、保存都在你的电脑上完成。不上传、不排队，也不经过任何服务器。",
   "promise.3": "一次买断，三台设备",
-  "promise.3b": "单款 {p1}–{p2}，八款全家桶 {p3}。不订阅、不续费，一张码可在自己的 3 台设备上激活。",
+  "promise.3b": "单款 {p1}–{p2}，九款全家桶 {p3}。不订阅、不续费，一张码可在自己的 3 台设备上激活。",
   "promise.5": "通用格式不锁死",
   "promise.5b": "Markdown 任意编辑器可开，PDF 任意阅读器可看，WebP/AVIF 全网通用。你的文件不会被锁死在某个私有库里。",
   /* 控件名称。这 6 个键不挂在元素文本上（它们填的是 aria-label），
@@ -827,7 +827,7 @@ export default {
      2026-11-17 那按钮换成图标后它正式成为 JS-only 键。 */
   /* 下载组的无障碍名称里的动词。产品名是品牌名不翻（Rocktier PDF / Rocktier OCR），
      所以只翻 "Download" 一个词，24 处共用这一个键。 */
-  "spec.f1": "八件工具",
+  "spec.f1": "九件工具",
   "spec.f2": "Windows + macOS",
   "spec.f3": "无账号",
   "spec.f4": "7 天免费试用",
@@ -965,7 +965,7 @@ export default {
     "Windows 上用资源监视器（resmon），「网络」选项卡按进程看活动。正常用一周，应该只看到一条连接：你自己点的那个检查更新。",
   "verify.srcT": "5. 源码",
   "verify.srcP1":
-    "八款应用都从公开仓库构建，你下载的那个「release」由「GitHub Actions」按仓库里的「tag」打出来。想在运行二进制之前先读代码，从应用自己的目录和共享的设计令牌看起，没有东西被压成看不懂的一坨。",
+    "九款应用都从公开仓库构建，你下载的那个「release」由「GitHub Actions」按仓库里的「tag」打出来。想在运行二进制之前先读代码，从应用自己的目录和共享的设计令牌看起，没有东西被压成看不懂的一坨。",
   "verify.badT": "如果某一项没通过",
   "verify.badP":
     "先别运行，写信给我们。摘要对不上、或者签名来自一个不该出现的团队，说明你手里这份不是我们发布的那份——这种情况我们希望当天就收到消息。",
@@ -994,5 +994,37 @@ export default {
   "webp.seo.li3": "<strong>网站批量优化。</strong>整个目录树递归转成 WebP，质量预设和目标体积都能设，转完直接传到主机。",
   "webp.seo.li4": "<strong>网速慢或按流量计费。</strong>为了「省带宽」先上传几个 GB，方向就反了；本机转换一分钱不花。",
   "webp.seo.p3": "WebP 现代浏览器和图片工具都认，同样画质下体积能小 25%–50%。本机转换是最快、也最私密的做法。",
-  "webp.seo.p4": "支持 <strong>macOS 与 Windows</strong>。一次买断，含后续更新。"
+  "webp.seo.p4": "支持 <strong>macOS 与 Windows</strong>。一次买断，含后续更新。",
+  "products.table": "秒开百万行 CSV / TSV，搜索全表，无损导出 XLSX。",
+  "family.tableDesc": "秒开百万行 CSV / TSV，搜索全表，无损导出 XLSX。",
+  "ocr.family.compressorDesc": "按目标体积批量压小 PDF、图片与 Office 文件。",
+  "table.family.compressorDesc": "按目标体积批量压小 PDF、图片与 Office 文件。",
+  "idx.group.data": "数据与表格",
+  "tb.title": "超大 CSV，一点就开。",
+  "tb.sub": "Rocktier Table 在本机打开数百万行的 CSV 与 TSV，预览、搜索、无损导出 XLSX 都不上传。",
+  "tb.ctaGhost": "看看能做什么",
+  "tb.f.title": "专门对付一打开就卡死的表格。",
+  "tb.f1.t": "打开不用等",
+  "tb.f1.b": "首屏渲染不用把整份文件读进内存。一千万行的 CSV 大约两秒出首屏，再过几秒索引完成。",
+  "tb.f2.t": "每一行都能搜",
+  "tb.f2.b": "在整份文件里查任意值，直接跳到你要的那一行，不用滚到手腕发酸。",
+  "tb.f3.t": "无损导出 XLSX",
+  "tb.f3.b": "带前导零的编码、18 位编号和其他长数字会保持文本，不会变成科学计数法；真正的数值仍然是数字。",
+  "tb.f4.t": "文件不出电脑",
+  "tb.f4.b": "不用账号，不上传，不联网。源文件只读打开，绝不改写。",
+  "tb.dl.title": "下载适合你平台的 Rocktier Table。",
+  "tb.dl.sub": "从 GitHub 发布页直接下载。前 10,000 行免费预览，Pro 解锁完整文件与 XLSX 导出。",
+  "tb.q1.t": "能打开哪些文件？",
+  "tb.q1.a": "分隔文本文件：CSV 和 TSV，支持 UTF-8、UTF-16、GBK、GB18030、Shift-JIS、Windows-1252，最多 16,384 列。暂不支持导入 XLSX 或 JSONL。",
+  "tb.q2.t": "免费和 Pro 分别包含什么？",
+  "tb.q2.a": "前 10,000 行可免费预览，并可免费导出这份预览的 CSV 或 TSV。一次买断的 Pro 解锁完整文件和无损 XLSX 导出。",
+  "tb.q3.t": "会改动我的源文件吗？",
+  "tb.q3.a": "不会。源文件只读打开，绝不改写。非 UTF-8 文件会解码到临时缓存副本，关闭文件或退出时删除。",
+  "tb.q4.a": "不需要。查看、搜索与导出都在本机运行。只有你主动激活许可证或检查更新时，才会发出联网请求。",
+  "tb.q5.t": "没有文件能试吗？",
+  "tb.q5.a": "可以。点「试用样例」会在应用内生成 100,000 行的演示表，不用下载任何东西。",
+  "tb.p.title": "一次付费，永久拥有。",
+  "tb.p.sub": "没有订阅，没有账号，没有续费。",
+  "tb.p.note": "一次性购买 · Windows 与 macOS",
+  "tb.p.buy": "购买 {p1}",
 };

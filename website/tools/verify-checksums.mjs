@@ -211,7 +211,7 @@ for (const [code] of PRODUCTS) {
 }
 
 if (problems.length === 0) {
-  console.log("\nPASS —— 八款墙上的版本与 latest 一致，资产哈希形状合法");
+  console.log(`\nPASS —— ${PRODUCTS.length} 款墙上的版本与 latest 一致，资产哈希形状合法`);
   process.exit(0);
 }
 
