@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import baseConfRaw from "../../src-tauri/tauri.conf.json?raw";
 import macConfRaw from "../../src-tauri/tauri.macos.conf.json?raw";
 import cargoToml from "../../src-tauri/Cargo.toml?raw";
 import libRs from "../../src-tauri/src/lib.rs?raw";
 import useThemeTs from "../hooks/useTheme.ts?raw";
-import appCss from "../styles/app.css?raw";
+
+const appCss = readFileSync(new URL("../styles/app.css", import.meta.url), "utf8");
 
 const baseConf = JSON.parse(baseConfRaw);
 const macConf = JSON.parse(macConfRaw);
