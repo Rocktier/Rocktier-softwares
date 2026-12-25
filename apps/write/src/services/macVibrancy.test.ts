@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+// @ts-ignore vitest runs the test on Node; the app tsconfig ships no @types/node.
 import { readFileSync } from "node:fs";
 import baseConfRaw from "../../src-tauri/tauri.conf.json?raw";
 import macConfRaw from "../../src-tauri/tauri.macos.conf.json?raw";
