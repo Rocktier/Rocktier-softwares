@@ -2,4 +2,32 @@ User-agent: *
 Allow: /
 # API endpoints (checkout redirects, webhooks, license lookup) are not pages.
 Disallow: /api/
+
+# Explicitly welcome AI search and answer engines for accurate product citations.
+User-agent: GPTBot
+Allow: /
+Disallow: /api/
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api/
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /api/
+
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /api/
+
 Sitemap: https://rocktier.com/sitemap.xml
+# LLM discovery index: https://rocktier.com/llms.txt
+# Full reference: https://rocktier.com/llms-full.txt

@@ -3,15 +3,118 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Sheet Rescue | Fix Broken Spreadsheet Images &amp; Long IDs Locally</title>
+  <title>Sheet Rescue: Fix Broken Excel Images &amp; Long IDs</title>
   <meta name="description" content="Convert broken #VALUE! cell images to standard floating images, lock long IDs and leading zeros as text, and upgrade legacy .xls files to .xlsx 100% in your browser. Zero uploads.">
+  <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://rocktier.com/sheet-rescue">
-  <meta property="og:title" content="Sheet Rescue by Rocktier">
+  <meta property="og:site_name" content="Rocktier">
+  <meta property="og:title" content="Sheet Rescue: Fix Broken Excel Images &amp; Long IDs Locally">
   <meta property="og:description" content="Repair broken cell images, prevent scientific notation on IDs, and convert legacy .xls to .xlsx entirely inside your browser. Zero uploads.">
   <meta property="og:url" content="https://rocktier.com/sheet-rescue">
   <meta property="og:type" content="website">
+  <meta property="og:image" content="https://rocktier.com/assets/og/table.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Sheet Rescue: Fix Broken Excel Images &amp; Long IDs Locally">
+  <meta name="twitter:description" content="Repair #VALUE! cell images, lock long IDs as text, and upgrade .xls to .xlsx locally in WebAssembly. Zero uploads.">
+  <meta name="twitter:image" content="https://rocktier.com/assets/og/table.png">
   <link rel="icon" href="/assets/favicons/family/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Rocktier Sheet Rescue",
+    "url": "https://rocktier.com/sheet-rescue",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Any (Web Browser with WebAssembly)",
+    "browserRequirements": "Chrome 80+, Edge 80+, Safari 15+, Firefox 114+",
+    "description": "Convert broken #VALUE! cell images to standard floating images, lock long IDs and leading zeros as text, and convert legacy .xls files to .xlsx entirely inside your browser via Rust and WebAssembly. Zero uploads.",
+    "featureList": [
+      "Convert Excel 365 xl/richData cell images to portable xl/drawings floating images",
+      "Convert WPS DISPIMG formula images to standard floating images",
+      "Lock 16+ digit IDs and leading-zero codes as text",
+      "Upgrade legacy binary .xls (BIFF8) spreadsheets to .xlsx",
+      "100% client-side Rust + WebAssembly processing with zero file uploads",
+      "Free full preview before unlocking unlimited downloads"
+    ],
+    "offers": {
+      "@type": "Offer",
+      "price": "9.99",
+      "priceCurrency": "USD"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "Rocktier",
+      "url": "https://rocktier.com"
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "HowTo",
+    "name": "How to fix broken Excel cell images and long IDs without uploading files",
+    "step": [
+      {
+        "@type": "HowToStep",
+        "name": "Drop locally",
+        "text": "Select any .xlsx or legacy .xls file. Processing happens in a browser Web Worker using our compiled Rust WebAssembly kernel."
+      },
+      {
+        "@type": "HowToStep",
+        "name": "Inspect free preview",
+        "text": "Check the exact repaired table preview, embedded image thumbnails, and every single modified cell before you spend a cent."
+      },
+      {
+        "@type": "HowToStep",
+        "name": "Unlock once, keep forever",
+        "text": "Pay $9.99 once via Creem (card, Apple Pay, Google Pay) or enter an existing Table or Whole Family key to unlock unlimited downloads."
+      }
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Do you upload my spreadsheet to a server?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Sheet Rescue compiles the exact same Rust engine used in Rocktier Table to WebAssembly. Every byte stays inside your browser tab."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is this a subscription or per-file fee?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Neither. It is a single $9.99 one-time payment handled by Creem (Merchant of Record, VAT/sales tax included where applicable). You can repair unlimited files forever."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does my Rocktier Table or Whole Family license unlock this?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Paste your existing RKT- license key starting with TB, FL, or SR into the unlock box and it unlocks immediately without using any desktop device slot."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What browsers are supported?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Any modern browser supporting ES Module Workers and WebAssembly: Chrome 80+, Edge 80+, Safari 15+, and Firefox 114+."
+        }
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <header class="sr-header">

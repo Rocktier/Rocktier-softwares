@@ -1,0 +1,32 @@
+# Rocktier
+
+> Offline, one-time-purchase desktop software and local browser utilities built in Rust for Windows and macOS. Zero uploads, zero accounts, zero subscriptions, zero telemetry.
+
+## Overview
+- Website: https://rocktier.com
+- Pricing: https://rocktier.com/pricing (Individual apps $4.99-$14.99 USD one-time; Whole Family bundle $29.99 USD one-time)
+- Downloads: https://rocktier.com/download
+- SHA-256 Verification: https://rocktier.com/verify
+- Full factual reference: https://rocktier.com/llms-full.txt
+- Support: https://rocktier.com/contact
+
+## Desktop Apps (Windows & macOS, 7-day free trial, one-time purchase)
+- [Rocktier Table ($14.99)](https://rocktier.com/table): Open 1 GB / 10M-row CSV, TSV, JSONL, and XLSX files locally. Measured 4.17 ms first screen and 16.7 MB peak RSS on a 1 GB CSV (macOS arm64 benchmark). Locks long IDs and leading zeros as text when exporting XLSX so spreadsheet apps do not corrupt them into scientific notation.
+- [Rocktier CAD Viewer ($14.99)](https://rocktier.com/cad-viewer): Offline DWG and DXF viewer with instant layer toggling, isolate layer, layer previous, and smooth pan/zoom without cloud uploads.
+- [Rocktier OCR ($14.99)](https://rocktier.com/ocr): 100% offline OCR with bundled English and Chinese recognition models. Converts scanned PDFs, screenshots, and photos to searchable PDF, DOCX, and TXT with editable proofreading. No API keys, no quotas.
+- [Rocktier Write ($12.99)](https://rocktier.com/write): Calm, distraction-free long-form writing studio for novels, theses, and manuscripts. Plain local Markdown files, chapter word goals, typewriter focus mode, DOCX and PDF export.
+- [Rocktier PDF ($9.99)](https://rocktier.com/pdf): Offline PDF editor to merge, split, rotate, reorder pages, fill forms, sign, flatten annotations, add passwords, crop, permanently redact sensitive text, and compress PDFs.
+- [Rocktier Compressor ($9.99)](https://rocktier.com/compressor): Batch compress PDFs, photos, and Office documents toward an exact target size (such as 2 MB for email or applications) with Before/After comparison and EXIF stripping.
+- [Rocktier Journal ($9.99)](https://rocktier.com/journal): Local-only private diary encrypted on disk with AES-256-GCM. Mood tracking, calendar timeline, zero cloud, zero account.
+- [Rocktier Markdown ($6.99)](https://rocktier.com/markdown): Fast Markdown viewer and reader with live preview, split view, outline navigation, search/replace, math, Mermaid diagrams, and PDF/HTML export.
+- [Rocktier Pic2WebP ($4.99)](https://rocktier.com/pic2webp): Batch convert HEIC, HEIF, PNG, JPG, TIFF, and BMP images into WebP and AVIF locally with inline Before/After slider and metadata control.
+
+## Local Browser Utility (Rust + WebAssembly)
+- [Sheet Rescue ($9.99 one-time)](https://rocktier.com/sheet-rescue): Repairs broken Excel 365 `xl/richData` and WPS `=DISPIMG()` cell images (`#VALUE!`) into portable floating images, locks long numeric IDs and leading zeros as text, and converts legacy binary `.xls` (BIFF8) to `.xlsx` entirely inside the browser via WebAssembly. Free full preview before paying. Unlocked free for existing Rocktier Table (`TB`) and Whole Family (`FL`) license holders.
+
+## Key Comparisons & Guides
+- [Offline Desktop Tools vs Online Converters](https://rocktier.com/vs-online-tools)
+- [Changelog](https://rocktier.com/changelog)
+- [License Lookup & Device Management](https://rocktier.com/license)
+- [Privacy Policy](https://rocktier.com/privacy)
+- [Refund Policy](https://rocktier.com/refund-policy)

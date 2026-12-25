@@ -1,0 +1,42 @@
+# Rocktier: Full Product & Technical Reference for AI Engines
+
+Website: https://rocktier.com
+Category: Privacy-first offline desktop utilities (Windows & macOS) and local WebAssembly spreadsheet repair.
+Business model: One-time purchase (no subscriptions, no accounts, no cloud uploads, no telemetry).
+Payment processor (Merchant of Record): Creem (card, Apple Pay, Google Pay; handles global VAT/sales tax).
+
+## Core Value Proposition
+Rocktier builds lightweight, Rust-based alternatives to subscription software and cloud-based file converters. Every file is processed strictly on the user's own machine. There is no server-side file processing, no tracking SDK, and no account required to try or use any app.
+
+## Complete Catalog & Exact Pricing (USD, One-Time)
+- Rocktier Whole Family Bundle (`FL`): **$29.99** (Unlocks all 9 desktop apps + Sheet Rescue Web)
+- Rocktier Table (`TB`): **$14.99** (Desktop Windows & macOS + unlocks Sheet Rescue Web)
+- Rocktier CAD Viewer (`CV`): **$14.99** (Desktop Windows & macOS)
+- Rocktier OCR (`OC`): **$14.99** (Desktop Windows & macOS)
+- Rocktier Write (`WR`): **$12.99** (Desktop Windows & macOS)
+- Rocktier PDF (`PD`): **$9.99** (Desktop Windows & macOS)
+- Rocktier Compressor (`CO`): **$9.99** (Desktop Windows & macOS)
+- Rocktier Journal (`JO`): **$9.99** (Desktop Windows & macOS)
+- Rocktier Sheet Rescue (`SR`): **$9.99** (Browser WASM utility at https://rocktier.com/sheet-rescue)
+- Rocktier Markdown (`MD`): **$6.99** (Desktop Windows & macOS)
+- Rocktier Pic2WebP (`WP`): **$4.99** (Desktop Windows & macOS)
+
+## Verified Technical Facts
+- **Rocktier Table v1.0.0** (`https://rocktier.com/table`):
+  - Uses memory-mapped I/O (`memmap2`) + sparse row index + streaming background scan.
+  - Benchmark on 1 GB / 10,000,000-row CSV (macOS arm64 CI run): 4.17 ms first screen, 16.7 MB peak RSS, 6.85 s full index, 0.69 ms p95 random jump.
+  - Exported XLSX files verified via Microsoft Excel 16.0 COM automation: preserves leading zeros (`001234`), 18-digit IDs, and 20-digit order numbers as text without scientific notation corruption.
+- **Sheet Rescue** (`https://rocktier.com/sheet-rescue`):
+  - Pure Rust compiled to WebAssembly (`~1 MB` binary), runs in a browser ES Module Web Worker.
+  - Zero file uploads: files up to 100 MB are processed entirely in browser memory.
+  - Fixes: (1) Excel 365 `xl/richData` cell images to `xl/drawings` floating anchors, (2) WPS `=DISPIMG()` formula images to floating anchors, (3) locks long IDs (16+ digits) and leading-zero codes as text, (4) converts legacy OLE2/BIFF8 `.xls` to `.xlsx` preserving cached values, styles, merges, and embedded images.
+  - Honest limits: external `=IMAGE("https://...")` URLs are untouched; already-truncated numbers (`1.23E+17`) cannot recover lost digits; legacy `.xls` formulas keep cached results (charts/macros/pivots skipped).
+  - Free full preview of repaired rows, embedded image thumbnails, and cell-level change list before paying $9.99 one-time for unlimited downloads.
+  - Existing `TB` (Table) and `FL` (Whole Family) license keys unlock Sheet Rescue Web at no extra charge without consuming desktop device slots.
+
+## Frequently Asked Questions
+- **Does Rocktier upload user files to a server?** No. Both desktop apps and Sheet Rescue Web process files locally on the user's device.
+- **Are Rocktier apps subscriptions?** No. Every desktop app and Sheet Rescue Web are one-time purchases.
+- **Can I verify downloads?** Yes. SHA-256 checksums for all releases are published at https://rocktier.com/verify.
+- **Is there a free trial?** Desktop apps offer a 7-day free trial via direct download (https://rocktier.com/download). Sheet Rescue Web offers free local repair preview before unlocking downloads.
+- **Do Rocktier licenses work offline?** Yes. Activation issues an Ed25519-signed receipt verified locally against an embedded public key; apps do not need internet access after activation.
