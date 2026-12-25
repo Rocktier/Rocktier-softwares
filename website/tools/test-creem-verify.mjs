@@ -69,7 +69,7 @@ console.log("\n  ── 取码辅助 ──");
 check("creemTxnId 取 checkout_id", S.creemTxnId(sp) === "ch_abc");
 check("目录反查 prod→PD", S.creemProductCode("prod_29kyJdztcwhkCkI6eoXvCe") === "PD");
 check("目录反查未知 → null", S.creemProductCode("prod_XXXX") === null);
-check("目录含 11 行", Object.keys(S.CATALOG).length === 11); // 2026-12-24 +TB
+check("目录含 12 行", Object.keys(S.CATALOG).length === 12); // 2026-12-24 +TB +SR
 check("每个产品都有 creem id", Object.values(S.CATALOG).every(r => r.creem));
 
 /* ── 铸码 → 验码 往返 ──
