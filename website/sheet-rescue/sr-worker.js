@@ -347,6 +347,8 @@ async function buildPreview(xlsx) {
           const mime = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp' }[ext] || 'image/png';
           images.push({
             cell: colLetters(Number(colM[1])) + (Number(rowM[1]) + 1),
+            row: Number(rowM[1]),
+            col: Number(colM[1]),
             mime: mime,
             data: imgBytes,
           });
