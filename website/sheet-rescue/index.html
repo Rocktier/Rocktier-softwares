@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Sheet Rescue | Fix Broken Spreadsheet Images &amp; Long IDs Locally</title>
+  <meta name="description" content="Convert broken #VALUE! cell images to standard floating images, lock long IDs and leading zeros as text, and upgrade legacy .xls files to .xlsx 100% in your browser. Zero uploads.">
+  <link rel="canonical" href="https://rocktier.com/sheet-rescue">
+  <meta property="og:title" content="Sheet Rescue by Rocktier">
+  <meta property="og:description" content="Repair broken cell images, prevent scientific notation on IDs, and convert legacy .xls to .xlsx entirely inside your browser. Zero uploads.">
+  <meta property="og:url" content="https://rocktier.com/sheet-rescue">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="/assets/favicons/family/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="sr-header">
+    <a class="sr-brand" href="/">
+      <img src="/assets/favicons/family/favicon.svg" alt="Rocktier" width="24" height="24">
+      <span>Rocktier</span>
+    </a>
+    <nav class="sr-nav">
+      <a href="/table">Table</a>
+      <a href="/download">Desktop Apps</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/license">License</a>
+    </nav>
+  </header>
+
+  <main class="sr-page">
+    <section class="sr-hero">
+      <div>
+        <div class="sr-badge"><span class="sr-dot"></span> 100% Local Browser Tool</div>
+        <h1 class="sr-title">Fix broken spreadsheet images &amp; mangled IDs without uploading a file.</h1>
+        <p class="sr-lede">
+          Cell images turning into <code>#VALUE!</code> or <code>=DISPIMG()</code>? Long order numbers turning into scientific notation? Legacy <code>.xls</code> files failing to import? Drop your sheet here to repair and preview it instantly in your browser with our Rust + WebAssembly engine.
+        </p>
+        <div class="sr-trust">
+          <span><b>&#10003;</b> Zero uploads (runs in WASM)</span>
+          <span><b>&#10003;</b> Free full preview</span>
+          <span><b>&#10003;</b> $9.99 one-time unlock</span>
+          <span><b>&#10003;</b> Free with Table &amp; Family keys</span>
+        </div>
+      </div>
+
+      <div class="sr-workbench">
+        <div id="sr-drop" class="sr-drop">
+          <p class="sr-drop-title">Drop your .xlsx or .xls file here</p>
+          <p class="sr-drop-sub">Processed locally in memory. Files never leave your device. Up to 100 MB.</p>
+          <input id="sr-file" class="sr-file" type="file" accept=".xlsx,.xls">
+          <div class="sr-actions">
+            <label for="sr-file" class="sr-btn sr-btn-primary">Choose spreadsheet</label>
+          </div>
+          <div>
+            <button id="sr-sample" class="sr-sample-link" type="button">No file handy? Try the sample quote sheet</button>
+          </div>
+          <p class="sr-price-note">Preview is always free. Download unlimited repaired files for <strong>$9.99 one-time</strong>.</p>
+        </div>
+
+        <div id="sr-status" class="sr-status" hidden aria-live="polite"></div>
+
+        <div id="sr-result" class="sr-result" hidden>
+          <div class="sr-result-head">
+            <div>
+              <div id="sr-res-name" class="sr-result-file"></div>
+              <div id="sr-res-meta" class="sr-result-meta"></div>
+            </div>
+            <div class="sr-actions">
+              <button id="sr-download" class="sr-btn sr-btn-accent" type="button">Download repaired .xlsx</button>
+              <button id="sr-reset" class="sr-btn sr-btn-ghost" type="button">Another file</button>
+            </div>
+          </div>
+          <div id="sr-chips" class="sr-chips"></div>
+          <div id="sr-unlocked-bar" class="sr-unlocked-bar" hidden>&#10003; Unlocked for unlimited downloads</div>
+
+          <div id="sr-preview-wrap" class="sr-preview-wrap" hidden></div>
+          <div id="sr-changes-wrap" class="sr-changes-wrap" hidden></div>
+
+          <div id="sr-unlock-box" class="sr-unlock" hidden>
+            <h3>Unlock unlimited repaired downloads ($9.99 one-time)</h3>
+            <p>
+              No account. No subscription. Pay once to download unlimited repaired <code>.xlsx</code> files forever.
+              Already own <strong>Rocktier Table ($14.99)</strong> or <strong>Whole Family ($29.99)</strong>? Paste your <code>RKT-</code> key below to unlock free.
+            </p>
+            <div class="sr-actions" style="justify-content:flex-start;">
+              <a id="sr-buy-btn" class="sr-btn sr-btn-accent" href="/pricing">Unlock Sheet Rescue ($9.99)</a>
+              <a class="sr-btn sr-btn-ghost" href="/table">Or get Table Desktop ($14.99)</a>
+            </div>
+            <div class="sr-key-row">
+              <input id="sr-key-input" class="sr-key-input" type="text" placeholder="RKT-XXXXX-XXXXX-..." autocomplete="off" spellcheck="false">
+              <button id="sr-key-btn" class="sr-btn sr-btn-primary" type="button">Activate key</button>
+            </div>
+            <div id="sr-key-msg" class="sr-result-meta" style="margin-top:8px;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sr-section">
+      <h2>How it works</h2>
+      <div class="sr-grid-3">
+        <div class="sr-card">
+          <h3>1. Drop locally</h3>
+          <p>Select any <code>.xlsx</code> or legacy <code>.xls</code> file. Processing happens in a browser Web Worker using our compiled Rust WebAssembly kernel.</p>
+        </div>
+        <div class="sr-card">
+          <h3>2. Inspect free preview</h3>
+          <p>Check the exact repaired table preview, embedded image thumbnails, and every single modified cell before you spend a cent.</p>
+        </div>
+        <div class="sr-card">
+          <h3>3. Unlock once, keep forever</h3>
+          <p>Pay $9.99 once via Creem (card, Apple Pay, Google Pay) or enter an existing Table / Whole Family key to unlock unlimited downloads.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="sr-section">
+      <h2>What it fixes &amp; honest limits</h2>
+      <div class="sr-grid-2">
+        <div class="sr-card">
+          <h3>Repairs automatically</h3>
+          <ul>
+            <li>Excel 365 <code>xl/richData</code> cell images lifted to standard floating <code>xl/drawings</code> images.</li>
+            <li>WPS <code>=DISPIMG()</code> formula images converted to portable floating images.</li>
+            <li>Long numeric IDs (16+ digits), leading-zero codes, and date-like strings locked as text.</li>
+            <li>Legacy binary <code>.xls</code> (BIFF8) converted cleanly to modern <code>.xlsx</code> with styles and images.</li>
+          </ul>
+        </div>
+        <div class="sr-card">
+          <h3>Known limits</h3>
+          <ul>
+            <li>External <code>=IMAGE("https://...")</code> URLs are left untouched (we never fetch remote URLs).</li>
+            <li>Numbers already truncated by Excel into <code>1.23E+17</code> cannot have lost digits recovered.</li>
+            <li>Formulas in legacy <code>.xls</code> files keep their cached result values. Charts, macros, and pivot tables are skipped.</li>
+            <li>For 1 GB / 10M-row CSV &amp; Excel files, use <a href="/table" style="color:#fff;">Rocktier Table</a> on desktop.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="sr-section sr-faq">
+      <h2>Frequently asked questions</h2>
+      <details>
+        <summary>Do you upload my spreadsheet to a server?</summary>
+        <p>No. Sheet Rescue compiles the exact same Rust engine used in Rocktier Table to WebAssembly. Every byte stays inside your browser tab.</p>
+      </details>
+      <details>
+        <summary>Is this a subscription or per-file fee?</summary>
+        <p>Neither. It is a single $9.99 one-time payment handled by Creem (Merchant of Record, VAT/sales tax included where applicable). You can repair unlimited files forever.</p>
+      </details>
+      <details>
+        <summary>Does my Rocktier Table or Whole Family license unlock this?</summary>
+        <p>Yes. Paste your existing <code>RKT-</code> license key starting with <code>TB</code>, <code>FL</code>, or <code>SR</code> into the unlock box and it unlocks immediately without using any desktop device slot.</p>
+      </details>
+      <details>
+        <summary>What browsers are supported?</summary>
+        <p>Any modern browser supporting ES Module Workers and WebAssembly: Chrome 80+, Edge 80+, Safari 15+, and Firefox 114+.</p>
+      </details>
+    </section>
+  </main>
+
+  <script>
+  (function () {
+    "use strict";
+
+    // Replace with live Creem checkout URL after creating product SR ($9.99) in Creem Dashboard.
+    var CREEM_SR_CHECKOUT_URL = "";
+    var STORAGE_KEY = "rocktier_sr_license";
+    var MAX_BYTES = 100 * 1024 * 1024;
+    var WORKER_URL = "./sr-worker.js?v=20261225-1";
+    var ALLOWED_PRODUCTS = { SR: true, TB: true, FL: true };
+    var SAMPLE_XLSX_B64 = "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";
+
+    var REASONS = {
+      LEADING_ZERO: "Leading zero locked as text",
+      LONG_DIGITS: "Long ID locked (no scientific notation)",
+      DATE_OR_SCIENTIFIC: "Date-like / E-notation text locked",
+      CELL_IMAGE_RICHDATA: "Cell image lifted to floating image",
+      CELL_IMAGE_DISPIMG: "DISPIMG lifted to floating image"
+    };
+
+    var el = function (id) { return document.getElementById(id); };
+    var drop = el("sr-drop");
+    var fileInput = el("sr-file");
+    var sampleBtn = el("sr-sample");
+    var statusBox = el("sr-status");
+    var resultBox = el("sr-result");
+    var resName = el("sr-res-name");
+    var resMeta = el("sr-res-meta");
+    var chips = el("sr-chips");
+    var dlBtn = el("sr-download");
+    var resetBtn = el("sr-reset");
+    var previewWrap = el("sr-preview-wrap");
+    var changesWrap = el("sr-changes-wrap");
+    var unlockBox = el("sr-unlock-box");
+    var unlockedBar = el("sr-unlocked-bar");
+    var buyBtn = el("sr-buy-btn");
+    var keyInput = el("sr-key-input");
+    var keyBtn = el("sr-key-btn");
+    var keyMsg = el("sr-key-msg");
+
+    if (CREEM_SR_CHECKOUT_URL) {
+      buyBtn.href = CREEM_SR_CHECKOUT_URL;
+      buyBtn.textContent = "Unlock Sheet Rescue ($9.99)";
+    } else {
+      buyBtn.href = "/table";
+      buyBtn.textContent = "Get Table Desktop ($14.99, includes Web)";
+    }
+
+    var worker = null;
+    var currentFile = null;
+    var currentOutput = null;
+
+    function loadSavedUnlock() {
+      try {
+        var raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return null;
+        var parsed = JSON.parse(raw);
+        if (parsed && parsed.code && ALLOWED_PRODUCTS[parsed.product]) return parsed;
+      } catch (e) {}
+      return null;
+    }
+
+    function isUnlocked() {
+      return !!loadSavedUnlock();
+    }
+
+    function refreshUnlockUI() {
+      var ok = isUnlocked();
+      unlockedBar.hidden = !ok;
+      if (ok) unlockBox.hidden = true;
+    }
+
+    function setStatus(text, kind) {
+      statusBox.textContent = text;
+      statusBox.className = "sr-status" + (kind ? " is-" + kind : "");
+      statusBox.hidden = !text;
+    }
+
+    function fmtBytes(n) {
+      if (n < 1024) return n + " B";
+      if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+      return (n / (1024 * 1024)).toFixed(2) + " MB";
+    }
+
+    function escapeHtml(s) {
+      return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function ensureWorker() {
+      if (worker) return worker;
+      worker = new Worker(WORKER_URL, { type: "module" });
+      worker.onmessage = function (evt) {
+        var msg = evt.data || {};
+        if (msg.type === "stage") {
+          var labels = {
+            core: "Loading Rust WebAssembly engine...",
+            repair: "Repairing spreadsheet locally...",
+            decode: "Building preview..."
+          };
+          setStatus(labels[msg.stage] || "Processing...", "");
+        } else if (msg.type === "done") {
+          onDone(msg);
+        } else if (msg.type === "error") {
+          setStatus("Could not process file: " + (msg.message || "unknown error"), "error");
+          drop.hidden = false;
+        }
+      };
+      worker.onerror = function () {
+        setStatus("Worker failed to start. Please use a modern browser (Chrome, Edge, Safari, Firefox).", "error");
+        drop.hidden = false;
+      };
+      return worker;
+    }
+
+    function processBuffer(buf, name, size) {
+      if (size > MAX_BYTES) {
+        setStatus("File exceeds 100 MB browser limit. For large spreadsheets, use Rocktier Table on desktop (rocktier.com/table).", "error");
+        return;
+      }
+      currentFile = name;
+      currentOutput = null;
+      drop.hidden = true;
+      resultBox.hidden = true;
+      setStatus("Reading file locally...", "");
+      ensureWorker().postMessage({ type: "repair", buffer: buf, size: size }, [buf]);
+    }
+
+    function handleFile(file) {
+      if (!file) return;
+      if (!/\.(xlsx|xls)$/i.test(file.name)) {
+        setStatus("Please select a .xlsx or .xls file.", "error");
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function () {
+        processBuffer(reader.result, file.name, file.size);
+      };
+      reader.onerror = function () {
+        setStatus("Could not read file from disk.", "error");
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function b64ToBuffer(b64) {
+      var bin = atob(b64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes.buffer;
+    }
+
+    function renderPreview(preview) {
+      if (!preview || (!preview.rows.length && !(preview.images && preview.images.length))) {
+        previewWrap.hidden = true;
+        return;
+      }
+      var imgMap = {};
+      (preview.images || []).forEach(function (im) {
+        var key = im.row + ":" + im.col;
+        var blob = new Blob([im.data], { type: im.mime || "image/png" });
+        imgMap[key] = URL.createObjectURL(blob);
+      });
+      var maxCols = 0;
+      preview.rows.forEach(function (r) { if (r.length > maxCols) maxCols = r.length; });
+      if (maxCols > 12) maxCols = 12;
+      var html = '<table class="sr-preview-table"><thead><tr><th>#</th>';
+      for (var c = 0; c < maxCols; c++) html += "<th>" + String.fromCharCode(65 + c) + "</th>";
+      html += "</tr></thead><tbody>";
+      preview.rows.slice(0, 40).forEach(function (row, idx) {
+        var rNum = (preview.rowNums && preview.rowNums[idx]) || (idx + 1);
+        html += "<tr><td>" + rNum + "</td>";
+        for (var col = 0; col < maxCols; col++) {
+          var k = (rNum - 1) + ":" + col;
+          if (imgMap[k]) {
+            html += '<td data-sr-img="' + k + '"></td>';
+          } else {
+            html += "<td>" + escapeHtml(row[col] || "") + "</td>";
+          }
+        }
+        html += "</tr>";
+      });
+      html += "</tbody></table>";
+      previewWrap.innerHTML = html;
+      previewWrap.querySelectorAll("[data-sr-img]").forEach(function (td) {
+        var u = imgMap[td.getAttribute("data-sr-img")];
+        if (!u) return;
+        var im = document.createElement("img");
+        im.className = "sr-thumb";
+        im.src = u;
+        im.alt = "Repaired image";
+        td.appendChild(im);
+      });
+      previewWrap.hidden = false;
+    }
+
+    function renderChanges(changes) {
+      if (!changes || !changes.length) {
+        changesWrap.hidden = true;
+        return;
+      }
+      var html = '<table class="sr-changes"><thead><tr><th>Sheet</th><th>Cell</th><th>Value</th><th>Action</th></tr></thead><tbody>';
+      changes.slice(0, 100).forEach(function (ch) {
+        html += "<tr><td>" + escapeHtml(ch.sheet) + "</td><td>" + escapeHtml(ch.cell) + "</td><td>" +
+          escapeHtml(ch.value) + "</td><td>" + escapeHtml(REASONS[ch.reason] || ch.reason) + "</td></tr>";
+      });
+      html += "</tbody></table>";
+      changesWrap.innerHTML = html;
+      changesWrap.hidden = false;
+    }
+
+    function onDone(msg) {
+      if (msg.status !== 0) {
+        setStatus("Repair stopped: " + (msg.message || "invalid spreadsheet"), "error");
+        drop.hidden = false;
+        return;
+      }
+      currentOutput = msg;
+      setStatus("", "");
+      resName.textContent = currentFile;
+      resMeta.textContent = msg.sheets + " sheet(s) · " + fmtBytes(msg.inputSize) + " → " + fmtBytes(msg.outputSize) + " · Repaired locally";
+      var chipHtml = [];
+      if (msg.converted) chipHtml.push('<span class="sr-chip ok">Converted .xls → .xlsx</span>');
+      if (msg.images > 0) chipHtml.push('<span class="sr-chip ok">' + msg.images + ' image(s) lifted</span>');
+      if (msg.locked > 0) chipHtml.push('<span class="sr-chip ok">' + msg.locked + ' cell(s) locked as text</span>');
+      if (!msg.converted && !msg.images && !msg.locked) chipHtml.push('<span class="sr-chip">No issues found</span>');
+      chips.innerHTML = chipHtml.join("");
+
+      renderPreview(msg.preview);
+      renderChanges(msg.changes);
+      refreshUnlockUI();
+      resultBox.hidden = false;
+    }
+
+    function triggerDownload() {
+      if (!currentOutput || !currentOutput.xlsx) return;
+      var blob = new Blob([currentOutput.xlsx], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      var base = (currentFile || "sheet").replace(/\.(xlsx|xls)$/i, "");
+      a.href = url;
+      a.download = base + "-fixed.xlsx";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    }
+
+    dlBtn.addEventListener("click", function () {
+      if (!currentOutput) return;
+      if (isUnlocked()) {
+        triggerDownload();
+      } else {
+        unlockBox.hidden = false;
+        unlockBox.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    });
+
+    resetBtn.addEventListener("click", function () {
+      currentOutput = null;
+      currentFile = null;
+      fileInput.value = "";
+      resultBox.hidden = true;
+      unlockBox.hidden = true;
+      setStatus("", "");
+      drop.hidden = false;
+    });
+
+    fileInput.addEventListener("change", function () {
+      if (fileInput.files && fileInput.files[0]) handleFile(fileInput.files[0]);
+    });
+
+    sampleBtn.addEventListener("click", function () {
+      processBuffer(b64ToBuffer(SAMPLE_XLSX_B64), "sample-quote.xlsx", Math.round(SAMPLE_XLSX_B64.length * 0.75));
+    });
+
+    ["dragenter", "dragover"].forEach(function (ev) {
+      drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("is-over"); });
+    });
+    ["dragleave", "drop"].forEach(function (ev) {
+      drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove("is-over"); });
+    });
+    drop.addEventListener("drop", function (e) {
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    function activateCode(code) {
+      keyMsg.textContent = "Verifying key...";
+      fetch("/api/activate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: code.trim(), fingerprint: "", os: "web" })
+      })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+      .then(function (res) {
+        if (!res.ok) {
+          keyMsg.textContent = (res.data && res.data.error) || "Invalid key.";
+          return;
+        }
+        var product = (res.data && res.data.product) || "";
+        if (!product && res.data && res.data.receipt) {
+          try {
+            var decoded = JSON.parse(atob(String(res.data.receipt).split(".")[0]));
+            product = decoded.product || "";
+          } catch (e) {}
+        }
+        if (!ALLOWED_PRODUCTS[product]) {
+          keyMsg.textContent = "This key is for another Rocktier app. Use an SR, TB, or FL key.";
+          return;
+        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ code: code.trim(), product: product }));
+        keyMsg.textContent = "Unlocked! You can now download unlimited repaired files.";
+        refreshUnlockUI();
+      })
+      .catch(function () {
+        keyMsg.textContent = "Network error while verifying key.";
+      });
+    }
+
+    keyBtn.addEventListener("click", function () {
+      var c = keyInput.value.trim();
+      if (!c) { keyMsg.textContent = "Please paste a RKT- key."; return; }
+      activateCode(c);
+    });
+
+    // Auto-unlock after Creem redirect
+    (function handleCreemReturn() {
+      var q = new URLSearchParams(location.search);
+      if (!q.get("signature")) return;
+      setStatus("Confirming your purchase...", "");
+      fetch("/api/license" + location.search)
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+        .then(function (res) {
+          if (res.ok && res.data && res.data.code && ALLOWED_PRODUCTS[res.data.code0 || res.data.product]) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({
+              code: res.data.code,
+              product: res.data.code0 || res.data.product
+            }));
+            setStatus("Purchase confirmed! Sheet Rescue is unlocked on this browser.", "ok");
+            refreshUnlockUI();
+            history.replaceState(null, "", location.pathname);
+          } else {
+            setStatus("Could not verify purchase redirect. Contact support@rocktier.com if charged.", "error");
+          }
+        })
+        .catch(function () {
+          setStatus("Could not reach license server. Please refresh to retry.", "error");
+        });
+    })();
+
+    refreshUnlockUI();
+  })();
+  </script>
+</body>
+</html>

@@ -93,6 +93,14 @@
       "destination": "/table.html"
     },
     {
+      "source": "/sheet-rescue",
+      "destination": "/sheet-rescue/index.html"
+    },
+    {
+      "source": "/tools/sheet-rescue",
+      "destination": "/sheet-rescue/index.html"
+    },
+    {
       "source": "/open-md",
       "destination": "/open-md.html"
     },
