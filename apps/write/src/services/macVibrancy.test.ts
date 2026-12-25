@@ -7,7 +7,7 @@ import cargoToml from "../../src-tauri/Cargo.toml?raw";
 import libRs from "../../src-tauri/src/lib.rs?raw";
 import useThemeTs from "../hooks/useTheme.ts?raw";
 
-const appCss = readFileSync(new URL("../styles/app.css", import.meta.url), "utf8");
+const appCss = readFileSync("src/styles/app.css", "utf8");
 
 const baseConf = JSON.parse(baseConfRaw);
 const macConf = JSON.parse(macConfRaw);
