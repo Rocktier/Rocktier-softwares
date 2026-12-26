@@ -503,10 +503,7 @@ async fn open_file(
     )
     .await
     .map_err(|e| e.to_string())?
-    .map_err(|e| {
-        rocktier_core::diagnostics::record_error("TABLE_OPEN_FAILED", "table open failed");
-        e
-    })?;
+    .inspect_err(|_| rocktier_core::diagnostics::record_error("TABLE_OPEN_FAILED", "table open failed"))?;
     let session = install_session(&app, state.inner(), job, Some(p), name, false, source, seed)?;
     Ok(open_result(&session))
 }
@@ -679,10 +676,7 @@ async fn export_table(
     })
     .await
     .map_err(|e| e.to_string())?
-    .map_err(|e| {
-        rocktier_core::diagnostics::record_error("TABLE_EXPORT_FAILED", "table export failed");
-        e
-    })
+    .inspect_err(|_| rocktier_core::diagnostics::record_error("TABLE_EXPORT_FAILED", "table export failed"))
 }
 
 fn export_row_limit(session: &Session, scope: &str) -> Result<Option<u64>, String> {
@@ -1011,10 +1005,7 @@ fn record_client_error(code: String, detail: String) {
 
 #[tauri::command]
 fn request_app_review() -> bool {
-    if crate::license::channel() != "mas" {
-        return false;
-    }
-    rocktier_storekit::request_review()
+    crate::license::channel() == "mas" && rocktier_storekit::request_review()
 }
 
 pub fn run() {

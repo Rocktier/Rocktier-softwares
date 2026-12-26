@@ -407,10 +407,7 @@ async fn compress_file(
     })
     .await
     .map_err(|e| format!("compress task failed: {e}"))?
-    .map_err(|e| {
-        rocktier_core::diagnostics::record_error("CP_COMPRESS_FAILED", "compress failed");
-        e
-    })?;
+    .inspect_err(|_| rocktier_core::diagnostics::record_error("CP_COMPRESS_FAILED", "compress failed"))?;
     Ok(result)
 }
 
@@ -909,10 +906,7 @@ fn record_client_error(code: String, detail: String) {
 
 #[tauri::command]
 fn request_app_review() -> bool {
-    if crate::license::channel() != "mas" {
-        return false;
-    }
-    rocktier_storekit::request_review()
+    crate::license::channel() == "mas" && rocktier_storekit::request_review()
 }
 
 pub fn run() {

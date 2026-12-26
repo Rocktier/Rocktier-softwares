@@ -107,10 +107,7 @@ fn record_client_error(code: String, detail: String) {
 
 #[tauri::command]
 fn request_app_review() -> bool {
-    if crate::license::channel() != "mas" {
-        return false;
-    }
-    rocktier_storekit::request_review()
+    crate::license::channel() == "mas" && rocktier_storekit::request_review()
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

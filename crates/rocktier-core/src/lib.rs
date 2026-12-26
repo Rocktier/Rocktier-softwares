@@ -256,15 +256,15 @@ pub mod diagnostics {
         for (code, detail, at) in errors.iter().take(8) {
             let _ = writeln!(out, "- [{at}] {code}: {detail}");
         }
-        if let Some(dir) = CRASH_DIR.get() {
-            if let Ok(raw) = std::fs::read_to_string(dir.join(LAST_CRASH_FILE)) {
-                let raw = raw.trim();
-                if !raw.is_empty() {
-                    let _ = writeln!(out, "last crash:");
-                    for line in raw.lines().take(6) {
-                        let short: String = line.chars().take(200).collect();
-                        let _ = writeln!(out, "- {short}");
-                    }
+        if let Some(dir) = CRASH_DIR.get()
+            && let Ok(raw) = std::fs::read_to_string(dir.join(LAST_CRASH_FILE))
+        {
+            let raw = raw.trim();
+            if !raw.is_empty() {
+                let _ = writeln!(out, "last crash:");
+                for line in raw.lines().take(6) {
+                    let short: String = line.chars().take(200).collect();
+                    let _ = writeln!(out, "- {short}");
                 }
             }
         }

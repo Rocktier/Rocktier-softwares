@@ -1171,10 +1171,7 @@ pub async fn export_page_images(
     }
 
     crate::pdf::export_pages_as_png(&doc.document, &sorted, &output_dir, &file_stem(&doc.path), width)
-        .map_err(|e| {
-            rocktier_core::diagnostics::record_error("PDF_EXPORT_FAILED", "page image export failed");
-            e
-        })
+        .inspect_err(|_| rocktier_core::diagnostics::record_error("PDF_EXPORT_FAILED", "page image export failed"))
 }
 
 /// 提取页面里内嵌的原图（不是渲染页面）。只读文档也能用 —— 它是导出。
@@ -1195,10 +1192,7 @@ pub async fn extract_images(
         .save_to_bytes()
         .map_err(|e| format!("Cannot read the document: {e}"))?;
     crate::imgextract::extract_images(&bytes, &pages, &output_dir, &file_stem(&doc.path))
-        .map_err(|e| {
-            rocktier_core::diagnostics::record_error("PDF_EXPORT_FAILED", "image extract failed");
-            e
-        })
+        .inspect_err(|_| rocktier_core::diagnostics::record_error("PDF_EXPORT_FAILED", "image extract failed"))
 }
 
 /// Export the given pages stitched vertically into one long PNG image.
@@ -1224,10 +1218,7 @@ pub async fn export_page_images_long(
     }
 
     crate::pdf::export_pages_as_long_png(&doc.document, &sorted, &output_path, width)
-        .map_err(|e| {
-            rocktier_core::diagnostics::record_error("PDF_EXPORT_FAILED", "long image export failed");
-            e
-        })
+        .inspect_err(|_| rocktier_core::diagnostics::record_error("PDF_EXPORT_FAILED", "long image export failed"))
 }
 
 /// Build a PDF from a list of image files (JPEG / PNG).

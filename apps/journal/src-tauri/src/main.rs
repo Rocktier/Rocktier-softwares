@@ -29,10 +29,7 @@ fn record_client_error(code: String, detail: String) {
 
 #[tauri::command]
 fn request_app_review() -> bool {
-    if rocktier_journal_lib::license::channel() != "mas" {
-        return false;
-    }
-    rocktier_storekit::request_review()
+    rocktier_journal_lib::license::channel() == "mas" && rocktier_storekit::request_review()
 }
 
 fn main() {
