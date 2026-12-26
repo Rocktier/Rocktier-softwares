@@ -536,7 +536,7 @@
   position: relative;
   background: #fff;
   box-shadow: var(--page-shadow);
-  border-radius: 2px;
+  border-radius: calc(var(--radius-xs) - 1px);
   overflow: hidden;
 }
 
@@ -607,7 +607,7 @@
 .hit {
   position: absolute;
   background: rgba(255, 214, 0, 0.35);
-  border-radius: 1px;
+  border-radius: calc(var(--radius-xs) - 2px);
   pointer-events: none;
   mix-blend-mode: multiply;
 }

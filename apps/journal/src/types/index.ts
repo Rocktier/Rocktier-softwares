@@ -17,13 +17,13 @@ export interface ImageRef {
 
 export type MoodKey = "happy" | "neutral" | "sad" | "angry" | "tired" | "custom";
 
-export const MOODS: Record<MoodKey, { emoji: string; label_en: string; label_zh: string }> = {
-  happy:   { emoji: "😀", label_en: "Happy",   label_zh: "开心" },
-  neutral: { emoji: "😐", label_en: "Neutral", label_zh: "平静" },
-  sad:     { emoji: "😢", label_en: "Sad",     label_zh: "难过" },
-  angry:   { emoji: "😡", label_en: "Angry",   label_zh: "生气" },
-  tired:   { emoji: "😴", label_en: "Tired",   label_zh: "疲惫" },
-  custom:  { emoji: "❓", label_en: "Custom",  label_zh: "自定义" },
+export const MOODS: Record<MoodKey, { label_en: string; label_zh: string }> = {
+  happy:   { label_en: "Happy",   label_zh: "开心" },
+  neutral: { label_en: "Neutral", label_zh: "平静" },
+  sad:     { label_en: "Sad",     label_zh: "难过" },
+  angry:   { label_en: "Angry",   label_zh: "生气" },
+  tired:   { label_en: "Tired",   label_zh: "疲惫" },
+  custom:  { label_en: "Custom",  label_zh: "自定义" },
 };
 
 export interface VaultMeta {

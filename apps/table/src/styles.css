@@ -646,7 +646,7 @@ body {
   border-right: 1px solid var(--border);
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--text-tertiary);
 }
 
@@ -741,7 +741,7 @@ body {
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   border-top: 1px solid var(--glass-hairline);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--text-tertiary);
   white-space: nowrap;
   overflow: hidden;
@@ -814,7 +814,7 @@ body {
   margin-left: 10px;
   border-radius: var(--radius-pill);
   font-family: inherit;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -865,7 +865,7 @@ body {
   flex-direction: column;
   gap: 14px;
   padding: 20px;
-  border-radius: 18px;
+  border-radius: calc(var(--radius-md) - 2px);
   border: 1px solid var(--elev-border);
   background: linear-gradient(180deg, var(--glass-float-a), var(--glass-float-b));
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
@@ -982,7 +982,7 @@ body {
 
 .license-txn {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--text-tertiary);
   word-break: break-all;
 }
@@ -1045,7 +1045,7 @@ body {
 }
 
 .export-section-title {
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1081,7 +1081,7 @@ body {
 
 .t-radio em {
   font-style: normal;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   line-height: 1.45;
   color: var(--text-tertiary);
 }
@@ -1124,7 +1124,7 @@ body {
 
 .export-note {
   margin: 0;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   line-height: 1.5;
   color: var(--text-tertiary);
 }
@@ -1214,7 +1214,7 @@ body {
   border-radius: var(--radius-10);
   border: 1px solid var(--border);
   background: var(--bg-input);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   line-height: 1.5;
   color: var(--warning);
 }
@@ -1299,5 +1299,16 @@ body {
   to {
     opacity: 1;
     transform: translate(-50%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

@@ -99,7 +99,7 @@
   background: rgba(255, 214, 10, 0.2);
   color: var(--text-primary);
   padding: 0.1em 0.25em;
-  border-radius: 2px;
+  border-radius: calc(var(--radius-xs) - 1px);
 }
 
 .md-viewer abbr {

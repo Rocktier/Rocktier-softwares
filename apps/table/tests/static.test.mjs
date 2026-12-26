@@ -235,3 +235,11 @@ test("frontend i18n, fonts and private theme tokens stay symmetric", async () =>
   assert.match(css, /:root,\s*\[data-theme="dark"\]\s*\{[^}]*color-scheme:\s*dark/);
   assert.match(css, /\[data-theme="light"\]\s*\{[^}]*color-scheme:\s*light/);
 });
+
+test("UI audit P1: no sub-12px fonts, focus-visible ring, and reduced-motion fallback stay in place", async () => {
+  const css = await read("src/styles.css");
+  assert.doesNotMatch(css, /font-size:\s*(?:9|10|11)px/);
+  assert.match(css, /\.t-input:focus-visible/);
+  assert.match(css, /\.t-grid-scroll:focus-visible/);
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+});

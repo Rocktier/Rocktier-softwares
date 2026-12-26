@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { t as lookupT, tp } from "../i18n";
 import { useTranslation } from "../hooks/useTranslation";
 import { moodStats, topWords, type WordCount } from "../utils/insights";
+import MoodIcon from "./MoodIcon";
 
 interface DiarySummary {
   date: string;
@@ -149,7 +150,7 @@ export default function Calendar({ onDateSelect }: Props) {
               {entry && (
                 <>
                   <span className={`calendar-dot density-${density}`} />
-                  {entry.mood && <span className="calendar-mood">{moodEmoji(entry.mood)}</span>}
+                  {entry.mood && <span className="calendar-mood"><MoodIcon mood={entry.mood} size={16} /></span>}
                 </>
               )}
             </button>
@@ -245,18 +246,6 @@ function densityLevel(wordCount: number): number {
   if (wordCount < 300) return 2;
   if (wordCount < 800) return 3;
   return 4;
-}
-
-function moodEmoji(mood: string): string {
-  const map: Record<string, string> = {
-    happy: "😀",
-    neutral: "😐",
-    sad: "😢",
-    angry: "😡",
-    tired: "😴",
-    custom: "❓",
-  };
-  return map[mood] || "❓";
 }
 
 function moodLabel(mood: string): string {

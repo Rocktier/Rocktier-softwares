@@ -180,16 +180,17 @@ if (SELF) {
   ok("母版任意一处缺档 → 报红", bandGaps(master.replace(/^\s*--radius-8: 8px;$/m, "")).length > 0);
   const perFile = scan();
   const base = Object.fromEntries(perFile);
+  const worstEntry = [...perFile.entries()].sort((a, b) => b[1] - a[1])[0] || ["apps/pdf/src/styles/app.css", 1];
+  if (!base[worstEntry[0]]) base[worstEntry[0]] = 1;
   const cutRoot = master.replace(/^\s*--radius-8: 8px;[^\n]*\n/m, "");
   const cutAll14 = master.replace(/^\s*--radius-14: 14px;[^\n]*\n/gm, "");
   ok("抽掉母版 --radius-8 → 报红", bandGaps(cutRoot).some((g) => g.includes(":root")));
   ok("整带抽掉 --radius-14 → 四个主题块全报缺档", bandGaps(cutAll14).length === SCOPES.length);
   ok("快照与母版不一致 → 报红", snapshotGaps(cutRoot).gaps.length >= 8);
   ok("快照一致（真实状态）→ 绿", snapshotGaps(master).gaps.length === 0);
-  const worst = [...perFile.entries()].sort((a, b) => b[1] - a[1])[0];
-  ok("存量文件 +1 → 报红", check(new Map(perFile).set(worst[0], worst[1] + 1), base).bad.length === 1);
+  ok("存量文件 +1 → 报红", check(new Map(perFile).set(worstEntry[0], worstEntry[1] + 1), base).bad.length === 1);
   ok("新文件带字面圆角 → 报红", check(new Map(perFile).set("apps/pdf/src/styles/new.css", 1), base).bad.length === 1);
-  ok("只降不升 → 绿", check(new Map(perFile).set(worst[0], worst[1] - 1), base).bad.length === 0);
+  ok("只降不升 → 绿", check(new Map(perFile).set(worstEntry[0], 0), base).bad.length === 0);
   console.log(`\nself-test: ${pass} 通过 / ${fail} 失败`);
   process.exit(fail ? 1 : 0);
 }
@@ -197,7 +198,12 @@ if (SELF) {
 /* ───────────────────────── 主流程 ───────────────────────── */
 if (!existsSync(MASTER)) { console.error(`✗ 找不到母版 ${MASTER}`); process.exit(2); }
 const perFile = scan();
-if (!perFile.size) { console.error("✗ 一个 apps/ 下的样式文件都没扫到 —— 不许空转绿"); process.exit(2); }
+/* 全部归零时 perFile 为空是正确终态；但仍要确认 apps/ 下真的扫得到样式文件，防止空转绿。 */
+const hasStyles = (tracked("apps") || walk(join(ROOT, "apps"))).some((f) => {
+  const rel = relative(ROOT, f).replace(/\\/g, "/");
+  return /\.(css|html)$/.test(rel) && !rel.endsWith("tokens.css") && !SKIP.some((re) => re.test(rel));
+});
+if (!hasStyles) { console.error("✗ 一个 apps/ 下的样式文件都没扫到 —— 不许空转绿"); process.exit(2); }
 const total = [...perFile.values()].reduce((a, b) => a + b, 0);
 
 if (BLESS) { bless(perFile); process.exit(0); }

@@ -212,14 +212,14 @@ html.is-mac .app-root {
 .password-strength-bar {
   flex: 1;
   height: 3px;
-  border-radius: 2px;
+  border-radius: calc(var(--radius-xs) - 1px);
   background: var(--bg-card-hover);
   overflow: hidden;
 }
 
 .password-strength-fill {
   height: 100%;
-  border-radius: 2px;
+  border-radius: calc(var(--radius-xs) - 1px);
   transition: width var(--dur-state) var(--ease);
 }
 
@@ -819,7 +819,7 @@ html.is-mac .app-main {
   border-radius: var(--radius-sm);
 }
 
-/* 自定义心情（❓）被选中时才出现：给这个心情起个名字。 */
+/* 自定义心情被选中时才出现：给这个心情起个名字。 */
 .editor-custom-mood {
   display: flex;
   padding: 0 4px;
@@ -902,7 +902,7 @@ html.is-mac .app-main {
   flex: none;
   width: 28px;
   height: 28px;
-  border-radius: 6px;
+  border-radius: var(--radius-6);
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
@@ -1016,7 +1016,7 @@ html.is-mac .app-main {
 
 .ProseMirror code {
   background: var(--bg-card);
-  border-radius: 4px;
+  border-radius: var(--radius-4);
   padding: 2px 5px;
   font-size: 13px;
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
@@ -1073,7 +1073,7 @@ html.is-mac .app-main {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 17px;
+  color: var(--text-secondary);
   width: 34px;
   height: 34px;
   border-radius: var(--radius-pill);
@@ -1097,8 +1097,14 @@ html.is-mac .app-main {
 .mood-btn.active {
   border-color: color-mix(in srgb, var(--accent) 50%, transparent);
   background: var(--accent-glow);
+  color: var(--accent);
   opacity: 1;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.mood-icon {
+  display: block;
+  flex: none;
 }
 
 /* ============ Calendar ============ */
@@ -1285,7 +1291,7 @@ html.is-mac .app-main {
 }
 .insights-bar {
   height: 4px;
-  border-radius: 2px;
+  border-radius: calc(var(--radius-xs) - 1px);
   background: var(--accent-muted, rgba(255, 255, 255, 0.08));
   overflow: hidden;
 }
@@ -1340,11 +1346,11 @@ html.is-mac .app-main {
 .calendar-dot.density-4 { opacity: 1; }
 
 .calendar-mood {
-  /* 原 9px：低于家族最小字号档（--fs-2xs = 10px），且无对应令牌 */
-  font-size: var(--fs-2xs);
   position: absolute;
   top: 2px;
   right: 3px;
+  display: inline-flex;
+  color: var(--text-secondary);
 }
 
 .calendar-detail {
@@ -1551,7 +1557,8 @@ html.is-mac .app-main {
 }
 
 .timeline-entry-mood {
-  font-size: 16px;
+  display: inline-flex;
+  color: var(--text-secondary);
 }
 
 /* Timeline preview overlay */
@@ -1598,9 +1605,9 @@ html.is-mac .app-main {
 }
 
 .timeline-preview-mood {
-  font-size: 18px;
-  display: block;
+  display: inline-flex;
   margin-bottom: 16px;
+  color: var(--text-secondary);
 }
 
 .timeline-preview-close {
@@ -1712,7 +1719,8 @@ html.is-mac .app-main {
 }
 
 .search-result-mood {
-  font-size: 14px;
+  display: inline-flex;
+  color: var(--text-secondary);
 }
 
 .search-empty {
@@ -1834,7 +1842,7 @@ html.is-mac .app-main {
 
 ::-webkit-scrollbar-thumb {
   background: var(--scrollbar);
-  border-radius: 4px;
+  border-radius: var(--radius-4);
 }
 
 ::-webkit-scrollbar-thumb:hover {
@@ -2043,7 +2051,7 @@ html.is-mac .app-main {
    文字用 --danger（浅档 #b8342a = 5.02:1、暗档 #ff4a3d = 5.53:1，均达 AA）。 */
 .license-revoked-notice {
   border: 1px solid var(--danger);
-  border-radius: 8px;
+  border-radius: var(--radius-8);
   padding: 8px 10px;
   color: var(--danger);
 }
@@ -2197,7 +2205,7 @@ html.is-mac .app-main {
 .update-footer button {
   padding: 6px 14px;
   border: 1px solid var(--border-mid);
-  border-radius: 8px;
+  border-radius: var(--radius-8);
   font-family: inherit;
   font-size: 12px;
   color: var(--text-primary);

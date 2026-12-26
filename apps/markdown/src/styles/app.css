@@ -493,7 +493,7 @@ html.is-mac .toolbar {
   gap: 8px;
   padding: 8px 12px;
   /* 选定框（Lenso 设计稿 .outline-item）：8px 圆角的安静方框，选中再加 500 字重。 */
-  border-radius: 8px;
+  border-radius: var(--radius-8);
   font-size: 13px;
   color: var(--text-secondary);
   cursor: pointer;
@@ -565,7 +565,7 @@ html.is-mac .toolbar {
   width: 24px;
   height: 24px;
   border: 1px solid var(--border-mid);
-  border-radius: 6px;
+  border-radius: var(--radius-6);
   background: var(--accent-muted);
   color: var(--text-secondary);
   display: flex;
@@ -586,7 +586,7 @@ html.is-mac .toolbar {
   box-sizing: border-box;
   background: var(--accent-muted);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-8);
   color: var(--text-secondary);
   font-size: 12px;
   padding: 5px 10px;
@@ -647,7 +647,7 @@ html.is-mac .toolbar {
   text-align: left;
   font-size: 13px;
   padding: 5px 8px;
-  border-radius: 8px; /* 选定框同款 8px（Lenso 设计稿），见 .sidebar-item 注 */
+  border-radius: var(--radius-8); /* 选定框同款 8px（Lenso 设计稿），见 .sidebar-item 注 */
   color: var(--text-secondary);
   cursor: pointer;
   white-space: nowrap;
@@ -670,7 +670,7 @@ html.is-mac .toolbar {
 .toc-item .density {
   width: 44px;
   height: 3px;
-  border-radius: 2px;
+  border-radius: calc(var(--radius-xs) - 1px);
   background: var(--border-strong);
   overflow: hidden;
   flex: none;
@@ -723,7 +723,7 @@ html.is-mac .toolbar {
   padding: 8px 18px;
   background: linear-gradient(180deg, var(--glass-float-a) 0%, var(--glass-float-b) 100%);
   border: none;
-  border-radius: 14px;
+  border-radius: var(--radius-14);
   font-size: 12px;
   color: var(--text-secondary);
   z-index: 50;
@@ -1006,7 +1006,7 @@ html.is-mac .toolbar {
   z-index: 5;
   background: linear-gradient(180deg, var(--glass-float-a) 0%, var(--glass-float-b) 100%);
   border-bottom: none;
-  border-radius: 14px;
+  border-radius: var(--radius-14);
   padding: 8px 10px;
   box-shadow: inset 0 0 0 0.5px var(--glass-hairline-strong), var(--glass-shadow-pill);
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
@@ -1042,7 +1042,7 @@ html.is-mac .toolbar {
   color: var(--text-primary, #fff);
   padding: 4px 8px;
   font-size: 13px;
-  border-radius: 4px;
+  border-radius: var(--radius-4);
   font-family: inherit;
 }
 
@@ -1091,7 +1091,7 @@ html.is-mac .toolbar {
   padding: 4px 6px;
   font-size: 14px;
   line-height: 1;
-  border-radius: 4px;
+  border-radius: var(--radius-4);
   cursor: pointer;
   white-space: normal;
   transition: background-color var(--dur-state) var(--ease), color var(--dur-state) var(--ease);
@@ -1194,7 +1194,7 @@ html.is-mac .toolbar {
    错误提示更不该。撤掉 --danger 之后面板才能从 .96 降到 .78。 */
 .license-revoked-notice {
   border: 1px solid var(--danger);
-  border-radius: 8px;
+  border-radius: var(--radius-8);
   padding: 8px 10px;
   color: var(--danger);
   background: var(--pane-bg);
@@ -1219,7 +1219,7 @@ html.is-mac .toolbar {
   padding: 7px 12px;
   background: var(--bg-primary, rgba(0, 0, 0, 0.3));
   border: 1px solid var(--glass-hairline-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-10);
   font: inherit;
   color: var(--text-primary);
 }
@@ -1230,7 +1230,7 @@ html.is-mac .toolbar {
   color: var(--danger);
   font-size: 12px;
   background: var(--pane-bg);
-  border-radius: 7px;
+  border-radius: var(--radius-7);
   padding: 6px 9px;
   line-height: 1.45;
   margin: 0;

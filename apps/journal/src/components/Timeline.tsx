@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { t, tp } from "../i18n";
 import { useTranslation } from "../hooks/useTranslation";
+import MoodIcon from "./MoodIcon";
 
 interface DiaryEntry {
   date: string;
@@ -82,10 +83,6 @@ export default function Timeline() {
   const today = new Date();
   const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
 
-  const moodMap: Record<string, string> = {
-    happy: "😀", neutral: "😐", sad: "😢", angry: "😡", tired: "😴", custom: "❓",
-  };
-
   if (loading) {
     return (
       <div className="timeline-view">
@@ -133,7 +130,7 @@ export default function Timeline() {
                   </div>
                   {entry.mood && (
                     <span className="timeline-entry-mood" title={entry.custom_mood || undefined}>
-                      {moodMap[entry.mood] || "❓"}
+                      <MoodIcon mood={entry.mood} size={16} />
                     </span>
                   )}
                 </button>
@@ -153,7 +150,7 @@ export default function Timeline() {
               {previewEntry.content.length > 300 ? "…" : ""}
             </div>
             {previewEntry.mood && (
-              <span className="timeline-preview-mood">{moodMap[previewEntry.mood] || "❓"}</span>
+              <span className="timeline-preview-mood"><MoodIcon mood={previewEntry.mood} size={16} /></span>
             )}
             <button className="timeline-preview-close" onClick={() => setPreviewDate(null)}>{t("common.close")}</button>
           </div>

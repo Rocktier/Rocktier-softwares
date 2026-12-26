@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import MoodIcon from "./MoodIcon";
 
 interface Props {
   selected: string | null;
@@ -6,13 +7,13 @@ interface Props {
 }
 
 const MOODS = [
-  { key: "happy", emoji: "😀" },
-  { key: "neutral", emoji: "😐" },
-  { key: "sad", emoji: "😢" },
-  { key: "angry", emoji: "😡" },
-  { key: "tired", emoji: "😴" },
-  { key: "custom", emoji: "❓" },
-];
+  { key: "happy" },
+  { key: "neutral" },
+  { key: "sad" },
+  { key: "angry" },
+  { key: "tired" },
+  { key: "custom" },
+] as const;
 
 export default function MoodPicker({ selected, onSelect }: Props) {
   return (
@@ -25,7 +26,7 @@ export default function MoodPicker({ selected, onSelect }: Props) {
           onClick={() => onSelect(selected === m.key ? null : m.key)}
           title={t("mood." + m.key)}
         >
-          {m.emoji}
+          <MoodIcon mood={m.key} size={16} />
         </button>
       ))}
     </div>

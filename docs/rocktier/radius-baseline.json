@@ -5,19 +5,5 @@
     "别在这里加数字。收敛后用 `node docs/rocktier/tools/radius-band.mjs --bless` 把记账降到实测值。",
     "website/ 不在账上：它自带一套局部令牌（--radius-sm 是 6px），与家族 L0 不是一个尺度，另案处理。"
   ],
-  "files": {
-    "apps/markdown/src/styles/app.css": 12,
-    "apps/journal/src/styles/global.css": 8,
-    "apps/cad-viewer/src/app.css": 6,
-    "apps/pic2webp/src/styles/macos.css": 6,
-    "apps/ocr/ui/index.html": 4,
-    "apps/write/src/styles/app.css": 4,
-    "apps/compressor/src/styles.css": 2,
-    "apps/pdf/src/styles/app.css": 2,
-    "apps/markdown/src/styles/global.css": 1,
-    "apps/markdown/src/styles/markdown.css": 1,
-    "apps/table/src/styles.css": 1,
-    "apps/write/src/styles/global.css": 1,
-    "apps/write/src/styles/markdown.css": 1
-  }
+  "files": {}
 }

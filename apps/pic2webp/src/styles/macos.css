@@ -353,7 +353,7 @@ button:focus-visible, select:focus-visible, input:focus-visible,
   flex: none;
   padding: 9px 13px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-10);
   background: var(--bg-card-hover);
   animation: rt-pill-in var(--dur-state) var(--ease) both;
 }
@@ -400,7 +400,7 @@ button:focus-visible, select:focus-visible, input:focus-visible,
 }
 .file-list::-webkit-scrollbar { width: 6px; }
 .file-list::-webkit-scrollbar-thumb {
-  background: var(--scrollbar); border-radius: 3px;
+  background: var(--scrollbar); border-radius: var(--radius-xs);
 }
 .file-list::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-hover); }
 .file-list::-webkit-scrollbar-track { background: transparent; }
@@ -446,7 +446,7 @@ button:focus-visible, select:focus-visible, input:focus-visible,
   font-variant-numeric: tabular-nums;
   padding: 0 4px;
   line-height: 15px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: rgba(0, 0, 0, 0.58);
   color: #ffffff;
 }
@@ -723,7 +723,7 @@ button:focus-visible, select:focus-visible, input:focus-visible,
   width: 13px; height: 13px;
   flex: none;
   border: 1px solid var(--border-strong);
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--bg-input);
   display: inline-flex;
   align-items: center;
@@ -822,7 +822,7 @@ button:focus-visible, select:focus-visible, input:focus-visible,
 .progress-bar {
   flex: 1;
   height: 3px;
-  border-radius: 2px;
+  border-radius: calc(var(--radius-xs) - 1px);
   background: var(--border);
   overflow: hidden;
 }
@@ -1453,7 +1453,7 @@ button:active:not(:disabled),
   gap: 6px;
   padding: 8px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-10);
   background: var(--bg-card-hover);
   animation: rt-panel-in var(--dur-state) var(--ease) both;
 }

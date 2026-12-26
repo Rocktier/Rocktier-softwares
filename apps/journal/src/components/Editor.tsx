@@ -129,7 +129,7 @@ export default function Editor({ date, licenseExpired = false, onDone, onOpenDat
         content,
         mood,
         // 自定义心情此前写成 `mood === "custom" ? null : null` —— 两支同值，
-        // 输入的文本永远不会落盘（Batch 1 尾单）。现在：选了 ❓ 且填了名字才存。
+        // 输入的文本永远不会落盘（Batch 1 尾单）。现在：选了自定义心情且填了名字才存。
         customMood: mood === "custom" ? customMood.trim() || null : null,
         images: [],
       });

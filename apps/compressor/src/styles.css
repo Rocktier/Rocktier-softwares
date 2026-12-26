@@ -367,7 +367,7 @@ body {
   position: relative;
   flex: 1;
   height: 4px;
-  border-radius: 2px;
+  border-radius: calc(var(--radius-xs) - 1px);
   background: var(--border);
   overflow: hidden;
 }
@@ -375,7 +375,7 @@ body {
   position: absolute;
   inset: 0 auto 0 0;
   background: var(--success);
-  border-radius: 2px;
+  border-radius: calc(var(--radius-xs) - 1px);
 }
 .bar i.working {
   width: 30% !important;

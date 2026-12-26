@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { t, tp } from "../i18n";
 import { useTranslation } from "../hooks/useTranslation";
 import { NO_AUTOCORRECT } from "./inputAttrs";
+import MoodIcon from "./MoodIcon";
 
 interface DiarySummary {
   date: string;
@@ -60,10 +61,6 @@ export default function SearchView({ onSelect }: Props) {
     return () => clearTimeout(handle);
   }, [query, runSearch]);
 
-  const moodMap: Record<string, string> = {
-    happy: "😀", neutral: "😐", sad: "😢", angry: "😡", tired: "😴", custom: "❓",
-  };
-
   return (
     <div className="search-view">
       <h2>{t("sidebar.search")}</h2>
@@ -108,7 +105,7 @@ export default function SearchView({ onSelect }: Props) {
               <span className="search-result-date">{formatDate(r.date, locale)}</span>
               {r.title && <span className="search-result-title">{r.title}</span>}
               <span className="search-result-words">{tp("calendar.words", r.word_count)}</span>
-              {r.mood && <span className="search-result-mood">{moodMap[r.mood] || "❓"}</span>}
+              {r.mood && <span className="search-result-mood"><MoodIcon mood={r.mood} size={16} /></span>}
             </li>
           ))}
         </ul>

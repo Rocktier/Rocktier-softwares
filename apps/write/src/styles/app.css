@@ -364,7 +364,7 @@ html.is-mac .topbar {
   gap: 5px;
   height: 17px;
   padding: 0 6px 0 5px;
-  border-radius: 0 0 8px 8px;
+  border-radius: 0 0 var(--radius-8) var(--radius-8);
   border: 1px solid var(--line);
   border-top: 0;
   background: var(--bg-elevated);
@@ -570,7 +570,7 @@ html.is-mac .sidebar {
   height: 2px;
   margin: 6px 0 0 22px;
   background: var(--line);
-  border-radius: 2px;
+  border-radius: calc(var(--radius-xs) - 1px);
   overflow: hidden;
 }
 
@@ -1999,7 +1999,7 @@ html.is-mac .sidebar {
    文字用 --danger（浅档 #b8342a = 5.02:1、暗档 #ff4a3d = 5.53:1，均达 AA）。 */
 .license-revoked-notice {
   border: 1px solid var(--danger);
-  border-radius: 8px;
+  border-radius: var(--radius-8);
   padding: 8px 10px;
   color: var(--danger);
 }
@@ -2206,7 +2206,7 @@ html.is-mac .sidebar {
 .update-footer button {
   padding: 6px 14px;
   border: 1px solid var(--border-mid);
-  border-radius: 8px;
+  border-radius: var(--radius-8);
   font-family: inherit;
   font-size: 12px;
   color: var(--text-primary);

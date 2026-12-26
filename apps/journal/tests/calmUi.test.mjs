@@ -45,3 +45,24 @@ test("Journal 开启 Overlay 原生无边框顶栏、拖拽权限、平台留白
   assert.match(css, /html\.is-mac \.sidebar/);
   assert.match(css, /@keyframes jn-view-in/);
 });
+
+test("心情显示层改用统一 16px 线性 SVG，保留 mood key 且不再使用原生 Emoji", () => {
+  const picker = read("src/components/MoodPicker.tsx");
+  assert.match(picker, /aria-pressed=\{selected === m\.key\}/);
+  assert.match(picker, /<MoodIcon mood=\{m\.key\} size=\{16\} \/>/);
+  assert.doesNotMatch(picker, /😀|😐|😢|😡|😴|❓/);
+  const icon = read("src/components/MoodIcon.tsx");
+  assert.match(icon, /stroke="currentColor"/);
+  assert.match(icon, /viewBox="0 0 24 24"/);
+  assert.match(icon, /MOOD_KEYS[^=]*=\s*\["happy",\s*"neutral",\s*"sad",\s*"angry",\s*"tired",\s*"custom"\]/);
+  for (const file of ["Calendar.tsx", "Timeline.tsx", "SearchView.tsx"]) {
+    const src = read("src/components/" + file);
+    assert.match(src, /<MoodIcon mood=/, `${file} renders MoodIcon`);
+    assert.doesNotMatch(src, /😀|😐|😢|😡|😴|❓/, `${file} has no native mood emoji`);
+  }
+  const types = read("src/types/index.ts");
+  assert.doesNotMatch(types, /emoji:/);
+  const css = read("src/styles/global.css");
+  assert.match(css, /\.mood-btn\.active\s*\{[^}]*color:\s*var\(--accent\)/s);
+  assert.match(css, /\.mood-icon\s*\{[^}]*display:\s*block/s);
+});
