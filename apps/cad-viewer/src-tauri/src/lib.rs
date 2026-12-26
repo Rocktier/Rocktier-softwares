@@ -100,6 +100,19 @@ fn opened_files(state: tauri::State<OpenedFiles>) -> Vec<String> {
         .unwrap_or_default()
 }
 
+#[tauri::command]
+fn record_client_error(code: String, detail: String) {
+    rocktier_core::diagnostics::record_client_error(&code, &detail);
+}
+
+#[tauri::command]
+fn request_app_review() -> bool {
+    if crate::license::channel() != "mas" {
+        return false;
+    }
+    rocktier_storekit::request_review()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
@@ -162,12 +175,15 @@ pub fn run() {
             // 授权状态的落盘目录。取不到就留空，current_license() 会按"不拦截"处理
             // —— 宁可少拦一次，也不能因为一个目录取不到把用户锁在外面（与 PDF 范本同款）。
             if let Ok(dir) = app.path().app_data_dir() {
+                rocktier_core::diagnostics::install_panic_hook(dir.clone());
                 commands::init_license_dir(dir);
             }
             commands::init_app_handle(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            record_client_error,
+            request_app_review,
             sample_drawing,
             commands::open_drawing,
             commands::open_url,

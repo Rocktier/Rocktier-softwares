@@ -22,6 +22,19 @@ fn set_native_window_theme(theme: String, window: tauri::WebviewWindow) {
     let _ = (theme, window);
 }
 
+#[tauri::command]
+fn record_client_error(code: String, detail: String) {
+    rocktier_core::diagnostics::record_client_error(&code, &detail);
+}
+
+#[tauri::command]
+fn request_app_review() -> bool {
+    if rocktier_journal_lib::license::channel() != "mas" {
+        return false;
+    }
+    rocktier_storekit::request_review()
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_fs::init())
@@ -52,6 +65,7 @@ fn main() {
             vault::cleanup_deleted_vaults(app.handle());
             // L6 家族授权：注入落盘目录与 AppHandle（闸门发事件用）
             if let Ok(dir) = app.path().app_data_dir() {
+                rocktier_core::diagnostics::install_panic_hook(dir.clone());
                 license_gate::init_license_dir(dir);
             }
             license_gate::init_app_handle(app.handle().clone());
@@ -72,6 +86,8 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            record_client_error,
+            request_app_review,
             set_native_window_theme,
             menu::build_menu,
             menu::open_url,

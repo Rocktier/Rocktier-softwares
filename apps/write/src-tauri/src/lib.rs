@@ -463,14 +463,24 @@ fn save_document(path: String, content: String) -> Result<(), String> {
     ));
     {
         use std::io::Write as _;
-        let mut f = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
-        f.write_all(content.as_bytes()).map_err(|e| e.to_string())?;
+        let mut f = std::fs::File::create(&tmp).map_err(|e| {
+            rocktier_core::diagnostics::record_error("WR_SAVE_FAILED", "document save failed");
+            e.to_string()
+        })?;
+        f.write_all(content.as_bytes()).map_err(|e| {
+            rocktier_core::diagnostics::record_error("WR_SAVE_FAILED", "document save failed");
+            e.to_string()
+        })?;
         // rename() only publishes the name; without this the bytes may still be
         // in the page cache, and a power loss leaves a zero-length document.
-        f.sync_all().map_err(|e| e.to_string())?;
+        f.sync_all().map_err(|e| {
+            rocktier_core::diagnostics::record_error("WR_SAVE_FAILED", "document save failed");
+            e.to_string()
+        })?;
     }
     if let Err(e) = std::fs::rename(&tmp, &target) {
         let _ = std::fs::remove_file(&tmp);
+        rocktier_core::diagnostics::record_error("WR_SAVE_FAILED", "document save failed");
         return Err(e.to_string());
     }
     // Persist the rename itself, so the directory entry survives a crash too.
@@ -1097,7 +1107,10 @@ fn export_docx(markdown: String, output_path: String) -> Result<(), String> {
     // ── Write to file ──
     let path = std::path::PathBuf::from(&output_path);
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("mkdir: {e}"))?;
+        std::fs::create_dir_all(parent).map_err(|e| {
+            rocktier_core::diagnostics::record_error("WR_EXPORT_FAILED", "docx export failed");
+            format!("mkdir: {e}")
+        })?;
     }
 
     // Atomic write: temp file + rename. Unique temp name (PID-suffixed) so two
@@ -1115,16 +1128,44 @@ fn export_docx(markdown: String, output_path: String) -> Result<(), String> {
             let mut buf = Cursor::new(Vec::new());
             doc.build()
                 .pack(&mut buf)
-                .map_err(|e| format!("build: {e}"))?;
+                .map_err(|e| {
+                    rocktier_core::diagnostics::record_error("WR_EXPORT_FAILED", "docx export failed");
+                    format!("build: {e}")
+                })?;
             buf.into_inner()
         };
-        let mut tmp = std::fs::File::create(&tmp_path).map_err(|e| format!("tmp: {e}"))?;
-        tmp.write_all(&bytes).map_err(|e| format!("write: {e}"))?;
-        tmp.sync_all().map_err(|e| format!("sync: {e}"))?;
+        let mut tmp = std::fs::File::create(&tmp_path).map_err(|e| {
+            rocktier_core::diagnostics::record_error("WR_EXPORT_FAILED", "docx export failed");
+            format!("tmp: {e}")
+        })?;
+        tmp.write_all(&bytes).map_err(|e| {
+            rocktier_core::diagnostics::record_error("WR_EXPORT_FAILED", "docx export failed");
+            format!("write: {e}")
+        })?;
+        tmp.sync_all().map_err(|e| {
+            rocktier_core::diagnostics::record_error("WR_EXPORT_FAILED", "docx export failed");
+            format!("sync: {e}")
+        })?;
     }
-    std::fs::rename(&tmp_path, &path).map_err(|e| format!("rename: {e}"))?;
+    std::fs::rename(&tmp_path, &path).map_err(|e| {
+        rocktier_core::diagnostics::record_error("WR_EXPORT_FAILED", "docx export failed");
+        format!("rename: {e}")
+    })?;
 
     Ok(())
+}
+
+#[tauri::command]
+fn record_client_error(code: String, detail: String) {
+    rocktier_core::diagnostics::record_client_error(&code, &detail);
+}
+
+#[tauri::command]
+fn request_app_review() -> bool {
+    if crate::license::channel() != "mas" {
+        return false;
+    }
+    rocktier_storekit::request_review()
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -1190,6 +1231,7 @@ pub fn run() {
             // 授权状态的落盘目录。取不到就留空，current_license() 会按"不拦截"处理
             // —— 宁可少拦一次，也不能因为一个目录取不到把用户锁在外面（与 MD/PDF 同款）。
             if let Ok(dir) = app.path().app_data_dir() {
+                rocktier_core::diagnostics::install_panic_hook(dir.clone());
                 init_license_dir(dir);
                 crate::license::warm_mas_cache();
             }
@@ -1242,6 +1284,8 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            record_client_error,
+            request_app_review,
             force_close,
             set_native_window_theme,
             print_doc,

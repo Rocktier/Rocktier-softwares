@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
+import { invoke } from "@tauri-apps/api/core";
 import { getInitialLang, storeLang, type Lang } from "./i18n";
 import type { IndexProgress, LicenseInfo, OpenResult, SearchHit, SessionInfo } from "./types";
 import * as api from "./services/api";
@@ -31,6 +32,13 @@ function getInitialTheme(): Theme {
 function proActive(info: LicenseInfo | null): boolean {
   if (!info) return false;
   return !info.enforcing || info.status !== "expired";
+}
+
+let reviewRequested = false;
+function requestReviewOnce() {
+  if (reviewRequested) return;
+  reviewRequested = true;
+  invoke("request_app_review").catch(() => { reviewRequested = false; });
 }
 
 export default function App() {
@@ -428,6 +436,7 @@ export default function App() {
           session={session}
           onClose={() => setExportOpen(false)}
           onExported={(res) => {
+            requestReviewOnce();
             const parts = res.files?.length ?? 1;
             showToast(
               zh

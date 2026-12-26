@@ -733,7 +733,10 @@ pub fn save_diary(
         updated_at,
     };
 
-    write_entry_atomic(&vault_dir, &key, &entry)
+    write_entry_atomic(&vault_dir, &key, &entry).map_err(|e| {
+        rocktier_core::diagnostics::record_error("JN_SAVE_FAILED", "journal save failed");
+        e
+    })
 }
 
 /// Serialize + encrypt one entry and write it as an atomic `.rkd` file.
@@ -810,7 +813,10 @@ pub fn load_diary(
 
     match read_entry(&vault_dir, &key, &date) {
         Ok(entry) => Ok(Some(entry)),
-        Err(_) => Ok(None),
+        Err(_) => {
+            rocktier_core::diagnostics::record_error("JN_READ_FAILED", "journal read failed");
+            Ok(None)
+        }
     }
 }
 
@@ -952,7 +958,10 @@ pub fn export_vault(
     crate::license_gate::ensure_write_allowed()?;
     let vault_dir = state.path.lock().unwrap().clone()
         .ok_or("Vault is not initialized")?;
-    export_vault_to_zip(&vault_dir, &output_path)
+    export_vault_to_zip(&vault_dir, &output_path).map_err(|e| {
+        rocktier_core::diagnostics::record_error("JN_EXPORT_FAILED", "vault export failed");
+        e
+    })
 }
 
 /// Core backup writer, shared by the `export_vault` command and tests: packs
@@ -1219,7 +1228,10 @@ pub async fn restore_vault(
     password: String,
 ) -> Result<(), String> {
     let vault_dir = resolve_vault_dir(&app_handle)?;
-    restore_vault_from_zip(&vault_dir, &zip_path, &password)
+    restore_vault_from_zip(&vault_dir, &zip_path, &password).map_err(|e| {
+        rocktier_core::diagnostics::record_error("JN_RESTORE_FAILED", "vault restore failed");
+        e
+    })
 }
 
 /// Core restore, shared by the `restore_vault` command and tests.

@@ -144,3 +144,12 @@ public func rt_mas_restore(
     }
     return result
 }
+
+@_cdecl("rt_mas_request_review")
+public func rt_mas_request_review() -> Int32 {
+    guard #available(macOS 12.0, *) else { return -1 }
+    DispatchQueue.main.async {
+        SKStoreReviewController.requestReview()
+    }
+    return 0
+}

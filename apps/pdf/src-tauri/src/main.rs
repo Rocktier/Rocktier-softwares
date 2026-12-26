@@ -477,6 +477,19 @@ fn initial_file(state: tauri::State<InitialFile>) -> Option<String> {
     state.0.lock().ok().and_then(|slot| slot.clone())
 }
 
+#[tauri::command]
+fn record_client_error(code: String, detail: String) {
+    rocktier_core::diagnostics::record_client_error(&code, &detail);
+}
+
+#[tauri::command]
+fn request_app_review() -> bool {
+    if crate::license::channel() != "mas" {
+        return false;
+    }
+    rocktier_storekit::request_review()
+}
+
 fn main() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -511,6 +524,7 @@ fn main() {
             // 授权状态的落盘目录。取不到就留空，`current_status()` 会按"不拦截"处理
             // —— 宁可少拦一次，也不能因为一个目录取不到把用户锁在外面。
             if let Ok(dir) = app.path().app_data_dir() {
+                rocktier_core::diagnostics::install_panic_hook(dir.clone());
                 commands::init_license_dir(dir);
                 crate::license::warm_mas_cache();
             }
@@ -537,6 +551,8 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            record_client_error,
+            request_app_review,
             commands::open_document,
             commands::close_document,
             commands::render_page,

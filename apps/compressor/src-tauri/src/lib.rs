@@ -406,7 +406,11 @@ async fn compress_file(
         Ok(result)
     })
     .await
-    .map_err(|e| format!("compress task failed: {e}"))??;
+    .map_err(|e| format!("compress task failed: {e}"))?
+    .map_err(|e| {
+        rocktier_core::diagnostics::record_error("CP_COMPRESS_FAILED", "compress failed");
+        e
+    })?;
     Ok(result)
 }
 
@@ -423,7 +427,10 @@ fn save_preview(preview_path: String, original_path: String) -> Result<String, S
         format!("{stem}_compressed.{ext}")
     };
     let dest = orig.with_file_name(name);
-    std::fs::copy(&preview_path, &dest).map_err(|e| e.to_string())?;
+    std::fs::copy(&preview_path, &dest).map_err(|e| {
+        rocktier_core::diagnostics::record_error("CP_SAVE_FAILED", "save preview failed");
+        e.to_string()
+    })?;
     let _ = std::fs::remove_file(&preview_path);
     Ok(dest.to_string_lossy().into_owned())
 }
@@ -895,6 +902,19 @@ fn build_default_menu(app: tauri::AppHandle) -> Result<(), String> {
     build_menu(app, "en".to_string())
 }
 
+#[tauri::command]
+fn record_client_error(code: String, detail: String) {
+    rocktier_core::diagnostics::record_client_error(&code, &detail);
+}
+
+#[tauri::command]
+fn request_app_review() -> bool {
+    if crate::license::channel() != "mas" {
+        return false;
+    }
+    rocktier_storekit::request_review()
+}
+
 pub fn run() {
     let builder = tauri::Builder::default()
         // 菜单事件 → 前端动作链（其余八款产品同款写法）。只在这里注册一次：
@@ -980,6 +1000,7 @@ pub fn run() {
             // 授权状态的落盘目录。取不到就留空，current_license() 会按"不拦截"处理
             // —— 宁可少拦一次，也不能因为一个目录取不到把用户锁在外面（与 PDF/MD 同款）。
             if let Ok(dir) = app.path().app_data_dir() {
+                rocktier_core::diagnostics::install_panic_hook(dir.clone());
                 init_license_dir(dir);
             }
             init_app_handle(handle.clone());
@@ -1000,6 +1021,8 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            record_client_error,
+            request_app_review,
             compress_file,
             save_preview,
             get_profiles,

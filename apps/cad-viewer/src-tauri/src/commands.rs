@@ -249,6 +249,10 @@ pub async fn open_drawing(app: tauri::AppHandle, path: String) -> Result<Respons
     })
     .await
     .map_err(|e| format!("解析任务失败: {e}"))?
+    .map_err(|e| {
+        rocktier_core::diagnostics::record_error("CAD_OPEN_FAILED", "drawing open failed");
+        e
+    })
 }
 
 /// Open an external link in the system browser / mail client.
@@ -323,6 +327,10 @@ pub async fn save_export(
     })
     .await
     .map_err(|e| format!("导出任务失败: {e}"))?
+    .map_err(|e| {
+        rocktier_core::diagnostics::record_error("CAD_EXPORT_FAILED", "drawing export failed");
+        e
+    })
 }
 
 #[cfg(test)]

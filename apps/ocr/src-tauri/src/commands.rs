@@ -337,6 +337,10 @@ pub async fn ocr_process(
     })
     .await
     .map_err(|e| e.to_string())?
+    .map_err(|e| {
+        rocktier_core::diagnostics::record_error("OCR_PROCESS_FAILED", "ocr process failed");
+        e
+    })
 }
 
 /// Write the converted document as a searchable PDF.
@@ -415,6 +419,10 @@ pub async fn ocr_export_pdf(
     })
     .await
     .map_err(|e| e.to_string())?
+    .map_err(|e| {
+        rocktier_core::diagnostics::record_error("OCR_EXPORT_PDF_FAILED", "pdf export failed");
+        e
+    })
 }
 
 /// 导出 Word：把识别结果排成 .docx。
@@ -456,6 +464,10 @@ pub async fn ocr_export_docx(
     })
     .await
     .map_err(|e| e.to_string())?
+    .map_err(|e| {
+        rocktier_core::diagnostics::record_error("OCR_EXPORT_DOCX_FAILED", "docx export failed");
+        e
+    })
 }
 
 /// The converted document's text, written to a TXT file when a path is given.
@@ -498,6 +510,10 @@ pub async fn ocr_export_txt(
     })
     .await
     .map_err(|e| e.to_string())?
+    .map_err(|e| {
+        rocktier_core::diagnostics::record_error("OCR_EXPORT_TXT_FAILED", "txt export failed");
+        e
+    })
 }
 
 /// Ask the running job to stop at the next page boundary.

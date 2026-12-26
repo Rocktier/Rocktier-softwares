@@ -1013,6 +1013,7 @@ fn convert_single_file(
                 }
             } else {
                 stats.fail_count += 1;
+                rocktier_core::diagnostics::record_error("PW_CONVERT_FAILED", "image conversion failed");
                 emit_progress(app_handle, src_path, "failed", "gif_convert_fail", 0, 0);
             }
             let _ = app_handle.emit("convert-stats", stats.clone());
@@ -1102,6 +1103,7 @@ fn convert_single_file(
             Ok(r) => r,
             Err(e) => {
                 stats.fail_count += 1;
+                rocktier_core::diagnostics::record_error("PW_CONVERT_FAILED", "image conversion failed");
                 emit_progress(app_handle, src_path, "failed", &e, 0, 0);
                 let _ = app_handle.emit("convert-stats", stats.clone());
                 return;
@@ -1168,6 +1170,7 @@ fn convert_single_file(
             Ok(img) => img,
             Err(e) => {
                 stats.fail_count += 1;
+                rocktier_core::diagnostics::record_error("PW_CONVERT_FAILED", "image conversion failed");
                 emit_progress(app_handle, src_path, "failed", &decode_error(e.to_string()), 0, 0);
                 let _ = app_handle.emit("convert-stats", stats.clone());
                 return;
@@ -1184,6 +1187,7 @@ fn convert_single_file(
         Ok(b) => b,
         Err(e) => {
             stats.fail_count += 1;
+            rocktier_core::diagnostics::record_error("PW_CONVERT_FAILED", "image conversion failed");
             emit_progress(app_handle, src_path, "failed", &e, 0, 0);
             let _ = app_handle.emit("convert-stats", stats.clone());
             return;
@@ -1208,6 +1212,7 @@ fn convert_single_file(
         emit_progress(app_handle, src_path, "skipped", "skipped_bigger", 0, 0);
     } else if let Err(e) = write_atomically(&output_str, &encoded_mem) {
         stats.fail_count += 1;
+        rocktier_core::diagnostics::record_error("PW_CONVERT_FAILED", "image conversion failed");
         emit_progress(app_handle, src_path, "failed", &format!("write_fail:{}", e), 0, 0);
     } else {
         // P0 修复：输出与源是同一个文件（如“覆盖”模式 + webp 输入）时，
@@ -1341,6 +1346,7 @@ fn start_convert(app: AppHandle, state: State<AppState>, request: ConvertRequest
         }));
         if outcome.is_err() {
             stats.fail_count += 1;
+            rocktier_core::diagnostics::record_error("PW_INTERNAL_PANIC", "conversion worker panicked");
             emit_progress(&app_handle, "", "failed", "ERR_INTERNAL_PANIC", 0, 0);
         }
         let _ = app_handle.emit("convert-done", &stats);
@@ -1814,6 +1820,19 @@ fn initial_file(state: State<InitialFile>) -> Option<String> {
 
 // ─── App builder ────────────────────────────────────────────────────
 
+#[tauri::command]
+fn record_client_error(code: String, detail: String) {
+    rocktier_core::diagnostics::record_client_error(&code, &detail);
+}
+
+#[tauri::command]
+fn request_app_review() -> bool {
+    if crate::license::channel() != "mas" {
+        return false;
+    }
+    rocktier_storekit::request_review()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // 单实例（2026-12-02）：第二个实例与第一个共用同一个 EBWebView 用户数据目录，
@@ -1894,6 +1913,7 @@ pub fn run() {
             // 授权状态的落盘目录。取不到就留空，current_license() 会按"不拦截"处理
             // —— 宁可少拦一次，也不能因为一个目录取不到把用户锁在外面（与 MD/PDF 同款）。
             if let Ok(dir) = app.path().app_data_dir() {
+                rocktier_core::diagnostics::install_panic_hook(dir.clone());
                 let _ = LICENSE_DIR.set(dir);
             }
             crate::license::warm_mas_cache();
@@ -1943,6 +1963,8 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            record_client_error,
+            request_app_review,
             initial_file,
             sample_image,
             start_convert, cancel_convert, force_close, get_file_size,

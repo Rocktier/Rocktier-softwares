@@ -85,6 +85,7 @@ mod ffi {
             error_length: c_int,
         ) -> c_int;
         pub fn rt_mas_restore(error_buffer: *mut c_char, error_length: c_int) -> c_int;
+        pub fn rt_mas_request_review() -> c_int;
     }
 }
 
@@ -150,4 +151,17 @@ pub fn restore() -> Result<(), String> {
 #[cfg(not(all(target_os = "macos", feature = "storekit")))]
 pub fn restore() -> Result<(), String> {
     Err("StoreKit shim is not part of this build".to_string())
+}
+
+/// 请求系统评分弹窗：仅 MAS 渠道调用；直发 / 其他平台是空操作并返回 false。
+/// App Store 会自行节流（同一用户一年最多提示三次），调用方只在完成核心任务后触发。
+#[cfg(all(target_os = "macos", feature = "storekit"))]
+pub fn request_review() -> bool {
+    let code = unsafe { ffi::rt_mas_request_review() };
+    code == 0
+}
+
+#[cfg(not(all(target_os = "macos", feature = "storekit")))]
+pub fn request_review() -> bool {
+    false
 }

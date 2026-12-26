@@ -13,6 +13,19 @@ const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 const { open, save } = window.__TAURI__.dialog;
 
+function reportClientError(code, detail) {
+  invoke("record_client_error", { code, detail }).catch(() => {});
+}
+window.addEventListener("error", () => reportClientError("UI_ERROR", "unhandled script error"));
+window.addEventListener("unhandledrejection", () => reportClientError("UI_REJECTION", "unhandled promise rejection"));
+
+let reviewRequested = false;
+function requestReviewOnce() {
+  if (reviewRequested) return;
+  reviewRequested = true;
+  invoke("request_app_review").catch(() => { reviewRequested = false; });
+}
+
 const el = (id) => document.getElementById(id);
 let inputPath = null;
 let running = false;
@@ -680,6 +693,7 @@ el("go").addEventListener("click", async () => {
        取消是在第 3 页停的，那 0.8 秒不是这本 PDF 的成本。 */
     lastRunMs = Math.max(0, performance.now() - startedAt);
     ui.phase = "done";
+    if (s.lines > 0) requestReviewOnce();
     log(t('recognisedLog', s));
     loadProofread();
     // 只有真的请求了「拉直」才汇报几何结果：只开去摩尔纹时说「页面本来就端正」

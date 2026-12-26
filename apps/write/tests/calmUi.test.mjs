@@ -39,3 +39,14 @@ test("打字隐退外框零重渲染且不引起布局抖动，侧栏圆角走�
   assert.match(appCss, /\.chapter-row\[aria-current="true"\] \.chapter-item\s*\{[^}]*border-radius:\s*var\(--radius-8\);/s);
   assert.match(appCss, /overscroll-behavior:\s*contain/);
 });
+
+test("富文本格式条改为选区悬浮气泡并限制在视口内", () => {
+  const css = read("src/styles/app.css");
+  assert.match(css, /\.rt-toolbar\s*\{[^}]*position:\s*fixed;/s);
+  assert.match(css, /\.rt-toolbar\s*\{[^}]*max-width:\s*calc\(100vw - 16px\);/s);
+  const bar = read("src/components/RichTextToolbar.tsx");
+  assert.match(bar, /selection\.empty \|\| !editor\.isFocused/);
+  assert.match(bar, /coordsAtPos\?\.\(selection\.from\)/);
+  assert.match(bar, /window\.innerWidth/);
+  assert.match(bar, /window\.innerHeight/);
+});

@@ -809,20 +809,25 @@ html.is-mac .sidebar {
 /* 格式条：常驻在编辑区正上方。按钮规格与家族 .tbar-btn / .icon-btn 对齐
    （28px 命中区、currentColor 描边、hover 显底），三处视觉一致。 */
 .rt-toolbar {
+  position: fixed;
+  z-index: 35;
   display: flex;
   align-items: center;
   gap: 2px;
-  flex: none;
-  padding: 5px 14px;
-  border-bottom: 1px solid var(--border);
-  background: transparent;
-  /* 沉静模式：工具栏常态退居背景，悬停或键盘聚焦时柔和浮现，让纸面始终占主角。 */
-  opacity: 0.62;
+  padding: 4px 6px;
+  border-radius: var(--radius-pill);
+  /* float 玻璃（与 SlashMenu 同一档，不另造视觉语言） */
+  background: linear-gradient(180deg, var(--glass-float-a) 0%, var(--glass-float-b) 100%);
+  box-shadow: inset 0 0 0 0.5px var(--glass-hairline), var(--glass-shadow-pill);
+  backdrop-filter: blur(20px) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(20px) saturate(var(--glass-saturate));
+  opacity: 0.96;
   transition: opacity var(--dur-normal) var(--ease);
-  /* 窄面板时横向滚动而不是换行：换行会把正文往下顶，编辑时视线一直在跳。
-     overflow-x 让它可横向滚，但隐藏滚动条以免多一条视觉噪音。 */
+  /* 窄屏横向滚动，气泡始终限位在视口内（定位计算见 RichTextToolbar）。 */
+  max-width: calc(100vw - 16px);
   overflow-x: auto;
   scrollbar-width: none;
+  white-space: nowrap;
 }
 .rt-toolbar:hover,
 .rt-toolbar:focus-within {
@@ -1093,13 +1098,11 @@ html.is-mac .sidebar {
 /* 打字隐退外框：零布局抖动，指针一动立即复现 */
 .app-shell[data-typing="true"] .topbar,
 .app-shell[data-typing="true"] .tab-bar,
-.app-shell[data-typing="true"] .rt-toolbar,
 .app-shell[data-typing="true"] .status-bar {
   opacity: 0.14;
 }
 .app-shell[data-typing="true"] .topbar:hover,
 .app-shell[data-typing="true"] .tab-bar:hover,
-.app-shell[data-typing="true"] .rt-toolbar:hover,
 .app-shell[data-typing="true"] .status-bar:hover {
   opacity: 1;
 }

@@ -87,6 +87,13 @@ function baseName(path: string): string {
   return path.split(/[/\\]/).pop() || "Untitled";
 }
 
+let reviewRequested = false;
+function requestReviewOnce() {
+  if (reviewRequested) return;
+  reviewRequested = true;
+  invoke("request_app_review").catch(() => { reviewRequested = false; });
+}
+
 export default function App() {
   const { mode: themeMode, cycleTheme } = useTheme();
   // 订阅语言变化：App 内的 t()（toast、frontmatter 面板、确认弹窗）
@@ -830,7 +837,10 @@ export default function App() {
       });
       const defaultName = `${title.replace(/\.[^./\\]+$/, "")}.html`;
       const saved = await saveHtmlAs(standalone, defaultName);
-      if (saved) showToast(t("toast.htmlExported"), "success");
+      if (saved) {
+        showToast(t("toast.htmlExported"), "success");
+        requestReviewOnce();
+      }
     } catch (e) {
       if (isLicenseExpiredError(e)) openLicense();
       else {

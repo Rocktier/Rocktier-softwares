@@ -17,11 +17,10 @@
  * Tiptap 内部统一 LF，序列化出来也是 LF；**回写磁盘时统一补回 CRLF**，
  * 否则只在 Windows 上编辑过的文档会在 git 里显示全文变更。
  *
- * ## 为什么不用 BubbleMenu / 浮动工具栏
- * 交互模型跟随国外用户的肌肉记忆（Notion / Google Docs），但 Write 是**桌面
- * 应用的编辑器面板**，不是网页正文：屏幕窄、常有分屏、工具栏常驻。所以用常驻
- * Toolbar + markdown 输入规则（`**` → 粗体那种），不引入会遮挡正文的浮动层。
- * Slash menu（`suggestion` 扩展）留作后续增量，不在本次范围。
+ * ## 格式条改为选区悬浮气泡（2026-12-26）
+ * 原先常驻一条 Toolbar 会一直占用稿纸顶部空间；现在复用 SlashMenu 的 fixed +
+ * coordsAtPos 定位先例，只在富文本存在非空选区时显示格式气泡并限位在视口内，
+ * 选中文字即可改样式，空选区/失焦隐藏。markdown 输入规则（`**` → 粗体那种）不变。
  */
 import { createContext, useContext, useEffect, useRef } from "react";
 import type { Editor } from "@tiptap/core";

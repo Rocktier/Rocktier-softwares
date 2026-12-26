@@ -35,6 +35,13 @@ interface Props {
 
 type SaveStatus = "idle" | "saving" | "saved" | "unsaved";
 
+let reviewRequested = false;
+function requestReviewOnce() {
+  if (reviewRequested) return;
+  reviewRequested = true;
+  invoke("request_app_review").catch(() => { reviewRequested = false; });
+}
+
 export default function Editor({ date, licenseExpired = false, onDone, onOpenDate }: Props) {
   const { locale } = useTranslation();
   const [content, setContent] = useState("");
@@ -140,6 +147,7 @@ export default function Editor({ date, licenseExpired = false, onDone, onOpenDat
       dirtyRef.current = !stillLatest;
       // 首次自动保存后这一天就有记录了 —— 删除入口从这里开始显示。
       setExists(true);
+      requestReviewOnce();
       return stillLatest;
     } catch (e: unknown) {
       setError(errorText(e));

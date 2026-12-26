@@ -5,6 +5,7 @@ import { Camera } from "./camera";
 import { Renderer } from "./renderer";
 import { drawTexts } from "./text";
 import type { Scene } from "./scene";
+import { noteAhaMoment } from "./review";
 
 export type ExportScope = "drawing" | "view";
 export type ExportTheme = "dark" | "print";
@@ -225,5 +226,6 @@ export async function saveExport(
     pxH: height,
     title: o.fileName,
   })) as string;
+  noteAhaMoment();
   return { path: written, capped };
 }

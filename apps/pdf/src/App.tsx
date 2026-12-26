@@ -99,6 +99,16 @@ const OPEN_STALL_MS = 8000;
    就被卸载了（2026-11-29，R1 浮层生命周期）。 */
 const TOAST_EXIT_MS = 200;
 
+let ahaMoments = 0;
+let reviewRequested = false;
+function noteAhaMoment() {
+  if (reviewRequested) return;
+  ahaMoments += 1;
+  if (ahaMoments < 2) return;
+  reviewRequested = true;
+  invoke("request_app_review").catch(() => { reviewRequested = false; });
+}
+
 export function App() {
   const t = useT();
 
@@ -311,6 +321,7 @@ export function App() {
         setRedactMode(false);
         rememberRecent(path);
         notify(t('toast.opened', { name: info.name }));
+        noteAhaMoment();
       } else if (error === 'PASSWORD_REQUIRED' || error === 'PASSWORD_INCORRECT') {
         setPwPrompt({ path, incorrect: error === 'PASSWORD_INCORRECT' });
       } else if (error) {
@@ -794,6 +805,7 @@ export function App() {
     try {
       const results = await exportPageImages(pages, dir, 1600);
       notify(t('toast.exported', { count: results.length }));
+      noteAhaMoment();
       if (results[0]) void revealInFinder(results[0].path);
     } catch (e) {
       notify(e instanceof Error ? e.message : String(e), true);

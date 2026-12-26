@@ -6,6 +6,14 @@ import { syncHtmlLang } from "./i18n";
 import "./styles/tokens.css";
 import "./styles/glass.css";
 import "./styles/global.css";
+import { invoke } from "@tauri-apps/api/core";
+
+const reportClientError = (code: string, detail: string) => {
+  invoke("record_client_error", { code, detail }).catch(() => {});
+};
+window.addEventListener("error", () => reportClientError("UI_ERROR", "unhandled script error"));
+window.addEventListener("unhandledrejection", () => reportClientError("UI_REJECTION", "unhandled promise rejection"));
+
 
 // 启动时同步 <html lang>：屏幕阅读器要用对应语言的语音引擎
 syncHtmlLang();

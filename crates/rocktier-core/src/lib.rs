@@ -103,6 +103,11 @@ pub mod window_outer {
 pub mod diagnostics {
     use std::fmt::Write as _;
     use std::path::{Path, PathBuf};
+    use std::sync::{Once, OnceLock};
+
+    const LAST_CRASH_FILE: &str = "last-crash.txt";
+    static CRASH_DIR: OnceLock<PathBuf> = OnceLock::new();
+    static PANIC_HOOK: Once = Once::new();
 
     /// 帮助菜单里的「导出诊断报告…」文案，随界面语言走。
     pub fn menu_label(lang: &str) -> &'static str {
@@ -159,6 +164,70 @@ pub mod diagnostics {
         }
     }
 
+    /// 前端脚本错误入口：只保留 ASCII 错误码与脱敏短描述，去掉路径分隔符与非图形字符。
+    pub fn record_client_error(code: &str, detail: &str) {
+        let code: String = code
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .take(32)
+            .collect();
+        let detail = sanitize_detail(detail);
+        record_error(if code.is_empty() { "CLIENT_ERROR" } else { &code }, &detail);
+    }
+
+    fn sanitize_detail(detail: &str) -> String {
+        detail
+            .replace(['/', '\\'], " ")
+            .chars()
+            .filter(|c| c.is_ascii_graphic() || *c == ' ')
+            .take(120)
+            .collect()
+    }
+
+    /// 安装 panic hook：只把脱敏后的源码位置与时间戳写入 app_data_dir/last-crash.txt，
+    /// 不写 panic payload（其中可能带路径、文件名或授权码）。panic=abort 下 hook 仍会先执行。
+    pub fn install_panic_hook(app_data_dir: PathBuf) {
+        let _ = CRASH_DIR.set(app_data_dir);
+        PANIC_HOOK.call_once(|| {
+            let previous = std::panic::take_hook();
+            std::panic::set_hook(Box::new(move |info| {
+                if let Some(dir) = CRASH_DIR.get() {
+                    let at = now_secs();
+                    let source = info
+                        .location()
+                        .map(|l| sanitize_source(l.file(), l.line(), l.column()))
+                        .unwrap_or_else(|| "unknown".to_string());
+                    write_crash_record(dir, at, &source);
+                }
+                previous(info);
+            }));
+        });
+    }
+
+    fn now_secs() -> u64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0)
+    }
+
+    pub(crate) fn sanitize_source(file: &str, line: u32, column: u32) -> String {
+        let base = file.rsplit(['/', '\\']).next().unwrap_or("unknown");
+        let safe: String = base
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+            .take(80)
+            .collect();
+        let safe = if safe.is_empty() { "unknown".to_string() } else { safe };
+        format!("{safe}:{line}:{column}")
+    }
+
+    pub(crate) fn write_crash_record(dir: &Path, at: u64, source: &str) {
+        let _ = std::fs::create_dir_all(dir);
+        let body = format!("timestamp: {at}\nsource: {source}\nkind: panic\n");
+        let _ = std::fs::write(dir.join(LAST_CRASH_FILE), body);
+    }
+
     pub fn recent_errors() -> Vec<(String, String, u64)> {
         RECENT_ERRORS
             .lock()
@@ -186,6 +255,18 @@ pub mod diagnostics {
         let _ = writeln!(out, "recent errors: {}", errors.len());
         for (code, detail, at) in errors.iter().take(8) {
             let _ = writeln!(out, "- [{at}] {code}: {detail}");
+        }
+        if let Some(dir) = CRASH_DIR.get() {
+            if let Ok(raw) = std::fs::read_to_string(dir.join(LAST_CRASH_FILE)) {
+                let raw = raw.trim();
+                if !raw.is_empty() {
+                    let _ = writeln!(out, "last crash:");
+                    for line in raw.lines().take(6) {
+                        let short: String = line.chars().take(200).collect();
+                        let _ = writeln!(out, "- {short}");
+                    }
+                }
+            }
         }
         let _ = writeln!(out);
         let _ = writeln!(out, "No documents, licence codes or device identifiers are included.");
@@ -302,6 +383,37 @@ mod diagnostics_tests {
         assert_eq!(diagnostics::menu_label("de"), "Diagnosebericht exportieren…");
         assert_eq!(diagnostics::menu_label("xx"), "Export diagnostics…");
     }
+
+    #[test]
+    fn client_error_is_sanitized() {
+        diagnostics::clear_recent_errors();
+        diagnostics::record_client_error("UI/ERR", "bad /Users/secret/file.txt path");
+        let errs = diagnostics::recent_errors();
+        assert_eq!(errs.len(), 1);
+        assert_eq!(errs[0].0, "UIERR");
+        assert!(!errs[0].1.contains("/Users/"));
+        assert!(errs[0].1.contains("bad"));
+        diagnostics::clear_recent_errors();
+    }
+
+    #[test]
+    fn panic_location_keeps_only_basename() {
+        assert_eq!(diagnostics::sanitize_source("/Users/secret/app.rs", 12, 3), "app.rs:12:3");
+        assert_eq!(diagnostics::sanitize_source("C:\\secret\\app.rs", 5, 1), "app.rs:5:1");
+        assert_eq!(diagnostics::sanitize_source("", 1, 1), "unknown:1:1");
+    }
+
+    #[test]
+    fn crash_record_has_no_paths_or_payload() {
+        let dir = std::env::temp_dir().join(format!("rt-core-crash-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        diagnostics::write_crash_record(&dir, 123, "app.rs:1:2");
+        let raw = std::fs::read_to_string(dir.join("last-crash.txt")).expect("crash record");
+        assert!(raw.contains("source: app.rs:1:2"));
+        assert!(raw.contains("kind: panic"));
+        assert!(!raw.contains('/'));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 /// 在菜单点击里调用：把环境快照写到下载目录（取不到时退回应用数据目录）。
@@ -312,15 +424,28 @@ mod diagnostics_tests {
 macro_rules! export_diagnostics {
     ($app:expr, $name:expr) => {{
         use tauri::Manager as _;
+        use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
         let handle = tauri::AppHandle::clone(&$app);
         let version = handle.package_info().version.to_string();
         let dir = handle
             .path()
             .download_dir()
-            .or_else(|_| handle.path().app_data_dir());
-        if let Ok(dir) = dir {
-            let _ = $crate::diagnostics::write_report(&dir, $name, &version, tauri::VERSION);
-        }
+            .map(|d| (d, true))
+            .or_else(|_| handle.path().app_data_dir().map(|d| (d, false)));
+        let message = match dir {
+            Ok((dir, in_downloads)) => match $crate::diagnostics::write_report(&dir, $name, &version, tauri::VERSION) {
+                Ok(_) if in_downloads => "Diagnostics saved to Downloads. You can send it to hello@rocktier.com if you want help. It contains no file contents or paths.\n\n诊断报告已保存到「下载」文件夹，可自愿发送至 hello@rocktier.com（不含文件内容与路径）。",
+                Ok(_) => "Diagnostics saved to the app data folder. You can send it to hello@rocktier.com if you want help. It contains no file contents or paths.\n\n诊断报告已保存到应用数据文件夹，可自愿发送至 hello@rocktier.com（不含文件内容与路径）。",
+                Err(_) => "Could not save the diagnostics report.\n\n诊断报告保存失败。",
+            },
+            Err(_) => "Could not find a folder to save the diagnostics report.\n\n找不到保存诊断报告的文件夹。",
+        };
+        let _ = handle
+            .dialog()
+            .message(message)
+            .title("Rocktier Diagnostics")
+            .kind(MessageDialogKind::Info)
+            .show(|_| {});
     }};
 }
 

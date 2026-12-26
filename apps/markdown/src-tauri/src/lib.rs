@@ -687,7 +687,10 @@ fn save_document(path: String, content: String, bookmark: Option<String>) -> Res
     with_scope(&target, bookmark.as_deref(), |resolved| {
         write_with_fallback(resolved, &content, write_atomic)
     })
-    .map_err(|e| format!("{}: {}", target.display(), e))
+    .map_err(|e| {
+        rocktier_core::diagnostics::record_error("MD_SAVE_FAILED", "document save failed");
+        format!("{}: {}", target.display(), e)
+    })
 }
 
 /// 打开面板选中文件的读取（沙盒下需安全作用域，见 with_scoped）。
@@ -701,8 +704,10 @@ fn read_document(path: String, bookmark: Option<String>) -> Result<String, Strin
     })
     .map_err(|e| {
         if e.kind() == std::io::ErrorKind::NotFound {
+            rocktier_core::diagnostics::record_error("MD_READ_NOT_FOUND", "document not found");
             "NOT_FOUND".to_string()
         } else {
+            rocktier_core::diagnostics::record_error("MD_READ_FAILED", "document read failed");
             format!("{}: {}", target.display(), e)
         }
     })
@@ -1130,6 +1135,19 @@ fn save_paste_image(path: String, data: String) -> Result<(), String> {
     })
 }
 
+#[tauri::command]
+fn record_client_error(code: String, detail: String) {
+    rocktier_core::diagnostics::record_client_error(&code, &detail);
+}
+
+#[tauri::command]
+fn request_app_review() -> bool {
+    if crate::license::channel() != "mas" {
+        return false;
+    }
+    rocktier_storekit::request_review()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
@@ -1173,6 +1191,7 @@ pub fn run() {
             // 授权状态的落盘目录。取不到就留空，current_license() 会按"不拦截"处理
             // —— 宁可少拦一次，也不能因为一个目录取不到把用户锁在外面（与 PDF 范本同款）。
             if let Ok(dir) = app.path().app_data_dir() {
+                rocktier_core::diagnostics::install_panic_hook(dir.clone());
                 init_license_dir(dir);
             }
             // MAS：在窗口出现前同步预热内购授权缓存（几十毫秒；非 mas 构建是空操作），
@@ -1211,6 +1230,8 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            record_client_error,
+            request_app_review,
             force_close,
             print_doc,
             mark_ready,

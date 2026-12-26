@@ -1,5 +1,6 @@
 import { SvelteSet } from "svelte/reactivity";
 import { invoke } from "@tauri-apps/api/core";
+import { noteAhaMoment } from "./review";
 import { listen } from "@tauri-apps/api/event";
 import type { Scene } from "./scene";
 import { parseBlob } from "./scene";
@@ -309,6 +310,7 @@ export async function openFile(path: string, mode: "append" | "replace" = "appen
     }
     syncTabToApp();
     addRecent(path);
+    noteAhaMoment();
   } catch (e) {
     if (seq !== loadSeq) return; // 迟到者报错也不该打断更新的那一次
     // 已有别的标签时打开失败：保留当前图纸，别把整个工作区打回空态。

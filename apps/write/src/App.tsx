@@ -108,6 +108,13 @@ const newDocId = (): string =>
 // Generated once per app load so the boot document and initial activeId agree.
 const BOOT_DOC_ID = newDocId();
 
+let reviewRequested = false;
+function requestReviewOnce() {
+  if (reviewRequested) return;
+  reviewRequested = true;
+  invoke("request_app_review").catch(() => { reviewRequested = false; });
+}
+
 export default function App() {
   const { mode: themeMode, cycleTheme } = useTheme();
   const lang = useUiLang();
@@ -845,6 +852,7 @@ export default function App() {
         if (p.toLowerCase().endsWith(".docx")) {
           await invoke("export_docx", { markdown: content, outputPath: p });
           showToast(t("toast.docxExported"), "success");
+          requestReviewOnce();
           return;
         }
         await saveFileAs(applyEol(content, eol), p);

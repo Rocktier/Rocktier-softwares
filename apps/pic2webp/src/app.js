@@ -12,6 +12,19 @@ import { hideProgressUi, resetResultUi } from "./result-ui.js";
 import { initQuickLook } from "./quicklook.js";
 import { initCompare } from "./compare.js";
 
+function reportClientError(code, detail) {
+  invoke("record_client_error", { code, detail }).catch(() => {});
+}
+window.addEventListener("error", () => reportClientError("UI_ERROR", "unhandled script error"));
+window.addEventListener("unhandledrejection", () => reportClientError("UI_REJECTION", "unhandled promise rejection"));
+
+let reviewRequested = false;
+function requestReviewOnce() {
+  if (reviewRequested) return;
+  reviewRequested = true;
+  invoke("request_app_review").catch(() => { reviewRequested = false; });
+}
+
 // ─── State ──────────────────────────────────────────────────────────
 
 let files = [];
@@ -1703,6 +1716,7 @@ async function setupListeners() {
     finalizeFolderRows();
     renderFiles();
     updateStats(event.payload);
+    if (event.payload && event.payload.success_count > 0) requestReviewOnce();
     updateConvertBtn();
     // P1-5: Show retry-all button if there are failed files
     const retryAllBtn = document.getElementById("retry-all-btn");

@@ -139,6 +139,13 @@ function DropzoneGlyph() {
 /** 打包时写死，与 tag 同源 —— 不会出现系统里装着新版本而代码里写着旧版本的错位。 */
 const APP_VERSION = currentVersion();
 
+let reviewRequested = false;
+function requestReviewOnce() {
+  if (reviewRequested) return;
+  reviewRequested = true;
+  invoke("request_app_review").catch(() => { reviewRequested = false; });
+}
+
 export default function App() {
   const [lang, setLang] = useState<Lang>(() => {
     // 2026-11-18 起与 PDF 仓同构：每应用命名空间 rocktier.compressor.lang；
@@ -624,6 +631,9 @@ export default function App() {
       );
     }
     setStatus(msg);
+    if (ok > 0 && orig > comp && (orig - comp) * 100 >= orig * 50) {
+      requestReviewOnce();
+    }
     /* 总览只在「真跑过东西」时留下：取消到 0 个完成、或全都没待办的
        早退分支不会走到这里，所以不需要额外的空判。 */
     setRunSummary({

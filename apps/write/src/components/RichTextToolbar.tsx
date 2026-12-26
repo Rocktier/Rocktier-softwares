@@ -10,17 +10,18 @@
  * 所以这里既给按钮（点得着、可发现），也保留 Tiptap 的输入规则
  * （打 `**粗体**` 自动变粗）—— 熟手用后者，生手用前者，两条路都通。
  *
- * ## 为什么按钮常驻而不是浮动（BubbleMenu）
- * 浮动工具栏在网页正文里很好，但 Write 是**桌面应用的编辑面板**：屏幕窄、
- * 常分屏、窗口小。浮层会遮住正在写的字，且在窄面板里容易溢出到窗口外。
- * 宁可用固定一条、占掉一行高度。
+ * ## 为什么改成选区悬浮气泡（Bubble Menu，2026-12-26）
+ * 常驻一条会永久吃掉稿纸顶部一行高度；长文稿写作时纸面空间比按钮可发现性更贵。
+ * 现在只在富文本**存在非空选区**时出现，跟随选区定位并限位在视口内（沿用 SlashMenu
+ * 的 fixed + coordsAtPos 先例），空选区/失焦即隐藏；按钮的 mousedown preventDefault
+ * 保住选区，键盘与读屏语义保持不变。
  *
  * ## 无障碍
  * 每个按钮带 `aria-pressed`（反映当前选区的状态，不只是「点过」）与
  * `aria-label`；`title` 与 `aria-label` 同源（都走 i18n 键），避免出现
  * 「悬停显示英文、屏幕阅读器念中文」这种分裂。
  */
-import { memo, useEffect, useReducer, useState } from "react";
+import { memo, useEffect, useReducer, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { t } from "../i18n";
 
@@ -208,6 +209,48 @@ export const RichTextToolbar = memo(function RichTextToolbar({ editor }: Props) 
      按钮高亮停在第一次渲染的状态（暗病，本轮修复）。 */
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const [linkDlg, setLinkDlg] = useState<null | { mode: "add"; prev: string } | { mode: "remove" }>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
+
+  useEffect(() => {
+    if (!editor) { setPosition(null); return; }
+    const placement = () => {
+      const { selection } = editor.state;
+      if (selection.empty || !editor.isFocused) { setPosition(null); return; }
+      const view = editor.view as unknown as {
+        coordsAtPos?: (pos: number) => { left: number; right: number; top: number; bottom: number };
+      };
+      const start = view.coordsAtPos?.(selection.from);
+      const end = view.coordsAtPos?.(selection.to);
+      if (!start || !end) { setPosition(null); return; }
+      const barW = wrapRef.current?.offsetWidth || 420;
+      const barH = wrapRef.current?.offsetHeight || 38;
+      const margin = 8;
+      const center = (start.left + end.left) / 2;
+      const left = Math.min(Math.max(center - barW / 2, margin), Math.max(margin, window.innerWidth - margin - barW));
+      const above = Math.min(start.top, end.top) - barH - 10;
+      const top = above >= margin
+        ? above
+        : Math.min(Math.max(start.bottom, end.bottom) + 10, Math.max(margin, window.innerHeight - margin - barH));
+      setPosition((prev) => (prev && Math.abs(prev.left - left) < 0.5 && Math.abs(prev.top - top) < 0.5 ? prev : { left, top }));
+    };
+    const onTransaction = () => { bump(); placement(); };
+    editor.on("transaction", onTransaction);
+    editor.on("selectionUpdate", onTransaction);
+    editor.on("focus", placement);
+    editor.on("blur", placement);
+    window.addEventListener("resize", placement);
+    window.addEventListener("scroll", placement, true);
+    placement();
+    return () => {
+      editor.off("transaction", onTransaction);
+      editor.off("selectionUpdate", onTransaction);
+      editor.off("focus", placement);
+      editor.off("blur", placement);
+      window.removeEventListener("resize", placement);
+      window.removeEventListener("scroll", placement, true);
+    };
+  }, [editor]);
 
   const openLinkDialog = () => {
     if (!editor) return;
@@ -229,51 +272,46 @@ export const RichTextToolbar = memo(function RichTextToolbar({ editor }: Props) 
     const full = /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`;
     editor.chain().focus().setLink({ href: full }).run();
   };
-  useEffect(() => {
-    if (!editor) return;
-    const h = () => bump();
-    editor.on("transaction", h);
-    editor.on("selectionUpdate", h);
-    return () => {
-      editor.off("transaction", h);
-      editor.off("selectionUpdate", h);
-    };
-  }, [editor]);
-
-  // 编辑器未挂载时渲染空条：宁可短暂空白，也不要渲染一排点了没反应的按钮
-  if (!editor) return <div className="rt-toolbar" aria-hidden="true" />;
+  // 编辑器未挂载或没有非空选区时不占布局：气泡只在选中文字时出现。
+  if (!editor) return null;
 
   return (
     <>
       {/* role="toolbar" 的 aria-label 要说的是**这一整条**是什么，不是第一个按钮。
          早先图省事填了 t("rt.bold")，屏幕阅读器会念「加粗，工具栏」——
          语义反了。 */}
-      <div className="rt-toolbar" role="toolbar" aria-label={t("rt.toolbarLabel")}>
-        {/* 视图开关 2026-10-30 上移到稿纸区顶条 .deskbar（App 渲染，三个视图共用）；
-            这一条只保留格式动作。行首原为视图开关 + 分隔线。 */}
-        {ITEMS.map((item) => {
-          const label = t(item.labelKey);
-          const on = item.active ? item.active(editor) : false;
-          const off = item.disabled ? item.disabled(editor) : false;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className={`rt-btn${on ? " active" : ""}`}
-              // `onMouseDown` + preventDefault：否则按钮会抢走编辑器选区，
-              // 点了「加粗」之后光标丢失，无法继续输入 —— 这是格式条最常见的坑。
-              onMouseDown={(ev) => ev.preventDefault()}
-              onClick={() => (item.id === "link" ? openLinkDialog() : item.run?.(editor))}
-              disabled={off}
-              aria-pressed={item.active ? on : undefined}
-              aria-label={label}
-              title={label}
-            >
-              <Icon id={item.id} />
-            </button>
-          );
-        })}
-      </div>
+      {position ? (
+        <div
+          ref={wrapRef}
+          className="rt-toolbar"
+          role="toolbar"
+          aria-label={t("rt.toolbarLabel")}
+          style={{ left: position.left, top: position.top }}
+        >
+          {ITEMS.map((item) => {
+            const label = t(item.labelKey);
+            const on = item.active ? item.active(editor) : false;
+            const off = item.disabled ? item.disabled(editor) : false;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`rt-btn${on ? " active" : ""}`}
+                // `onMouseDown` + preventDefault：否则按钮会抢走编辑器选区，
+                // 点了「加粗」之后光标丢失，无法继续输入 —— 这是格式条最常见的坑。
+                onMouseDown={(ev) => ev.preventDefault()}
+                onClick={() => (item.id === "link" ? openLinkDialog() : item.run?.(editor))}
+                disabled={off}
+                aria-pressed={item.active ? on : undefined}
+                aria-label={label}
+                title={label}
+              >
+                <Icon id={item.id} />
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
       {linkDlg ? (
         <LinkDialog
           mode={linkDlg.mode}

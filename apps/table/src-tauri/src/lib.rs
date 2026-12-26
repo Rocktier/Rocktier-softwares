@@ -502,7 +502,11 @@ async fn open_file(
         },
     )
     .await
-    .map_err(|e| e.to_string())??;
+    .map_err(|e| e.to_string())?
+    .map_err(|e| {
+        rocktier_core::diagnostics::record_error("TABLE_OPEN_FAILED", "table open failed");
+        e
+    })?;
     let session = install_session(&app, state.inner(), job, Some(p), name, false, source, seed)?;
     Ok(open_result(&session))
 }
@@ -675,6 +679,10 @@ async fn export_table(
     })
     .await
     .map_err(|e| e.to_string())?
+    .map_err(|e| {
+        rocktier_core::diagnostics::record_error("TABLE_EXPORT_FAILED", "table export failed");
+        e
+    })
 }
 
 fn export_row_limit(session: &Session, scope: &str) -> Result<Option<u64>, String> {
@@ -996,6 +1004,19 @@ fn build_default_menu(app: tauri::AppHandle) -> Result<(), String> {
     build_menu(app, "en".to_string())
 }
 
+#[tauri::command]
+fn record_client_error(code: String, detail: String) {
+    rocktier_core::diagnostics::record_client_error(&code, &detail);
+}
+
+#[tauri::command]
+fn request_app_review() -> bool {
+    if crate::license::channel() != "mas" {
+        return false;
+    }
+    rocktier_storekit::request_review()
+}
+
 pub fn run() {
     let builder = tauri::Builder::default()
         // 菜单事件监听只注册一次（build_menu 会随语言反复重建菜单）。
@@ -1050,6 +1071,7 @@ pub fn run() {
                 cache_dir,
             });
             if let Ok(dir) = app.path().app_data_dir() {
+                rocktier_core::diagnostics::install_panic_hook(dir.clone());
                 init_license_dir(dir);
             }
             init_app_handle(handle.clone());
@@ -1058,6 +1080,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            record_client_error,
+            request_app_review,
             open_file,
             open_sample,
             reopen_session,
