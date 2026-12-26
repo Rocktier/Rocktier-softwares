@@ -597,8 +597,8 @@ body {
 }
 .info-tip {
   position: relative;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   flex: none;
   display: grid;
   place-items: center;
@@ -609,7 +609,7 @@ body {
   color: var(--text-muted);
   font-family: var(--font-serif, Georgia, serif);
   font-style: italic;
-  font-size: 9px;
+  font-size: var(--fs-xs);
   line-height: 1;
   cursor: help;
   transition: color var(--dur-hover) var(--ease),
