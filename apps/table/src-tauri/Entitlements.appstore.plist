@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Rocktier Table —— Mac App Store 沙箱 entitlements（只写能力，不写身份）。
+
+  身份三项（application-identifier / team-identifier / keychain-access-groups）
+  由 scripts/build-appstore.sh 从描述文件读出后合并注入。
+  network.client 是 Tauri WebView 加载自身资源所需的 loopback 通道；Table 业务层零出站请求。
+-->
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.app-sandbox</key>
+    <true/>
+    <key>com.apple.security.files.user-selected.read-write</key>
+    <true/>
+    <key>com.apple.security.network.client</key>
+    <true/>
+</dict>
+</plist>

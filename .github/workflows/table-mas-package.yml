@@ -1,0 +1,66 @@
+name: MAS Package (Mac App Store)
+
+# 只产「商店渠道的 .app」，签名与出 .pkg 在本机做（apps/table/scripts/build-appstore.sh sign）。
+# 私钥不出本机；CI 不需要证书 secrets。手动触发，不跟 tag 自动跑。
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: mas-package-table
+  cancel-in-progress: false
+
+jobs:
+  table-pack:
+    name: Build MAS-channel universal .app
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+          cache-dependency-path: apps/table/package-lock.json
+
+      - name: Setup npm mirror (China)
+        working-directory: apps/table
+        run: npm config set registry https://registry.npmmirror.com
+
+      - name: Setup Rust (universal targets)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/table/src-tauri
+          key: mas-universal
+
+      - name: Ensure Rust targets
+        run: |
+          rustup toolchain install 1.98.0 --profile minimal
+          for tc in 1.98.0 stable; do
+            rustup target add --toolchain "$tc" aarch64-apple-darwin x86_64-apple-darwin
+            echo "── $tc targets ──"
+            rustup target list --installed --toolchain "$tc"
+          done
+
+      - name: Install npm dependencies
+        working-directory: apps/table
+        run: npm ci
+
+      - name: Build MAS-channel .app
+        env:
+          BUILD_NUM: ${{ github.run_number }}
+        run: bash apps/table/scripts/build-appstore.sh pack --build-num $((BUILD_NUM + 100))
+
+      - name: Upload .app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: table-mas-app
+          path: apps/table/build/appstore/*.app.zip
+          if-no-files-found: error
+          retention-days: 14
