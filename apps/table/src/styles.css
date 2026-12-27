@@ -42,6 +42,8 @@
   --t-find-bg: rgba(28, 28, 32, 0.95);
   --t-toolbar-bg: rgba(18, 19, 23, 0.72);
   --t-drop-bg: rgba(0, 0, 0, 0.62);
+  --t-menu-bg: #1C1D22;
+  --t-menu-hover: rgba(255, 255, 255, 0.08);
 }
 
 [data-theme="light"] {
@@ -60,6 +62,8 @@
   --t-find-bg: rgba(255, 255, 255, 0.96);
   --t-toolbar-bg: rgba(250, 250, 252, 0.72);
   --t-drop-bg: rgba(255, 255, 255, 0.68);
+  --t-menu-bg: #FFFFFF;
+  --t-menu-hover: rgba(0, 0, 0, 0.05);
 }
 
 /* 原生 <select> 弹出层必须跟随主题配色：深色档文字是 --text-primary (#F5F5F7)，
@@ -226,7 +230,22 @@ body {
   white-space: nowrap;
 }
 
+.t-select-root {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+
+.t-select-wrap .t-select {
+  min-width: 110px;
+  max-width: 150px;
+}
+
 .t-select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   height: 28px;
   padding: 0 8px;
   border-radius: var(--radius-8);
@@ -235,9 +254,62 @@ body {
   color: var(--text-primary);
   font-family: inherit;
   font-size: 12px;
+  text-align: left;
   cursor: pointer;
-  max-width: 150px;
+  max-width: 100%;
   transition: border-color var(--dur-hover) var(--ease), background-color var(--dur-hover) var(--ease);
+}
+
+.t-select-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.t-select-caret {
+  flex: none;
+  font-size: var(--fs-xs);
+  color: var(--text-tertiary);
+}
+
+/* 自绘 listbox 弹层：不依赖 WebView2 原生 <option> HWND 配色，深浅两档都可读。 */
+.t-select-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: max(100%, 160px);
+  z-index: 30;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-8);
+  background: var(--t-menu-bg);
+  color: var(--text-primary);
+  box-shadow: 0 4px 16px var(--shadow);
+}
+
+.t-select-option {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: calc(var(--radius-8) - 4px);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.t-select-option-active {
+  background: var(--t-menu-hover);
+}
+
+.t-select-option-selected {
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .t-select:hover:not(:disabled) {
@@ -1354,6 +1426,10 @@ body {
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+}
+
+.export-filter-field .t-select-root {
+  width: 100%;
 }
 
 .export-filter-select,

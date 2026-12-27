@@ -2,6 +2,7 @@ import type { Lang } from "../i18n";
 import type { LicenseInfo, SessionInfo } from "../types";
 import { DELIMITERS, ENCODINGS, delimiterLabel, formatBytes, formatCount } from "../lib/table-utils";
 import { licenseState } from "../family-core";
+import { TSelect } from "./TSelect";
 
 interface ToolbarProps {
   lang: Lang;
@@ -37,37 +38,27 @@ export function Toolbar({
         <button type="button" className="t-btn" onClick={onOpen} disabled={busy}>
           {zh ? "打开…" : "Open…"}
         </button>
-        <label className="t-select-wrap">
+        <div className="t-select-wrap">
           <span className="t-select-label">{zh ? "编码" : "Encoding"}</span>
-          <select
-            className="t-select"
+          <TSelect
             value={encodingChoice}
             disabled={session.isSample || busy}
-            onChange={(e) => onEncodingChange(e.target.value)}
-          >
-            {ENCODINGS.map((enc) => (
-              <option key={enc.value} value={enc.value}>
-                {enc.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="t-select-wrap">
+            onChange={onEncodingChange}
+            options={ENCODINGS.map((enc) => ({ value: enc.value, label: enc.label }))}
+          />
+        </div>
+        <div className="t-select-wrap">
           <span className="t-select-label">{zh ? "分隔符" : "Delimiter"}</span>
-          <select
-            className="t-select"
+          <TSelect
             value={delimiterChoice}
             disabled={session.isSample || busy}
-            onChange={(e) => onDelimiterChange(e.target.value)}
-          >
-            <option value="auto">{zh ? "自动识别" : "Auto-detect"}</option>
-            {DELIMITERS.map((d) => (
-              <option key={d.value} value={d.value}>
-                {zh ? d.labelZh : d.label}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={onDelimiterChange}
+            options={[
+              { value: "auto", label: zh ? "自动识别" : "Auto-detect" },
+              ...DELIMITERS.map((d) => ({ value: d.value, label: zh ? d.labelZh : d.label })),
+            ]}
+          />
+        </div>
       </div>
       <div className="t-toolbar-group">
         <button

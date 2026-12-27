@@ -14,6 +14,7 @@ import type {
 import * as api from "../services/api";
 import { describeError } from "../lib/errors";
 import { canExportScope, defaultExportName, formatCount, xlsxVolumeCount } from "../lib/table-utils";
+import { TSelect } from "./TSelect";
 
 interface ExportDialogProps {
   lang: Lang;
@@ -270,37 +271,35 @@ export function ExportDialog({ lang, session, onClose, onExported, onNeedLicense
         <div className="export-section">
           <div className="export-section-title">{zh ? "按列筛选与去重" : "Filter & dedupe"}</div>
           <div className="export-filter-grid">
-            <label className="export-filter-field">
+            <div className="export-filter-field">
               <span className="t-select-label">{zh ? "筛选列" : "Filter column"}</span>
-              <select
-                className="t-select export-filter-select"
+              <TSelect
+                className="export-filter-select"
                 value={filterColumn}
                 disabled={busy}
-                onChange={(e) => setFilterColumn(Number(e.target.value))}
-              >
-                <option value={-1}>{zh ? "不筛选" : "No filter"}</option>
-                {columns.map((col) => (
-                  <option key={col.index} value={col.index}>
-                    {col.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+                onChange={(v) => setFilterColumn(Number(v))}
+                options={[
+                  { value: -1, label: zh ? "不筛选" : "No filter" },
+                  ...columns.map((col) => ({ value: col.index, label: col.name })),
+                ]}
+              />
+            </div>
             {filterColumn >= 0 && (
               <>
-                <label className="export-filter-field">
+                <div className="export-filter-field">
                   <span className="t-select-label">{zh ? "条件" : "Condition"}</span>
-                  <select
-                    className="t-select export-filter-select"
+                  <TSelect
+                    className="export-filter-select"
                     value={filterOp}
                     disabled={busy}
-                    onChange={(e) => setFilterOp(e.target.value as FilterOp)}
-                  >
-                    <option value="contains">{zh ? "包含" : "Contains"}</option>
-                    <option value="equals">{zh ? "等于" : "Equals"}</option>
-                    <option value="nonempty">{zh ? "非空" : "Non-empty"}</option>
-                  </select>
-                </label>
+                    onChange={(v) => setFilterOp(v as FilterOp)}
+                    options={[
+                      { value: "contains", label: zh ? "包含" : "Contains" },
+                      { value: "equals", label: zh ? "等于" : "Equals" },
+                      { value: "nonempty", label: zh ? "非空" : "Non-empty" },
+                    ]}
+                  />
+                </div>
                 {filterOp !== "nonempty" && (
                   <label className="export-filter-field">
                     <span className="t-select-label">{zh ? "值" : "Value"}</span>
@@ -316,22 +315,19 @@ export function ExportDialog({ lang, session, onClose, onExported, onNeedLicense
                 )}
               </>
             )}
-            <label className="export-filter-field">
+            <div className="export-filter-field">
               <span className="t-select-label">{zh ? "去重列" : "Dedupe column"}</span>
-              <select
-                className="t-select export-filter-select"
+              <TSelect
+                className="export-filter-select"
                 value={dedupeColumn}
                 disabled={busy}
-                onChange={(e) => setDedupeColumn(Number(e.target.value))}
-              >
-                <option value={-1}>{zh ? "不去重" : "No dedupe"}</option>
-                {columns.map((col) => (
-                  <option key={col.index} value={col.index}>
-                    {col.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+                onChange={(v) => setDedupeColumn(Number(v))}
+                options={[
+                  { value: -1, label: zh ? "不去重" : "No dedupe" },
+                  ...columns.map((col) => ({ value: col.index, label: col.name })),
+                ]}
+              />
+            </div>
           </div>
           <p className="export-note">
             {zh
@@ -420,18 +416,19 @@ export function ExportDialog({ lang, session, onClose, onExported, onNeedLicense
                             )}
                           </div>
                         </div>
-                        <select
-                          className="t-select export-column-select"
+                        <TSelect
+                          className="export-column-select"
                           value={value}
                           disabled={busy}
-                          onChange={(e) => setColumnOverride(col.index, e.target.value as ColumnType)}
-                          aria-label={zh ? `第 ${col.index + 1} 列导出类型` : `Export type for column ${col.index + 1}`}
-                        >
-                          <option value="auto">{zh ? "自动" : "Auto"}</option>
-                          <option value="text">{zh ? "文本" : "Text"}</option>
-                          <option value="number">{zh ? "数字" : "Number"}</option>
-                          <option value="date">{zh ? "日期" : "Date"}</option>
-                        </select>
+                          onChange={(v) => setColumnOverride(col.index, v as ColumnType)}
+                          ariaLabel={zh ? `第 ${col.index + 1} 列导出类型` : `Export type for column ${col.index + 1}`}
+                          options={[
+                            { value: "auto", label: zh ? "自动" : "Auto" },
+                            { value: "text", label: zh ? "文本" : "Text" },
+                            { value: "number", label: zh ? "数字" : "Number" },
+                            { value: "date", label: zh ? "日期" : "Date" },
+                          ]}
+                        />
                       </div>
                     );
                   })}

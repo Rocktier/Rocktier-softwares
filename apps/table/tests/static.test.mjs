@@ -304,3 +304,20 @@ test("B1 column profiler, clean export and desktop Sheet Rescue stay wired", asy
   assert.match(css, /\.t-profiler-value\s*\{[^}]*font-variant-numeric:\s*tabular-nums/);
   assert.doesNotMatch(css, /border-radius:\s*(?!calc\(var\()\s*\d/);
 });
+
+test("Table dropdowns use the self-drawn TSelect listbox for WebView2 dark popups", async () => {
+  const files = await sourceFiles("src", [".tsx"]);
+  for (const file of files) {
+    if (file.endsWith("TSelect.tsx")) continue;
+    const text = await read(file);
+    assert.doesNotMatch(text, /<select\b/, `${file} still uses a native <select>`);
+  }
+  const tselect = await read("src/components/TSelect.tsx");
+  assert.match(tselect, /role="listbox"/);
+  assert.match(tselect, /aria-expanded=\{open\}/);
+  assert.match(tselect, /t-select-option-selected/);
+  const css = await read("src/styles.css");
+  assert.match(css, /--t-menu-bg:\s*#1C1D22/);
+  assert.match(css, /--t-menu-bg:\s*#FFFFFF/);
+  assert.match(css, /\.t-select-list\s*\{[^}]*background:\s*var\(--t-menu-bg\)/);
+});
