@@ -2910,8 +2910,8 @@ pub fn rescue_sheet(src: &Path, dest: &Path) -> Result<RescueResult, String> {
     let bytes = fs::metadata(dest).map(|m| m.len()).unwrap_or(0);
     let sheet_rescue::Report {
         sheets,
-        locked,
-        images,
+        locked: locked as u64,
+        images: images as u64,
         converted,
         reasons,
         changes,

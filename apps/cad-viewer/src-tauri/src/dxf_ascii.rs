@@ -2250,10 +2250,16 @@ impl State {
             for (x, y) in &self.samples {
                 let xf = *x as f64;
                 let yf = *y as f64;
-                if xf >= bx0 && xf <= bx1 && yf >= by0 && yf <= by1 {
-                    if xf >= nx0 && xf <= nx1 && yf >= ny0 && yf <= ny1 {
-                        covered += 1;
-                    }
+                if xf >= bx0
+                    && xf <= bx1
+                    && yf >= by0
+                    && yf <= by1
+                    && xf >= nx0
+                    && xf <= nx1
+                    && yf >= ny0
+                    && yf <= ny1
+                {
+                    covered += 1;
                 }
             }
             if (covered as f64) < inside as f64 * 0.60 {

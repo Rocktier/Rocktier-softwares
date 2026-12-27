@@ -776,11 +776,13 @@ export default function App() {
       lastSavedContentRef.current = "";
       clearRecovery(UNTITLED_KEY);
       setDoc({ path: null, content: TRY_SAMPLE_DOCUMENT, modified: true });
-    } else if (!openInTab(
-      { path: null, content: TRY_SAMPLE_DOCUMENT, modified: true },
-      { eol: "\n", savedContent: "", savedPath: null },
-    )) {
-      return;
+    } else {
+      if (!openInTab(
+        { path: null, content: TRY_SAMPLE_DOCUMENT, modified: true },
+        { eol: "\n", savedContent: "", savedPath: null },
+      )) {
+        return;
+      }
     }
     if (viewRef.current === "editor") setView("split");
     showToast(t("toast.sampleLoaded"), "success");
