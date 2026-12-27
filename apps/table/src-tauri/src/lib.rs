@@ -184,6 +184,8 @@ struct Session {
     scan_cancel: AtomicBool,
     search_cancel: AtomicBool,
     search_gen: AtomicU64,
+    profile_cancel: AtomicBool,
+    profile_gen: AtomicU64,
     scanned_offset: AtomicU64,
 }
 
@@ -251,6 +253,14 @@ struct SearchResult {
     cancelled: bool,
     scanned_rows: u64,
     complete: bool,
+}
+
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ProfileProgress {
+    job: u64,
+    column: usize,
+    scanned_rows: u64,
 }
 
 fn delimiter_from_str(s: &str) -> Result<u8, String> {
@@ -393,6 +403,8 @@ fn install_session(
         scan_cancel: AtomicBool::new(false),
         search_cancel: AtomicBool::new(false),
         search_gen: AtomicU64::new(0),
+        profile_cancel: AtomicBool::new(false),
+        profile_gen: AtomicU64::new(0),
         scanned_offset: AtomicU64::new(resume_offset as u64),
     });
 
@@ -402,6 +414,8 @@ fn install_session(
             old.scan_cancel.store(true, Ordering::SeqCst);
             old.search_cancel.store(true, Ordering::SeqCst);
             old.search_gen.fetch_add(1, Ordering::SeqCst);
+            old.profile_cancel.store(true, Ordering::SeqCst);
+            old.profile_gen.fetch_add(1, Ordering::SeqCst);
         }
         *guard = Some(session.clone());
     }
@@ -637,6 +651,8 @@ async fn export_table(
     header: bool,
     formula_guard: bool,
     overrides: Vec<engine::ColumnOverride>,
+    filter: Option<engine::ColumnFilter>,
+    dedupe_column: Option<usize>,
 ) -> Result<engine::ExportResult, String> {
     let format = format.trim().to_ascii_lowercase();
     let out_delim = match format.as_str() {
@@ -652,9 +668,21 @@ async fn export_table(
         }
     }
     let row_limit = export_row_limit(&session, &scope)?;
+    let cleaned = filter.is_some() || dedupe_column.is_some();
     tauri::async_runtime::spawn_blocking(move || {
         let data = session.source.data();
         match out_delim {
+            Some(d) if cleaned => engine::export_clean_csv(
+                data,
+                session.source.delimiter,
+                &dest_path,
+                d,
+                header,
+                row_limit,
+                formula_guard,
+                filter.as_ref(),
+                dedupe_column,
+            ),
             Some(d) => engine::export_csv(
                 data,
                 session.source.delimiter,
@@ -663,6 +691,16 @@ async fn export_table(
                 header,
                 row_limit,
                 formula_guard,
+            ),
+            None if cleaned => engine::export_xlsx_clean(
+                data,
+                session.source.delimiter,
+                &dest_path,
+                header,
+                row_limit,
+                &overrides,
+                filter.as_ref(),
+                dedupe_column,
             ),
             None => engine::export_xlsx(
                 data,
@@ -764,6 +802,76 @@ fn cancel_search(state: tauri::State<'_, AppState>) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/* ── 列统计 / 桌面 Sheet Rescue ───────────────────────────────────── */
+
+#[tauri::command]
+async fn profile_column(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+    column: usize,
+) -> Result<engine::ColumnProfile, String> {
+    let session = current_session(state.inner())?;
+    let generation = session.profile_gen.fetch_add(1, Ordering::SeqCst) + 1;
+    session.profile_cancel.store(false, Ordering::SeqCst);
+    let s = session.clone();
+    let handle = app.clone();
+    let row_limit = if full_access() {
+        None
+    } else {
+        Some(engine::FREE_ROW_LIMIT)
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let last_emit = std::cell::Cell::new(Instant::now() - Duration::from_millis(200));
+        let is_cancelled = || {
+            s.profile_cancel.load(Ordering::Relaxed)
+                || s.profile_gen.load(Ordering::SeqCst) != generation
+        };
+        let on_progress = |rows: u64| {
+            if last_emit.get().elapsed() >= Duration::from_millis(150) {
+                last_emit.set(Instant::now());
+                let _ = handle.emit(
+                    "profile-progress",
+                    ProfileProgress {
+                        job: s.job,
+                        column,
+                        scanned_rows: rows,
+                    },
+                );
+            }
+        };
+        s.source
+            .profile_column(column, row_limit, &is_cancelled, &on_progress)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn cancel_profile(state: tauri::State<'_, AppState>) -> Result<(), String> {
+    if let Ok(guard) = state.session.lock() {
+        if let Some(session) = guard.as_ref() {
+            session.profile_cancel.store(true, Ordering::SeqCst);
+            session.profile_gen.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn rescue_sheet(src: String, dest: String) -> Result<engine::RescueResult, String> {
+    let src_path = PathBuf::from(&src);
+    let dest_path = PathBuf::from(&dest);
+    if same_path(&src_path, &dest_path) {
+        return Err("SAME_AS_SOURCE".to_string());
+    }
+    tauri::async_runtime::spawn_blocking(move || engine::rescue_sheet(&src_path, &dest_path))
+        .await
+        .map_err(|e| e.to_string())?
+        .inspect_err(|_| {
+            rocktier_core::diagnostics::record_error("TABLE_RESCUE_FAILED", "sheet rescue failed")
+        })
 }
 
 /* ── 外部链接与菜单 ───────────────────────────────────────────────── */
@@ -1081,6 +1189,9 @@ pub fn run() {
             plan_xlsx_export,
             find_cells,
             cancel_search,
+            profile_column,
+            cancel_profile,
+            rescue_sheet,
             license_status,
             store_receipt,
             clear_receipt,

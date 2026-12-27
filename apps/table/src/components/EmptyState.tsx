@@ -34,7 +34,11 @@ export function EmptyState({ lang, busy, onOpen, onSample }: EmptyStateProps) {
             {zh ? "试用样例（100,000 行）" : "Try Sample (100,000 rows)"}
           </button>
         </div>
-        <p className="t-empty-hint">{zh ? "也可以把文件拖进窗口" : "Or drag and drop a file into this window"}</p>
+        <p className="t-empty-hint">
+          {zh
+            ? "也可以把 CSV / TSV 拖进窗口；.xlsx / .xls 拖入即调用本地 Sheet Rescue 修复"
+            : "Or drag and drop a CSV / TSV; drop .xlsx / .xls to run local Sheet Rescue"}
+        </p>
       </div>
     </div>
   );

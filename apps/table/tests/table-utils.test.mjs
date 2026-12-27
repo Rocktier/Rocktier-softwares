@@ -1,18 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  applyColumnFilter,
   buildTsv,
   canExportScope,
   clamp,
+  cleanRows,
   columnInitialWidth,
+  dedupeRowsByColumn,
   defaultExportName,
+  defaultRescueName,
   delimiterLabel,
   formatBytes,
   formatCount,
+  formatProfileNumber,
   guardFormulaFields,
   gutterWidth,
   initialColumnWidths,
   isCellSelected,
+  isSpreadsheetPath,
+  matchesFilterValue,
   needsFormulaGuard,
   normalizeSelection,
   XLSX_MAX_DATA_ROWS,
@@ -165,8 +172,59 @@ test("describeError maps backend error codes in both languages", () => {
   assert.match(describeError("TOO_MANY_COLUMNS", "zh"), /16,384/);
   assert.match(describeError("XLSX_WRITE_ERROR: disk full", "en"), /disk full/);
   assert.match(describeError("XLSX_VERIFY_FAILED: mismatch", "zh"), /校验/);
+  assert.match(describeError("NOT_XLSX", "en"), /Excel/);
+  assert.match(describeError("NO_WORKSHEET", "zh"), /工作表/);
+  assert.match(describeError("MALFORMED: bad zip", "en"), /damaged/i);
   assert.equal(describeError("weird thing", "en"), "weird thing");
   assert.equal(describeError("", "en"), "Something went wrong.");
   assert.equal(describeError("", "zh"), "操作失败。");
   assert.match(describeError(new Error("DECODE_ERROR"), "en"), /decode/i);
+});
+
+test("profile number formatting uses tabular-friendly decimals", () => {
+  assert.equal(formatProfileNumber(0), "0");
+  assert.equal(formatProfileNumber(1234567), "1,234,567");
+  assert.equal(formatProfileNumber(12.5), "12.5");
+  assert.equal(formatProfileNumber(-3.25), "-3.25");
+  assert.equal(formatProfileNumber(1234.5), "1,234.5");
+  assert.equal(formatProfileNumber(1 / 3), "0.3333");
+  assert.equal(formatProfileNumber(Number.NaN), "—");
+});
+
+test("filter predicates match engine semantics", () => {
+  assert.equal(matchesFilterValue("Paid", "equals", "paid"), true);
+  assert.equal(matchesFilterValue("Paid", "equals", "Pa"), false);
+  assert.equal(matchesFilterValue("Paid", "contains", "AI"), true);
+  assert.equal(matchesFilterValue("", "contains", ""), true);
+  assert.equal(matchesFilterValue("", "nonempty", ""), false);
+  assert.equal(matchesFilterValue("x", "nonempty", ""), true);
+  assert.equal(matchesFilterValue(undefined, "nonempty", ""), false);
+});
+
+test("filter and dedupe keep the first matching row per dedupe column", () => {
+  const rows = [
+    ["Alice", "Paid", "10"],
+    ["Bob", "paid", "20"],
+    ["Cara", "Unpaid", "30"],
+    ["Alice", "Paid", "40"],
+    ["", "Paid", "50"],
+  ];
+  const filtered = applyColumnFilter(rows, { column: 1, op: "equals", value: "PAID" });
+  assert.deepEqual(filtered.map((r) => r[0]), ["Alice", "Bob", "Alice", ""]);
+  const deduped = dedupeRowsByColumn(filtered, 0);
+  assert.deepEqual(deduped.map((r) => r[0]), ["Alice", "Bob", ""]);
+  assert.deepEqual(deduped[0], ["Alice", "Paid", "10"]);
+  const cleaned = cleanRows(rows, { column: 0, op: "nonempty", value: "" }, 0);
+  assert.deepEqual(cleaned.map((r) => r[0]), ["Alice", "Bob", "Cara"]);
+  assert.deepEqual(cleanRows(rows, null, null), rows);
+});
+
+test("spreadsheet rescue helpers detect extensions and default output names", () => {
+  assert.equal(isSpreadsheetPath("report.xlsx"), true);
+  assert.equal(isSpreadsheetPath("C:\\data\\OLD.XLS"), true);
+  assert.equal(isSpreadsheetPath("report.xlsx?download=1"), true);
+  assert.equal(isSpreadsheetPath("orders.csv"), false);
+  assert.equal(isSpreadsheetPath("xls"), false);
+  assert.equal(defaultRescueName("C:\\data\\orders.xlsx"), "orders-rescued.xlsx");
+  assert.equal(defaultRescueName(""), "sheet-rescued.xlsx");
 });

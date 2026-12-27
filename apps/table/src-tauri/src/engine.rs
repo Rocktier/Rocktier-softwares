@@ -4,6 +4,7 @@
 //! 刻意不依赖 Tauri：便于 `cargo test` 直接覆盖，也便于未来复用到其他入口。
 //! 所有导出与读取都按字节切片进行，不把整张表读进内存。
 
+use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -150,6 +151,37 @@ impl Source {
             start_columns,
             start_warnings,
             max_bytes,
+        ))
+    }
+
+    /// 列统计入口：macOS 有已准备好的文件路径时走 4MB 分块 `File::read` 流式扫描，
+    /// 避免把 1GB mmap 全片计入 RSS；其他平台直接切片扫描。
+    pub fn profile_column(
+        &self,
+        column: usize,
+        row_limit: Option<u64>,
+        is_cancelled: &dyn Fn() -> bool,
+        on_progress: &dyn Fn(u64),
+    ) -> Result<ColumnProfile, String> {
+        #[cfg(target_os = "macos")]
+        if let Some(path) = self.scan_path.as_deref() {
+            return profile_column_streaming(
+                path,
+                self.skip,
+                self.delimiter,
+                column,
+                row_limit,
+                is_cancelled,
+                on_progress,
+            );
+        }
+        Ok(crate::engine::profile_column_bytes(
+            self.data(),
+            self.delimiter,
+            column,
+            row_limit,
+            is_cancelled,
+            on_progress,
         ))
     }
 }
@@ -1225,6 +1257,383 @@ pub fn find_cells(
     outcome
 }
 
+// ── 列统计（Column Profiler） ───────────────────────────────────────
+
+/// 唯一值精确统计上限：超过后停止把新值塞进哈希集合并标记 `uniqueCapped`，
+/// 避免百万行大表把每个单元格都搬进内存推高 RSS。
+pub const PROFILE_UNIQUE_CAP: usize = 200_000;
+
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ColumnProfile {
+    pub column: usize,
+    pub total_rows: u64,
+    pub non_empty: u64,
+    pub empty: u64,
+    pub unique: u64,
+    pub unique_capped: bool,
+    pub numeric: bool,
+    pub numeric_count: u64,
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+    pub sum: f64,
+    pub avg: f64,
+    pub cancelled: bool,
+    pub complete: bool,
+}
+
+struct ProfileAccumulator {
+    column: usize,
+    total_rows: u64,
+    non_empty: u64,
+    empty: u64,
+    unique: u64,
+    unique_capped: bool,
+    seen: HashSet<String>,
+    all_numeric: bool,
+    numeric_count: u64,
+    min: Option<f64>,
+    max: Option<f64>,
+    sum: f64,
+}
+
+impl ProfileAccumulator {
+    fn new(column: usize) -> Self {
+        ProfileAccumulator {
+            column,
+            total_rows: 0,
+            non_empty: 0,
+            empty: 0,
+            unique: 0,
+            unique_capped: false,
+            seen: HashSet::new(),
+            all_numeric: true,
+            numeric_count: 0,
+            min: None,
+            max: None,
+            sum: 0.0,
+        }
+    }
+
+    fn add_value(&mut self, value: &str) {
+        self.total_rows += 1;
+        if value.is_empty() {
+            self.empty += 1;
+            return;
+        }
+        self.non_empty += 1;
+        if !self.unique_capped && !self.seen.contains(value) {
+            if self.seen.len() >= PROFILE_UNIQUE_CAP {
+                self.unique_capped = true;
+                self.seen.clear();
+                self.seen.shrink_to_fit();
+            } else {
+                self.seen.insert(value.to_string());
+                self.unique += 1;
+            }
+        }
+        let trimmed = value.trim();
+        if let Some(number) = parse_plain_number(trimmed) {
+            self.numeric_count += 1;
+            self.min = Some(match self.min {
+                Some(current) => current.min(number),
+                None => number,
+            });
+            self.max = Some(match self.max {
+                Some(current) => current.max(number),
+                None => number,
+            });
+            self.sum += number;
+        } else {
+            self.all_numeric = false;
+        }
+    }
+
+    fn add_record(&mut self, record: &[String]) {
+        match record.get(self.column) {
+            Some(value) => self.add_value(value),
+            None => self.add_value(""),
+        }
+    }
+
+    fn finish(self, cancelled: bool, complete: bool) -> ColumnProfile {
+        let numeric = self.numeric_count > 0 && self.all_numeric;
+        let avg = if self.numeric_count > 0 {
+            self.sum / self.numeric_count as f64
+        } else {
+            0.0
+        };
+        ColumnProfile {
+            column: self.column,
+            total_rows: self.total_rows,
+            non_empty: self.non_empty,
+            empty: self.empty,
+            unique: self.unique,
+            unique_capped: self.unique_capped,
+            numeric,
+            numeric_count: self.numeric_count,
+            min: if numeric { self.min } else { None },
+            max: if numeric { self.max } else { None },
+            sum: if numeric { self.sum } else { 0.0 },
+            avg: if numeric { avg } else { 0.0 },
+            cancelled,
+            complete,
+        }
+    }
+}
+
+/// 对内存切片做流式列统计：不把行收集到 Vec，只维护累计值与有上限的唯一值集合。
+/// `is_cancelled` 每 1024 行检查一次；`on_progress` 每 65536 行回报已扫行数。
+pub fn profile_column_bytes(
+    data: &[u8],
+    delimiter: u8,
+    column: usize,
+    row_limit: Option<u64>,
+    is_cancelled: &dyn Fn() -> bool,
+    on_progress: &dyn Fn(u64),
+) -> ColumnProfile {
+    let Some((_header, data_offset)) = parse_record(data, 0, delimiter) else {
+        return ProfileAccumulator::new(column).finish(false, true);
+    };
+    let mut acc = ProfileAccumulator::new(column);
+    let mut offset = data_offset;
+    loop {
+        if let Some(cap) = row_limit {
+            if acc.total_rows >= cap {
+                break;
+            }
+        }
+        if offset >= data.len() {
+            break;
+        }
+        if (acc.total_rows & 1023) == 0 && is_cancelled() {
+            return acc.finish(true, false);
+        }
+        let Some((record, next)) = parse_record(data, offset, delimiter) else {
+            break;
+        };
+        if next <= offset {
+            break;
+        }
+        offset = next;
+        if is_blank_record(&record) {
+            continue;
+        }
+        acc.add_record(&record);
+        if acc.total_rows % 65_536 == 0 {
+            on_progress(acc.total_rows);
+        }
+    }
+    let complete = offset >= data.len();
+    acc.finish(false, complete)
+}
+
+#[cfg(target_os = "macos")]
+struct StreamingProfile {
+    column: usize,
+    header_done: bool,
+    fields: usize,
+    field_len: usize,
+    field: Vec<u8>,
+    captured: Option<String>,
+    in_quotes: bool,
+    at_field_start: bool,
+}
+
+#[cfg(target_os = "macos")]
+impl StreamingProfile {
+    fn new(column: usize) -> Self {
+        StreamingProfile {
+            column,
+            header_done: false,
+            fields: 1,
+            field_len: 0,
+            field: Vec::new(),
+            captured: None,
+            in_quotes: false,
+            at_field_start: true,
+        }
+    }
+
+    fn collecting(&self) -> bool {
+        self.fields - 1 == self.column
+    }
+
+    fn push_byte(&mut self, b: u8) {
+        if self.collecting() {
+            self.field.push(b);
+        }
+        self.field_len += 1;
+    }
+
+    fn end_field(&mut self) {
+        if self.collecting() {
+            self.captured = Some(String::from_utf8_lossy(&self.field).into_owned());
+            self.field.clear();
+        }
+    }
+
+    /// 结束一条记录；返回是否真的给统计器加了一行（非表头、非空行）。
+    fn end_record(&mut self, acc: &mut ProfileAccumulator) -> bool {
+        if self.collecting() && self.captured.is_none() {
+            self.captured = Some(String::from_utf8_lossy(&self.field).into_owned());
+        }
+        let blank = self.fields == 1 && self.field_len == 0;
+        let mut added = false;
+        if !self.header_done {
+            self.header_done = true;
+        } else if !blank {
+            let value = self.captured.take().unwrap_or_default();
+            acc.add_value(&value);
+            added = true;
+        }
+        self.fields = 1;
+        self.field_len = 0;
+        self.field.clear();
+        self.captured = None;
+        self.in_quotes = false;
+        self.at_field_start = true;
+        added
+    }
+}
+
+/// macOS 流式列统计：4MB 分块 `File::read` + 增量 RFC 4180 字段状态机，
+/// 与 `scan_chunk_streaming` 同为「大文件不驻留整片 mmap」的路径。
+#[cfg(target_os = "macos")]
+#[allow(clippy::too_many_arguments)]
+fn profile_column_streaming(
+    path: &Path,
+    base_skip: usize,
+    delimiter: u8,
+    column: usize,
+    row_limit: Option<u64>,
+    is_cancelled: &dyn Fn() -> bool,
+    on_progress: &dyn Fn(u64),
+) -> Result<ColumnProfile, String> {
+    use std::io::{Read, Seek, SeekFrom};
+
+    let mut file = File::open(path).map_err(|e| format!("IO_ERROR: {e}"))?;
+    file.seek(SeekFrom::Start(base_skip as u64))
+        .map_err(|e| format!("IO_ERROR: {e}"))?;
+    let mut buf = vec![0u8; SCAN_CHUNK_BYTES];
+    let mut acc = ProfileAccumulator::new(column);
+    let mut state = StreamingProfile::new(column);
+    let mut pending_quote = false;
+    let mut skip_lf = false;
+    let mut stopped = false;
+    let mut cancelled = false;
+    let mut reached_eof = false;
+
+    'outer: loop {
+        let n = file.read(&mut buf).map_err(|e| format!("IO_ERROR: {e}"))?;
+        if n == 0 {
+            reached_eof = true;
+            if state.field_len > 0
+                || state.fields > 1
+                || !state.field.is_empty()
+                || state.captured.is_some()
+            {
+                let added = state.end_record(&mut acc);
+                if added && acc.total_rows % 65_536 == 0 {
+                    on_progress(acc.total_rows);
+                }
+            }
+            break 'outer;
+        }
+        let mut i = 0usize;
+        while i < n {
+            if skip_lf {
+                skip_lf = false;
+                if buf[i] == b'\n' {
+                    i += 1;
+                    continue;
+                }
+            }
+            if pending_quote {
+                pending_quote = false;
+                if buf[i] == b'"' {
+                    state.push_byte(b'"');
+                    i += 1;
+                    continue;
+                }
+                state.in_quotes = false;
+            }
+            let b = buf[i];
+            if state.in_quotes {
+                if b == b'"' {
+                    if i + 1 < n {
+                        if buf[i + 1] == b'"' {
+                            state.push_byte(b'"');
+                            i += 2;
+                            continue;
+                        }
+                        state.in_quotes = false;
+                        i += 1;
+                        continue;
+                    }
+                    pending_quote = true;
+                    i += 1;
+                    continue;
+                }
+                state.push_byte(b);
+                i += 1;
+                continue;
+            }
+            if state.at_field_start && b == b'"' {
+                state.in_quotes = true;
+                state.at_field_start = false;
+                i += 1;
+                continue;
+            }
+            if b == delimiter {
+                state.end_field();
+                state.fields += 1;
+                state.field_len = 0;
+                state.at_field_start = true;
+                i += 1;
+                continue;
+            }
+            if b == b'\r' || b == b'\n' {
+                let added = state.end_record(&mut acc);
+                if added {
+                    if acc.total_rows % 65_536 == 0 {
+                        on_progress(acc.total_rows);
+                    }
+                    if (acc.total_rows & 1023) == 0 && is_cancelled() {
+                        cancelled = true;
+                        stopped = true;
+                    }
+                    if let Some(cap) = row_limit {
+                        if acc.total_rows >= cap {
+                            stopped = true;
+                        }
+                    }
+                }
+                if b == b'\r' {
+                    i += 1;
+                    if i < n && buf[i] == b'\n' {
+                        i += 1;
+                    } else if i >= n {
+                        skip_lf = true;
+                    }
+                } else {
+                    i += 1;
+                }
+                if stopped {
+                    break 'outer;
+                }
+                continue;
+            }
+            state.push_byte(b);
+            state.at_field_start = false;
+            i += 1;
+        }
+    }
+
+    let complete = reached_eof && !stopped && !cancelled;
+    Ok(acc.finish(cancelled, complete))
+}
+
 // ── 导出 ────────────────────────────────────────────────────────────
 
 #[derive(Clone, Debug, serde::Serialize)]
@@ -1235,6 +1644,148 @@ pub struct ExportResult {
     pub bytes: u64,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FilterOp {
+    Contains,
+    Equals,
+    NonEmpty,
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ColumnFilter {
+    pub column: usize,
+    pub op: FilterOp,
+    #[serde(default)]
+    pub value: String,
+}
+
+fn filter_matches_field(value: &str, filter: &ColumnFilter, needle_lower: &str) -> bool {
+    match filter.op {
+        FilterOp::NonEmpty => !value.is_empty(),
+        FilterOp::Contains => {
+            if filter.value.is_empty() {
+                return true;
+            }
+            if value.is_ascii() && needle_lower.is_ascii() {
+                value.to_ascii_lowercase().contains(needle_lower)
+            } else {
+                value.to_lowercase().contains(needle_lower)
+            }
+        }
+        FilterOp::Equals => {
+            if value.is_ascii() && filter.value.is_ascii() {
+                value.eq_ignore_ascii_case(&filter.value)
+            } else {
+                value.to_lowercase() == filter.value.to_lowercase()
+            }
+        }
+    }
+}
+
+/// 单行是否命中列筛选条件（contains / equals 大小写不敏感，nonempty 判非空）。
+pub fn row_matches_filter(record: &[String], filter: &ColumnFilter) -> bool {
+    let needle_lower = filter.value.to_lowercase();
+    let value = record.get(filter.column).map(String::as_str).unwrap_or("");
+    filter_matches_field(value, filter, &needle_lower)
+}
+
+fn row_matches_filter_cached(record: &[String], filter: &ColumnFilter, needle_lower: &str) -> bool {
+    let value = record.get(filter.column).map(String::as_str).unwrap_or("");
+    filter_matches_field(value, filter, needle_lower)
+}
+
+/// 清洗导出的流式行迭代器：按筛选条件与去重列（保留首次出现）逐条产出，
+/// 不把整张源表读进内存。
+struct CleanRows<'a> {
+    data: &'a [u8],
+    delimiter: u8,
+    offset: usize,
+    filter: Option<&'a ColumnFilter>,
+    needle_lower: String,
+    dedupe_column: Option<usize>,
+    seen: HashSet<String>,
+    emitted: u64,
+    row_limit: Option<u64>,
+    done: bool,
+}
+
+impl<'a> CleanRows<'a> {
+    fn new(
+        data: &'a [u8],
+        delimiter: u8,
+        filter: Option<&'a ColumnFilter>,
+        dedupe_column: Option<usize>,
+        row_limit: Option<u64>,
+    ) -> Result<Self, String> {
+        if data.is_empty() {
+            return Err("EMPTY_FILE".to_string());
+        }
+        let (_header, data_offset) =
+            parse_record(data, 0, delimiter).ok_or_else(|| "EMPTY_FILE".to_string())?;
+        Ok(CleanRows {
+            data,
+            delimiter,
+            offset: data_offset,
+            filter,
+            needle_lower: filter.map(|f| f.value.to_lowercase()).unwrap_or_default(),
+            dedupe_column,
+            seen: HashSet::new(),
+            emitted: 0,
+            row_limit,
+            done: false,
+        })
+    }
+}
+
+impl Iterator for CleanRows<'_> {
+    type Item = Vec<String>;
+
+    fn next(&mut self) -> Option<Vec<String>> {
+        if self.done {
+            return None;
+        }
+        loop {
+            if let Some(limit) = self.row_limit {
+                if self.emitted >= limit {
+                    self.done = true;
+                    return None;
+                }
+            }
+            if self.offset >= self.data.len() {
+                self.done = true;
+                return None;
+            }
+            let Some((record, next)) = parse_record(self.data, self.offset, self.delimiter) else {
+                self.done = true;
+                return None;
+            };
+            if next <= self.offset {
+                self.done = true;
+                return None;
+            }
+            self.offset = next;
+            if is_blank_record(&record) {
+                continue;
+            }
+            if let Some(filter) = self.filter {
+                if !row_matches_filter_cached(&record, filter, &self.needle_lower) {
+                    continue;
+                }
+            }
+            if let Some(column) = self.dedupe_column {
+                let key = record.get(column).cloned().unwrap_or_default();
+                if !self.seen.insert(key) {
+                    continue;
+                }
+            }
+            self.emitted += 1;
+            return Some(record);
+        }
+    }
 }
 
 pub fn needs_formula_guard(value: &str) -> bool {
@@ -1330,6 +1881,73 @@ pub fn export_csv(
             if is_blank_record(&record) {
                 continue;
             }
+            write_csv_row(&mut writer, &record, out_delimiter, formula_guard)
+                .map_err(|e| format!("IO_ERROR: {e}"))?;
+            rows += 1;
+        }
+        writer.flush().map_err(|e| format!("IO_ERROR: {e}"))?;
+        Ok(rows)
+    })();
+
+    let rows = match write_result {
+        Ok(rows) => rows,
+        Err(e) => {
+            let _ = fs::remove_file(&tmp_path);
+            return Err(e);
+        }
+    };
+    if let Err(e) = fs::rename(&tmp_path, dest) {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(format!("IO_ERROR: {e}"));
+    }
+    let bytes = fs::metadata(dest).map(|m| m.len()).unwrap_or(0);
+    Ok(ExportResult {
+        path: dest.to_string_lossy().into_owned(),
+        rows,
+        bytes,
+        files: Vec::new(),
+    })
+}
+
+/// 按列条件筛选 + 按列去重后导出 CSV/TSV：沿用原子临时文件替换与公式加固；
+/// `row_limit = Some(10_000)` 限制的是**清洗后产出**的前 10,000 行（免费预览）。
+#[allow(clippy::too_many_arguments)]
+pub fn export_clean_csv(
+    data: &[u8],
+    in_delimiter: u8,
+    dest: &Path,
+    out_delimiter: u8,
+    include_header: bool,
+    row_limit: Option<u64>,
+    formula_guard: bool,
+    filter: Option<&ColumnFilter>,
+    dedupe_column: Option<usize>,
+) -> Result<ExportResult, String> {
+    if data.is_empty() {
+        return Err("EMPTY_FILE".to_string());
+    }
+    let (header, _data_offset) =
+        parse_record(data, 0, in_delimiter).ok_or_else(|| "EMPTY_FILE".to_string())?;
+    let parent = dest
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let file_name = dest
+        .file_name()
+        .ok_or_else(|| "INVALID_DEST".to_string())?
+        .to_string_lossy()
+        .into_owned();
+    let tmp_path = parent.join(format!(".{file_name}.rocktier-tmp-{}", std::process::id()));
+
+    let write_result = (|| -> Result<u64, String> {
+        let file = File::create(&tmp_path).map_err(|e| format!("IO_ERROR: {e}"))?;
+        let mut writer = BufWriter::new(file);
+        if include_header {
+            write_csv_row(&mut writer, &header, out_delimiter, formula_guard)
+                .map_err(|e| format!("IO_ERROR: {e}"))?;
+        }
+        let mut rows = 0u64;
+        for record in CleanRows::new(data, in_delimiter, filter, dedupe_column, row_limit)? {
             write_csv_row(&mut writer, &record, out_delimiter, formula_guard)
                 .map_err(|e| format!("IO_ERROR: {e}"))?;
             rows += 1;
@@ -1498,6 +2116,65 @@ fn parse_override_date(value: &str) -> Option<(ExcelDateTime, bool)> {
     ExcelDateTime::parse_from_str(text).ok().map(|dt| (dt, has_time))
 }
 
+fn accumulate_xlsx_stats(stats: &mut Vec<ColumnStats>, columns: &mut usize, record: &[String]) {
+    if record.len() > *columns {
+        *columns = record.len();
+        stats.resize_with(*columns, ColumnStats::new);
+    }
+    for (col, value) in record.iter().enumerate() {
+        let stat = &mut stats[col];
+        if value.is_empty() {
+            continue;
+        }
+        if stat.samples.len() < 3 {
+            stat.samples.push(value.clone());
+        }
+        if has_precision_risk(value) {
+            stat.precision_risk = true;
+        }
+        if let Some(reason) = protection_reason(value) {
+            stat.auto_locked = true;
+            stat.add_reason(reason);
+        }
+        if parse_plain_number(value).is_some() {
+            stat.numeric_cells += 1;
+        } else {
+            stat.text_cells += 1;
+        }
+    }
+}
+
+fn build_xlsx_layout(
+    raw_header: Vec<String>,
+    columns: usize,
+    stats: Vec<ColumnStats>,
+    rows: u64,
+    data_offset: usize,
+    overrides: &[ColumnOverride],
+) -> Result<XlsxLayout, String> {
+    if columns > XLSX_MAX_COLUMNS {
+        return Err("TOO_MANY_COLUMNS".to_string());
+    }
+    let mut header = raw_header;
+    header.resize(columns, String::new());
+    let modes: Vec<ColumnType> = stats
+        .iter()
+        .enumerate()
+        .map(|(col, stat)| match override_kind(overrides, col) {
+            ColumnType::Auto if stat.auto_locked => ColumnType::Text,
+            other => other,
+        })
+        .collect();
+    Ok(XlsxLayout {
+        header,
+        columns,
+        modes,
+        stats,
+        rows,
+        data_offset,
+    })
+}
+
 fn scan_xlsx_layout(
     data: &[u8],
     in_delimiter: u8,
@@ -1534,54 +2211,33 @@ fn scan_xlsx_layout(
         if is_blank_record(&record) {
             continue;
         }
-        if record.len() > columns {
-            columns = record.len();
-            stats.resize_with(columns, ColumnStats::new);
-        }
-        for (col, value) in record.iter().enumerate() {
-            let stat = &mut stats[col];
-            if value.is_empty() {
-                continue;
-            }
-            if stat.samples.len() < 3 {
-                stat.samples.push(value.clone());
-            }
-            if has_precision_risk(value) {
-                stat.precision_risk = true;
-            }
-            if let Some(reason) = protection_reason(value) {
-                stat.auto_locked = true;
-                stat.add_reason(reason);
-            }
-            if parse_plain_number(value).is_some() {
-                stat.numeric_cells += 1;
-            } else {
-                stat.text_cells += 1;
-            }
-        }
+        accumulate_xlsx_stats(&mut stats, &mut columns, &record);
         rows += 1;
     }
-    if columns > XLSX_MAX_COLUMNS {
-        return Err("TOO_MANY_COLUMNS".to_string());
+    build_xlsx_layout(raw_header, columns, stats, rows, data_offset, overrides)
+}
+
+fn scan_xlsx_layout_clean(
+    data: &[u8],
+    in_delimiter: u8,
+    row_limit: Option<u64>,
+    overrides: &[ColumnOverride],
+    filter: Option<&ColumnFilter>,
+    dedupe_column: Option<usize>,
+) -> Result<XlsxLayout, String> {
+    if data.is_empty() {
+        return Err("EMPTY_FILE".to_string());
     }
-    let mut header = raw_header;
-    header.resize(columns, String::new());
-    let modes: Vec<ColumnType> = stats
-        .iter()
-        .enumerate()
-        .map(|(col, stat)| match override_kind(overrides, col) {
-            ColumnType::Auto if stat.auto_locked => ColumnType::Text,
-            other => other,
-        })
-        .collect();
-    Ok(XlsxLayout {
-        header,
-        columns,
-        modes,
-        stats,
-        rows,
-        data_offset,
-    })
+    let (raw_header, data_offset) =
+        parse_record(data, 0, in_delimiter).ok_or_else(|| "EMPTY_FILE".to_string())?;
+    let mut columns = raw_header.len();
+    let mut stats: Vec<ColumnStats> = (0..columns).map(|_| ColumnStats::new()).collect();
+    let mut rows = 0u64;
+    for record in CleanRows::new(data, in_delimiter, filter, dedupe_column, row_limit)? {
+        accumulate_xlsx_stats(&mut stats, &mut columns, &record);
+        rows += 1;
+    }
+    build_xlsx_layout(raw_header, columns, stats, rows, data_offset, overrides)
 }
 
 /// 导出前预检：抽样 `scan_rows` 行，返回每列的受保护状态与样本，供对话框展示与覆盖。
@@ -2040,6 +2696,251 @@ pub fn export_xlsx(
         rows,
         bytes,
         files,
+    })
+}
+
+/// 按列条件筛选 + 按列去重后导出 XLSX：文本保护预检与实际写出都基于清洗后的行，
+/// 仍沿用分卷、回读校验与原子重命名。`row_limit` 约束清洗后产出行数。
+#[allow(clippy::too_many_arguments)]
+pub fn export_xlsx_clean(
+    data: &[u8],
+    in_delimiter: u8,
+    dest: &Path,
+    include_header: bool,
+    row_limit: Option<u64>,
+    overrides: &[ColumnOverride],
+    filter: Option<&ColumnFilter>,
+    dedupe_column: Option<usize>,
+) -> Result<ExportResult, String> {
+    let layout =
+        scan_xlsx_layout_clean(data, in_delimiter, row_limit, overrides, filter, dedupe_column)?;
+    let volumes = if layout.rows == 0 {
+        1
+    } else {
+        layout.rows.div_ceil(XLSX_MAX_DATA_ROWS)
+    };
+    let final_paths = volume_paths(dest, volumes);
+    let formats = XlsxFormats {
+        text: Format::new().set_num_format("@"),
+        date: Format::new().set_num_format("yyyy-mm-dd"),
+        datetime: Format::new().set_num_format("yyyy-mm-dd hh:mm:ss"),
+    };
+    let mut tmp_paths: Vec<PathBuf> = Vec::new();
+    let mut written: Vec<WrittenVolume> = Vec::new();
+
+    let write_result = (|| -> Result<(), String> {
+        let mut rows_iter =
+            CleanRows::new(data, in_delimiter, filter, dedupe_column, row_limit)?;
+        for (volume_index, final_path) in final_paths.iter().enumerate() {
+            let tmp_path = tmp_xlsx_path(final_path, volume_index as u64 + 1);
+            tmp_paths.push(tmp_path.clone());
+            let mut workbook = Workbook::new();
+            let mut verify_rows: Vec<Vec<String>> = Vec::new();
+            let mut volume_rows = 0u64;
+            {
+                let worksheet = workbook
+                    .add_worksheet_with_constant_memory()
+                    .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+                for (col, mode) in layout.modes.iter().enumerate() {
+                    if *mode == ColumnType::Text {
+                        worksheet
+                            .set_column_format(col as u16, &formats.text)
+                            .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+                    }
+                }
+                if include_header {
+                    for (col, name) in layout.header.iter().enumerate() {
+                        if !name.is_empty() {
+                            worksheet
+                                .write_string(0, col as u16, name.as_str())
+                                .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+                        }
+                    }
+                }
+                let sheet_row_offset = u32::from(include_header);
+                while volume_rows < XLSX_MAX_DATA_ROWS {
+                    let Some(record) = rows_iter.next() else {
+                        break;
+                    };
+                    let mut row = record;
+                    row.resize(layout.columns, String::new());
+                    let sheet_row = sheet_row_offset + volume_rows as u32;
+                    write_xlsx_row(worksheet, sheet_row, &row, &layout.modes, &formats)?;
+                    if verify_rows.len() < XLSX_VERIFY_ROWS {
+                        verify_rows.push(row);
+                    }
+                    volume_rows += 1;
+                }
+            }
+            workbook
+                .save(&tmp_path)
+                .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+            written.push(WrittenVolume {
+                tmp_path,
+                final_path: final_path.clone(),
+                rows: volume_rows,
+                verify_rows,
+            });
+        }
+        Ok(())
+    })();
+
+    if let Err(error) = write_result {
+        for path in &tmp_paths {
+            let _ = fs::remove_file(path);
+        }
+        return Err(error);
+    }
+
+    for volume in &written {
+        if volume.rows > XLSX_VERIFY_MAX_ROWS {
+            continue;
+        }
+        let expect = VolumeExpectation {
+            header: &layout.header,
+            rows: &volume.verify_rows,
+            modes: &layout.modes,
+            include_header,
+        };
+        if let Err(error) = verify_xlsx_volume(&volume.tmp_path, &expect) {
+            for path in &tmp_paths {
+                let _ = fs::remove_file(path);
+            }
+            return Err(error);
+        }
+    }
+
+    let mut renamed: Vec<PathBuf> = Vec::new();
+    for volume in &written {
+        if let Err(error) = fs::rename(&volume.tmp_path, &volume.final_path) {
+            for other in &written {
+                let _ = fs::remove_file(&other.tmp_path);
+            }
+            for path in &renamed {
+                let _ = fs::remove_file(path);
+            }
+            return Err(format!("IO_ERROR: {error}"));
+        }
+        renamed.push(volume.final_path.clone());
+    }
+
+    let rows: u64 = written.iter().map(|volume| volume.rows).sum();
+    let bytes: u64 = written
+        .iter()
+        .map(|volume| {
+            fs::metadata(&volume.final_path)
+                .map(|meta| meta.len())
+                .unwrap_or(0)
+        })
+        .sum();
+    let files: Vec<String> = written
+        .iter()
+        .map(|volume| volume.final_path.to_string_lossy().into_owned())
+        .collect();
+    let path = files
+        .first()
+        .cloned()
+        .unwrap_or_else(|| dest.to_string_lossy().into_owned());
+    Ok(ExportResult {
+        path,
+        rows,
+        bytes,
+        files,
+    })
+}
+
+// ── 桌面端 Sheet Rescue 直通 ─────────────────────────────────────────
+
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RescueReason {
+    pub reason: String,
+    pub count: usize,
+}
+
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RescueChange {
+    pub sheet: String,
+    pub cell: String,
+    pub value: String,
+    pub reason: String,
+}
+
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RescueResult {
+    pub path: String,
+    pub bytes: u64,
+    pub sheets: usize,
+    pub locked: u64,
+    pub images: u64,
+    pub converted: bool,
+    pub truncated: bool,
+    pub reasons: Vec<RescueReason>,
+    pub changes: Vec<RescueChange>,
+}
+
+/// 读入 `.xlsx`/`.xls` 并通过 `crates/sheet-rescue` 内核无损修复后写出目标文件：
+/// 先写同目录临时文件再原子重命名，失败清理临时产物。源文件只读不改写。
+pub fn rescue_sheet(src: &Path, dest: &Path) -> Result<RescueResult, String> {
+    let input = fs::read(src).map_err(|e| format!("IO_ERROR: {e}"))?;
+    let output = sheet_rescue::rescue(&input).map_err(|e| e.to_string())?;
+    let parent = dest
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let file_name = dest
+        .file_name()
+        .ok_or_else(|| "INVALID_DEST".to_string())?
+        .to_string_lossy()
+        .into_owned();
+    let tmp_path = parent.join(format!(
+        ".{file_name}.rocktier-tmp-{}-rescue.xlsx",
+        std::process::id()
+    ));
+    let write_result = (|| -> Result<(), String> {
+        fs::write(&tmp_path, &output.bytes).map_err(|e| format!("IO_ERROR: {e}"))?;
+        fs::rename(&tmp_path, dest).map_err(|e| format!("IO_ERROR: {e}"))
+    })();
+    if let Err(error) = write_result {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(error);
+    }
+    let bytes = fs::metadata(dest).map(|m| m.len()).unwrap_or(0);
+    let sheet_rescue::Report {
+        sheets,
+        locked,
+        images,
+        converted,
+        reasons,
+        changes,
+        truncated,
+    } = output.report;
+    Ok(RescueResult {
+        path: dest.to_string_lossy().into_owned(),
+        bytes,
+        sheets,
+        locked,
+        images,
+        converted,
+        truncated,
+        reasons: reasons
+            .into_iter()
+            .map(|(reason, count)| RescueReason {
+                reason: reason.to_string(),
+                count,
+            })
+            .collect(),
+        changes: changes
+            .into_iter()
+            .map(|change| RescueChange {
+                sheet: change.sheet,
+                cell: change.cell,
+                value: change.value,
+                reason: change.reason.to_string(),
+            })
+            .collect(),
     })
 }
 
@@ -2758,6 +3659,223 @@ mod tests {
         let err = export_xlsx(b"id\n1\n", b',', &missing_dest, true, None, &[]).unwrap_err();
         assert!(err.starts_with("XLSX_WRITE_ERROR"));
         assert!(!missing_dest.exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn profiler_reports_shape_numeric_stats_and_cancellation() {
+        let data = b"name,amount,code\nAlice,10,001\nBob,20,002\n,30,003\nAlice,,004\n";
+        let name = profile_column_bytes(data, b',', 0, None, &|| false, &|_| {});
+        assert_eq!(name.total_rows, 4);
+        assert_eq!(name.non_empty, 3);
+        assert_eq!(name.empty, 1);
+        assert_eq!(name.unique, 2);
+        assert!(!name.numeric);
+        assert_eq!(name.min, None);
+        assert_eq!(name.sum, 0.0);
+        assert!(!name.cancelled);
+        assert!(name.complete);
+
+        let amount = profile_column_bytes(data, b',', 1, None, &|| false, &|_| {});
+        assert_eq!(amount.total_rows, 4);
+        assert_eq!(amount.non_empty, 3);
+        assert_eq!(amount.empty, 1);
+        assert_eq!(amount.unique, 3);
+        assert!(amount.numeric);
+        assert_eq!(amount.numeric_count, 3);
+        assert_eq!(amount.min, Some(10.0));
+        assert_eq!(amount.max, Some(30.0));
+        assert_eq!(amount.sum, 60.0);
+        assert_eq!(amount.avg, 20.0);
+
+        // 前导零编号按文本处理，不误报成数值列。
+        let code = profile_column_bytes(data, b',', 2, None, &|| false, &|_| {});
+        assert_eq!(code.unique, 4);
+        assert!(!code.numeric);
+
+        let limited = profile_column_bytes(data, b',', 1, Some(2), &|| false, &|_| {});
+        assert_eq!(limited.total_rows, 2);
+        assert_eq!(limited.sum, 30.0);
+        assert!(!limited.complete);
+
+        let cancelled = profile_column_bytes(data, b',', 1, None, &|| true, &|_| {});
+        assert!(cancelled.cancelled);
+        assert!(!cancelled.complete);
+        assert_eq!(cancelled.total_rows, 0);
+    }
+
+    #[test]
+    fn clean_export_filters_by_column_and_dedupes_to_csv_and_xlsx() {
+        let source = b"name,status,amount,code\nAlice,Paid,10,1234567890123456\nBob,paid,20,1234567890123457\nCara,Unpaid,30,1234567890123458\nAlice,Paid,40,1234567890123459\n";
+        let filter = ColumnFilter {
+            column: 1,
+            op: FilterOp::Equals,
+            value: "PAID".to_string(),
+        };
+        assert!(row_matches_filter(
+            &[
+                "Alice".to_string(),
+                "Paid".to_string(),
+                "10".to_string(),
+                "1234567890123456".to_string(),
+            ],
+            &filter
+        ));
+        assert!(!row_matches_filter(
+            &[
+                "Cara".to_string(),
+                "Unpaid".to_string(),
+                "30".to_string(),
+                "1234567890123458".to_string(),
+            ],
+            &filter
+        ));
+        let non_empty = ColumnFilter {
+            column: 0,
+            op: FilterOp::NonEmpty,
+            value: String::new(),
+        };
+        assert!(row_matches_filter(&["Alice".to_string()], &non_empty));
+        assert!(!row_matches_filter(&["".to_string()], &non_empty));
+        let contains = ColumnFilter {
+            column: 0,
+            op: FilterOp::Contains,
+            value: "ali".to_string(),
+        };
+        assert!(row_matches_filter(&["Alice".to_string()], &contains));
+
+        let dir = temp_dir("clean-export");
+        let csv_dest = dir.join("cleaned.csv");
+        let res = export_clean_csv(
+            source,
+            b',',
+            &csv_dest,
+            b',',
+            true,
+            None,
+            false,
+            Some(&filter),
+            Some(0),
+        )
+        .unwrap();
+        assert_eq!(res.rows, 2);
+        assert_eq!(
+            fs::read_to_string(&csv_dest).unwrap(),
+            "name,status,amount,code\nAlice,Paid,10,1234567890123456\nBob,paid,20,1234567890123457\n"
+        );
+
+        let preview_dest = dir.join("preview.csv");
+        let res = export_clean_csv(
+            source,
+            b',',
+            &preview_dest,
+            b'\t',
+            false,
+            Some(1),
+            false,
+            Some(&filter),
+            Some(0),
+        )
+        .unwrap();
+        assert_eq!(res.rows, 1);
+        assert_eq!(
+            fs::read_to_string(&preview_dest).unwrap(),
+            "Alice\tPaid\t10\t1234567890123456\n"
+        );
+
+        let xlsx_dest = dir.join("cleaned.xlsx");
+        let res = export_xlsx_clean(
+            source,
+            b',',
+            &xlsx_dest,
+            true,
+            None,
+            &[],
+            Some(&filter),
+            Some(0),
+        )
+        .unwrap();
+        assert_eq!(res.rows, 2);
+        let range = read_sheet(&xlsx_dest);
+        let cell = |row: usize, col: usize| range.get((row, col)).cloned().unwrap_or(Data::Empty);
+        assert_eq!(cell(0, 0), Data::String("name".to_string()));
+        assert_eq!(cell(1, 0), Data::String("Alice".to_string()));
+        assert_eq!(cell(2, 0), Data::String("Bob".to_string()));
+        assert_eq!(cell(1, 1), Data::String("Paid".to_string()));
+        assert!(numbers_close(data_as_number(&cell(1, 2)).unwrap(), 10.0));
+        assert_eq!(cell(1, 3), Data::String("1234567890123456".to_string()));
+        assert_eq!(cell(2, 3), Data::String("1234567890123457".to_string()));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn desktop_rescue_repairs_long_digits_locally() {
+        let dir = temp_dir("rescue-sheet");
+        let src = dir.join("risky.xlsx");
+        let mut workbook = Workbook::new();
+        let worksheet = workbook.add_worksheet();
+        worksheet.write_string(0, 0, "Order ID").unwrap();
+        worksheet
+            .write_number(1, 0, 1_234_567_890_123_456.0)
+            .unwrap();
+        let bytes = workbook.save_to_buffer().unwrap();
+        fs::write(&src, &bytes).unwrap();
+        let dest = dir.join("repaired.xlsx");
+        let res = rescue_sheet(&src, &dest).unwrap();
+        assert_eq!(res.sheets, 1);
+        assert_eq!(res.locked, 1);
+        assert_eq!(res.images, 0);
+        assert!(!res.converted);
+        assert_eq!(res.path, dest.to_string_lossy().into_owned());
+        assert_eq!(res.reasons.len(), 1);
+        assert_eq!(res.reasons[0].reason, "LONG_DIGITS");
+        assert_eq!(res.reasons[0].count, 1);
+        assert_eq!(res.changes[0].cell, "A2");
+        assert_eq!(res.changes[0].value, "1234567890123456");
+        assert_eq!(fs::read(&src).unwrap(), bytes, "源文件必须保持不变");
+        let range = read_sheet(&dest);
+        assert_eq!(
+            range.get((1, 0)).cloned(),
+            Some(Data::String("1234567890123456".to_string()))
+        );
+
+        let bad = dir.join("not-excel.xlsx");
+        fs::write(&bad, b"just text").unwrap();
+        let err = rescue_sheet(&bad, &dir.join("bad-out.xlsx")).unwrap_err();
+        assert_eq!(err, "NOT_XLSX");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn streaming_profiler_matches_slice_profiler_across_chunk_boundaries() {
+        let dir = temp_dir("stream-profile");
+        let path = dir.join("profile.csv");
+        let mut data = String::from("id,note\n");
+        for i in 0..70_000 {
+            if i % 5_000 == 0 {
+                data.push('\n');
+            }
+            data.push_str(&format!(
+                "{i},\"line {i}\nquoted, \"\"q\"\" {}\"\r\n",
+                "x".repeat(42)
+            ));
+        }
+        fs::write(&path, &data).unwrap();
+        let bytes = data.as_bytes();
+        let slice = profile_column_bytes(bytes, b',', 1, None, &|| false, &|_| {});
+        let streamed =
+            profile_column_streaming(&path, 0, b',', 1, None, &|| false, &|_| {}).unwrap();
+        assert_eq!(streamed, slice);
+        assert_eq!(streamed.total_rows, 70_000);
+        assert_eq!(streamed.unique, 70_000);
+        let limited = profile_column_streaming(&path, 0, b',', 1, Some(120), &|| false, &|_| {})
+            .unwrap();
+        assert_eq!(limited.total_rows, 120);
+        assert!(!limited.complete);
+        let cancelled =
+            profile_column_streaming(&path, 0, b',', 1, None, &|| true, &|_| {}).unwrap();
+        assert!(cancelled.cancelled);
         let _ = fs::remove_dir_all(&dir);
     }
 }

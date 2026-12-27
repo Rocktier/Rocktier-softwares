@@ -36,9 +36,21 @@ interface VirtualGridProps {
   hits: SearchHit[];
   onTopRowChange: (row: number) => void;
   onToast: (message: string) => void;
+  onColumnClick?: (column: number) => void;
+  activeProfileColumn?: number | null;
 }
 
-export function VirtualGrid({ lang, session, seed, goto, hits, onTopRowChange, onToast }: VirtualGridProps) {
+export function VirtualGrid({
+  lang,
+  session,
+  seed,
+  goto,
+  hits,
+  onTopRowChange,
+  onToast,
+  onColumnClick,
+  activeProfileColumn = null,
+}: VirtualGridProps) {
   const zh = lang === "zh";
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [viewport, setViewport] = useState({ w: 900, h: 600 });
@@ -404,20 +416,36 @@ export function VirtualGrid({ lang, session, seed, goto, hits, onTopRowChange, o
         <div className="t-sizer" style={{ height: sizerH, width: totalWidth }}>
           <div className="t-header" style={{ height: HEADER_H, width: totalWidth }} role="row">
             <div className="t-head-gutter" style={{ width: gutterW }} />
-            <div className="t-head-cell t-head-sticky" style={{ left: gutterW, width: colWidths[0] }} role="columnheader">
+            <div
+              className={`t-head-cell t-head-sticky t-head-clickable${activeProfileColumn === 0 ? " t-head-active" : ""}`}
+              style={{ left: gutterW, width: colWidths[0] }}
+              role="columnheader"
+              onClick={() => onColumnClick?.(0)}
+              title={zh ? "点击查看列统计" : "Click to profile this column"}
+            >
               <span className="t-head-label">{headerLabel(0)}</span>
-              <span className="t-col-resizer" onMouseDown={(e) => onResizeDown(e, 0)} />
+              <span
+                className="t-col-resizer"
+                onMouseDown={(e) => onResizeDown(e, 0)}
+                onClick={(e) => e.stopPropagation()}
+              />
             </div>
             <div className="t-head-track" style={{ width: Math.max(0, totalDataW - colWidths[0]) }}>
               {Array.from({ length: endCol }, (_, i) => i + 1).map((c) => (
                 <div
                   key={c}
-                  className="t-head-cell"
+                  className={`t-head-cell t-head-clickable${activeProfileColumn === c ? " t-head-active" : ""}`}
                   style={{ left: colOffsets.offsets[c] - colWidths[0], width: colWidths[c] }}
                   role="columnheader"
+                  onClick={() => onColumnClick?.(c)}
+                  title={zh ? "点击查看列统计" : "Click to profile this column"}
                 >
                   <span className="t-head-label">{headerLabel(c)}</span>
-                  <span className="t-col-resizer" onMouseDown={(e) => onResizeDown(e, c)} />
+                  <span
+                    className="t-col-resizer"
+                    onMouseDown={(e) => onResizeDown(e, c)}
+                    onClick={(e) => e.stopPropagation()}
+                  />
                 </div>
               ))}
             </div>

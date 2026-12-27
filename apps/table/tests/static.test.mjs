@@ -243,3 +243,64 @@ test("UI audit P1: no sub-12px fonts, focus-visible ring, and reduced-motion fal
   assert.match(css, /\.t-grid-scroll:focus-visible/);
   assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
 });
+
+test("B1 column profiler, clean export and desktop Sheet Rescue stay wired", async () => {
+  const engine = await read("src-tauri/src/engine.rs");
+  assert.match(engine, /pub const PROFILE_UNIQUE_CAP:\s*usize/);
+  assert.match(engine, /pub struct ColumnProfile/);
+  assert.match(engine, /pub fn profile_column_bytes\(/);
+  assert.match(engine, /fn profile_column\([\s\S]*?scan_path/);
+  assert.match(engine, /fn profile_column_streaming\(/);
+  assert.match(engine, /pub enum FilterOp/);
+  assert.match(engine, /pub struct ColumnFilter/);
+  assert.match(engine, /pub fn row_matches_filter\(/);
+  assert.match(engine, /pub fn export_clean_csv\(/);
+  assert.match(engine, /pub fn export_xlsx_clean\(/);
+  assert.match(engine, /pub fn rescue_sheet\(/);
+  assert.match(engine, /sheet_rescue::rescue\(/);
+  assert.match(engine, /FilterOp::NonEmpty/);
+
+  const lib = await read("src-tauri/src/lib.rs");
+  assert.match(lib, /profile_cancel: AtomicBool/);
+  assert.match(lib, /profile_gen: AtomicU64/);
+  assert.match(lib, /async fn profile_column\(/);
+  assert.match(lib, /fn cancel_profile\(/);
+  assert.match(lib, /async fn rescue_sheet\(/);
+  assert.match(lib, /engine::export_clean_csv\(/);
+  assert.match(lib, /engine::export_xlsx_clean\(/);
+  assert.match(lib, /profile_column,\s*cancel_profile,\s*rescue_sheet,/);
+  assert.match(lib, /dedupe_column: Option<usize>/);
+  assert.match(lib, /ensure_pro_allowed/);
+  assert.match(lib, /same_path\(&src_path, &dest_path\)/);
+
+  const api = await read("src/services/api.ts");
+  assert.match(api, /invoke<ColumnProfile>\("profile_column"/);
+  assert.match(api, /invoke\("cancel_profile"\)/);
+  assert.match(api, /listen<ProfileProgress>\("profile-progress"/);
+  assert.match(api, /invoke<RescueResult>\("rescue_sheet"/);
+  assert.match(api, /filter: options\.filter/);
+  assert.match(api, /dedupeColumn: options\.dedupeColumn/);
+
+  const app = await read("src/App.tsx");
+  assert.match(app, /isSpreadsheetPath/);
+  assert.match(app, /ColumnProfiler/);
+  assert.match(app, /SheetRescueDialog/);
+  assert.match(app, /onColumnClick=\{setProfileColumn\}/);
+  const grid = await read("src/components/VirtualGrid.tsx");
+  assert.match(grid, /onColumnClick/);
+  assert.match(grid, /t-head-clickable/);
+  const dialog = await read("src/components/ExportDialog.tsx");
+  assert.match(dialog, /filterColumn/);
+  assert.match(dialog, /dedupeColumn/);
+  assert.match(dialog, /filter: cleanFilter/);
+  const profiler = await read("src/components/ColumnProfiler.tsx");
+  assert.match(profiler, /totalRows/);
+  assert.match(profiler, /numeric/);
+  assert.match(profiler, /cancelProfile/);
+  const rescue = await read("src/components/SheetRescueDialog.tsx");
+  assert.match(rescue, /rescueSheet/);
+  assert.match(rescue, /#VALUE!/);
+  const css = await read("src/styles.css");
+  assert.match(css, /\.t-profiler-value\s*\{[^}]*font-variant-numeric:\s*tabular-nums/);
+  assert.doesNotMatch(css, /border-radius:\s*(?!calc\(var\()\s*\d/);
+});

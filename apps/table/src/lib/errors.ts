@@ -16,6 +16,10 @@ export function describeError(err: unknown, lang: Lang): string {
     const detail = raw.slice("XLSX_WRITE_ERROR:".length).trim();
     return zh ? `导出 Excel 失败：${detail}` : `Couldn't write the Excel file: ${detail}`;
   }
+  if (raw.startsWith("MALFORMED")) {
+    const detail = raw.slice("MALFORMED:".length).trim() || raw;
+    return zh ? `Excel 文件结构损坏，无法修复：${detail}` : `This Excel file is structurally damaged and couldn't be repaired: ${detail}`;
+  }
   if (raw.startsWith("XLSX_VERIFY_FAILED")) {
     const detail = raw.slice("XLSX_VERIFY_FAILED:".length).trim();
     return zh
@@ -27,8 +31,8 @@ export function describeError(err: unknown, lang: Lang): string {
       return zh ? "这个文件是空的，没有可显示的内容。" : "This file is empty, so there is nothing to show.";
     case "FORMAT_NOT_YET_SUPPORTED":
       return zh
-        ? "Excel 和 JSON 文件将在后续版本支持。现在请打开 CSV 或 TSV 文件。"
-        : "Excel and JSON files are coming in a later version. Please open a CSV or TSV file for now.";
+        ? "这类文件暂不支持直接作为表格打开。Excel（.xlsx/.xls）请用 Sheet Rescue 本地修复；JSON 将在后续版本支持。现在请打开 CSV 或 TSV 文件。"
+        : "This file type can't be opened as a table directly. Use Sheet Rescue for Excel (.xlsx/.xls); JSON is coming in a later version. Please open a CSV or TSV file for now.";
     case "INVALID_ENCODING":
       return zh ? "不支持的文本编码。" : "That text encoding isn't supported.";
     case "INVALID_DELIMITER":
@@ -53,6 +57,10 @@ export function describeError(err: unknown, lang: Lang): string {
       return zh ? "免费预览只包含前 10,000 行，全量导出需要 Pro 且索引完整。" : "The free preview covers the first 10,000 rows; full export needs Pro and a complete index.";
     case "LICENSE_EXPIRED":
       return zh ? "试用已结束，全量导出需要许可。" : "Your trial has ended; full export needs a license.";
+    case "NOT_XLSX":
+      return zh ? "这不是有效的 Excel 文件（.xlsx / .xls）。" : "That isn't a valid Excel workbook (.xlsx / .xls).";
+    case "NO_WORKSHEET":
+      return zh ? "Excel 文件里没有可修复的工作表。" : "This Excel workbook has no worksheet to repair.";
     case "DECODE_ERROR":
       return zh ? "无法按所选编码解码这个文件，请换一种编码。" : "Couldn't decode this file with the selected encoding. Try another encoding.";
     default:

@@ -174,6 +174,83 @@ export function canExportScope(scope: "preview" | "all", fullAccess: boolean): b
   return scope === "preview" || fullAccess;
 }
 
+export function isSpreadsheetPath(path: string): boolean {
+  const clean = path.split(/[?#]/)[0] ?? path;
+  return /\.(xlsx|xls)$/i.test(clean);
+}
+
+export function defaultRescueName(sourceName: string): string {
+  const stem = stripExtension(sourceName || "sheet");
+  return `${stem}-rescued.xlsx`;
+}
+
+/** 列统计面板的数字展示：整数加千分位，小数最多 4 位并去掉尾零。 */
+export function formatProfileNumber(value: number): string {
+  if (!Number.isFinite(value)) return "—";
+  if (Number.isInteger(value) && Math.abs(value) < 1e15) return formatCount(value);
+  if (Math.abs(value) >= 1e15) return value.toExponential(2);
+  const fixed = value.toFixed(4);
+  const negative = fixed.startsWith("-");
+  const body = negative ? fixed.slice(1) : fixed;
+  const [intRaw, fracRaw = ""] = body.split(".");
+  const intPart = formatCount(Number(intRaw || "0"));
+  const frac = fracRaw.replace(/0+$/, "");
+  return `${negative ? "-" : ""}${intPart}${frac ? `.${frac}` : ""}`;
+}
+
+export type CleanFilterOp = "contains" | "equals" | "nonempty";
+
+export interface CleanFilter {
+  column: number;
+  op: CleanFilterOp;
+  value: string;
+}
+
+/** 与 Rust 引擎 `row_matches_filter` 同口径：contains/equals 大小写不敏感，nonempty 判非空。 */
+export function matchesFilterValue(value: string | undefined, op: CleanFilterOp, needle: string): boolean {
+  const field = value ?? "";
+  if (op === "nonempty") return field.length > 0;
+  if (op === "contains") {
+    if (needle === "") return true;
+    return field.toLowerCase().includes(needle.toLowerCase());
+  }
+  return field.toLowerCase() === needle.toLowerCase();
+}
+
+export function applyColumnFilter(
+  rows: readonly (readonly string[])[],
+  filter: CleanFilter | null,
+): string[][] {
+  if (!filter) return rows.map((row) => [...row]);
+  return rows
+    .filter((row) => matchesFilterValue(row[filter.column], filter.op, filter.value))
+    .map((row) => [...row]);
+}
+
+export function dedupeRowsByColumn(
+  rows: readonly (readonly string[])[],
+  column: number | null,
+): string[][] {
+  if (column === null || column === undefined) return rows.map((row) => [...row]);
+  const seen = new Set<string>();
+  const out: string[][] = [];
+  for (const row of rows) {
+    const key = row[column] ?? "";
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push([...row]);
+  }
+  return out;
+}
+
+export function cleanRows(
+  rows: readonly (readonly string[])[],
+  filter: CleanFilter | null,
+  dedupeColumn: number | null,
+): string[][] {
+  return dedupeRowsByColumn(applyColumnFilter(rows, filter), dedupeColumn);
+}
+
 export function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }

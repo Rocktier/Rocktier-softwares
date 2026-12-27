@@ -71,6 +71,14 @@ export interface XlsxPlan {
   maxDataRows: number;
 }
 
+export type FilterOp = "contains" | "equals" | "nonempty";
+
+export interface ColumnFilter {
+  column: number;
+  op: FilterOp;
+  value: string;
+}
+
 export interface ExportOptions {
   scope: "preview" | "all";
   format: ExportFormat;
@@ -78,6 +86,55 @@ export interface ExportOptions {
   header: boolean;
   formulaGuard: boolean;
   overrides: ColumnOverride[];
+  filter?: ColumnFilter | null;
+  dedupeColumn?: number | null;
+}
+
+export interface ColumnProfile {
+  column: number;
+  totalRows: number;
+  nonEmpty: number;
+  empty: number;
+  unique: number;
+  uniqueCapped: boolean;
+  numeric: boolean;
+  numericCount: number;
+  min: number | null;
+  max: number | null;
+  sum: number;
+  avg: number;
+  cancelled: boolean;
+  complete: boolean;
+}
+
+export interface ProfileProgress {
+  job: number;
+  column: number;
+  scannedRows: number;
+}
+
+export interface RescueReason {
+  reason: string;
+  count: number;
+}
+
+export interface RescueChange {
+  sheet: string;
+  cell: string;
+  value: string;
+  reason: string;
+}
+
+export interface RescueResult {
+  path: string;
+  bytes: number;
+  sheets: number;
+  locked: number;
+  images: number;
+  converted: boolean;
+  truncated: boolean;
+  reasons: RescueReason[];
+  changes: RescueChange[];
 }
 
 export interface ExportResult {

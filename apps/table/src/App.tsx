@@ -5,13 +5,15 @@ import { getInitialLang, storeLang, type Lang } from "./i18n";
 import type { IndexProgress, LicenseInfo, OpenResult, SearchHit, SessionInfo } from "./types";
 import * as api from "./services/api";
 import { describeError } from "./lib/errors";
-import { formatBytes, formatCount } from "./lib/table-utils";
+import { formatBytes, formatCount, isSpreadsheetPath } from "./lib/table-utils";
 import { EmptyState } from "./components/EmptyState";
 import { StatusBar, Toolbar } from "./components/Toolbar";
 import { FindBar } from "./components/FindBar";
 import { VirtualGrid, type GotoTarget } from "./components/VirtualGrid";
 import { ExportDialog } from "./components/ExportDialog";
 import { LicenseDialog } from "./components/LicenseDialog";
+import { ColumnProfiler } from "./components/ColumnProfiler";
+import { SheetRescueDialog } from "./components/SheetRescueDialog";
 
 type Theme = "dark" | "light";
 
@@ -58,6 +60,8 @@ export default function App() {
   const [licenseOpen, setLicenseOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [profileColumn, setProfileColumn] = useState<number | null>(null);
+  const [rescuePath, setRescuePath] = useState<string | null>(null);
 
   const sessionRef = useRef<SessionInfo | null>(null);
   sessionRef.current = session;
@@ -108,6 +112,8 @@ export default function App() {
     setProgress(null);
     setFindHits([]);
     setFindOpen(false);
+    setProfileColumn(null);
+    setRescuePath(null);
     topRowRef.current = 0;
     if (resetChoices) {
       setEncodingChoice("auto");
@@ -117,6 +123,10 @@ export default function App() {
 
   const openPath = useCallback(
     async (path: string) => {
+      if (isSpreadsheetPath(path)) {
+        setRescuePath(path);
+        return;
+      }
       setOpening(true);
       try {
         const res = await api.openFile(path);
@@ -146,8 +156,11 @@ export default function App() {
     try {
       const selected = await pickPath({
         multiple: false,
-        title: langRef.current === "zh" ? "打开 CSV / TSV" : "Open CSV / TSV",
-        filters: [{ name: "CSV / TSV", extensions: ["csv", "tsv", "tab", "txt"] }],
+        title: langRef.current === "zh" ? "打开 CSV / TSV 或修复 Excel" : "Open CSV / TSV or repair Excel",
+        filters: [
+          { name: "CSV / TSV", extensions: ["csv", "tsv", "tab", "txt"] },
+          { name: "Excel (Sheet Rescue)", extensions: ["xlsx", "xls"] },
+        ],
       });
       if (typeof selected === "string" && selected) await openPath(selected);
     } catch (e) {
@@ -313,7 +326,8 @@ export default function App() {
     keep(
       api.onDragDrop((path) => {
         setDragging(false);
-        void openPathRef.current(path);
+        if (isSpreadsheetPath(path)) setRescuePath(path);
+        else void openPathRef.current(path);
       }),
     );
     keep(api.onDragEnter(() => setDragging(true)));
@@ -403,7 +417,18 @@ export default function App() {
               hits={findHits}
               onTopRowChange={handleTopRow}
               onToast={showToast}
+              onColumnClick={setProfileColumn}
+              activeProfileColumn={profileColumn}
             />
+            {profileColumn !== null && profileColumn < Math.max(1, session.columns) && (
+              <ColumnProfiler
+                key={`${session.job}-${profileColumn}`}
+                lang={lang}
+                session={session}
+                column={profileColumn}
+                onClose={() => setProfileColumn(null)}
+              />
+            )}
           </main>
           <StatusBar
             lang={lang}
@@ -445,6 +470,25 @@ export default function App() {
             );
           }}
           onNeedLicense={openLicenseDialog}
+        />
+      )}
+      {rescuePath && (
+        <SheetRescueDialog
+          lang={lang}
+          path={rescuePath}
+          onClose={() => setRescuePath(null)}
+          onRescued={(res) => {
+            const fixed = res.locked + res.images;
+            showToast(
+              fixed > 0
+                ? zh
+                  ? `Sheet Rescue 已修复 ${formatCount(fixed)} 处 · ${formatBytes(res.bytes)}`
+                  : `Sheet Rescue repaired ${formatCount(fixed)} issue(s) · ${formatBytes(res.bytes)}`
+                : zh
+                  ? `Sheet Rescue 已导出 · ${formatBytes(res.bytes)}`
+                  : `Sheet Rescue exported · ${formatBytes(res.bytes)}`,
+            );
+          }}
         />
       )}
       {licenseOpen && (

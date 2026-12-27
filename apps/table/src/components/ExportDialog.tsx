@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { save } from "@tauri-apps/plugin-dialog";
 import type { Lang } from "../i18n";
 import type {
+  ColumnFilter,
   ColumnOverride,
   ColumnType,
   ExportFormat,
   ExportResult,
+  FilterOp,
   SessionInfo,
   XlsxPlan,
 } from "../types";
@@ -41,6 +43,10 @@ export function ExportDialog({ lang, session, onClose, onExported, onNeedLicense
   const [header, setHeader] = useState(true);
   const [formulaGuard, setFormulaGuard] = useState(true);
   const [overrides, setOverrides] = useState<Record<number, ColumnType>>({});
+  const [filterColumn, setFilterColumn] = useState(-1);
+  const [filterOp, setFilterOp] = useState<FilterOp>("contains");
+  const [filterValue, setFilterValue] = useState("");
+  const [dedupeColumn, setDedupeColumn] = useState(-1);
   const [plan, setPlan] = useState<XlsxPlan | null>(null);
   const [planLoading, setPlanLoading] = useState(false);
   const [planError, setPlanError] = useState<string | null>(null);
@@ -53,6 +59,26 @@ export function ExportDialog({ lang, session, onClose, onExported, onNeedLicense
   const canAll = canExportScope("all", session.fullAccess) && !session.capped;
   const allReady = session.complete;
   const effectiveScope: "preview" | "all" = scope === "all" && canAll && allReady ? "all" : "preview";
+
+  const columns = useMemo(
+    () =>
+      Array.from({ length: Math.max(1, session.columns) }, (_, c) => ({
+        index: c,
+        name: session.header[c] || (zh ? `列 ${c + 1}` : `Column ${c + 1}`),
+      })),
+    [session.columns, session.header, zh],
+  );
+
+  const cleanFilter = useMemo<ColumnFilter | null>(() => {
+    if (filterColumn < 0) return null;
+    return {
+      column: filterColumn,
+      op: filterOp,
+      value: filterOp === "nonempty" ? "" : filterValue,
+    };
+  }, [filterColumn, filterOp, filterValue]);
+  const dedupeTarget = dedupeColumn >= 0 ? dedupeColumn : null;
+  const cleanActive = cleanFilter !== null || dedupeTarget !== null;
 
   const overrideList = useMemo<ColumnOverride[]>(() => {
     const list: ColumnOverride[] = [];
@@ -151,6 +177,8 @@ export function ExportDialog({ lang, session, onClose, onExported, onNeedLicense
         header,
         formulaGuard: isXlsx ? false : formulaGuard,
         overrides: isXlsx ? overrideList : [],
+        filter: cleanFilter,
+        dedupeColumn: dedupeTarget,
       });
       onExported(res);
       onClose();
@@ -181,8 +209,12 @@ export function ExportDialog({ lang, session, onClose, onExported, onNeedLicense
               <strong>{zh ? "当前预览（免费）" : "Current preview (free)"}</strong>
               <em>
                 {zh
-                  ? `前 ${formatCount(Math.min(session.previewLimit, 10000))} 行，按原样导出，不做清洗`
-                  : `First ${formatCount(Math.min(session.previewLimit, 10000))} rows, exactly as shown — uncleaned`}
+                  ? cleanActive
+                    ? `前 ${formatCount(Math.min(session.previewLimit, 10000))} 行（应用筛选/去重后），免费导出`
+                    : `前 ${formatCount(Math.min(session.previewLimit, 10000))} 行，按原样导出，不做清洗`
+                  : cleanActive
+                    ? `First ${formatCount(Math.min(session.previewLimit, 10000))} cleaned rows (filter/dedupe applied) — free`
+                    : `First ${formatCount(Math.min(session.previewLimit, 10000))} rows, exactly as shown — uncleaned`}
               </em>
             </span>
           </label>
@@ -233,6 +265,79 @@ export function ExportDialog({ lang, session, onClose, onExported, onNeedLicense
               <span>Excel (.xlsx)</span>
             </label>
           </div>
+        </div>
+
+        <div className="export-section">
+          <div className="export-section-title">{zh ? "按列筛选与去重" : "Filter & dedupe"}</div>
+          <div className="export-filter-grid">
+            <label className="export-filter-field">
+              <span className="t-select-label">{zh ? "筛选列" : "Filter column"}</span>
+              <select
+                className="t-select export-filter-select"
+                value={filterColumn}
+                disabled={busy}
+                onChange={(e) => setFilterColumn(Number(e.target.value))}
+              >
+                <option value={-1}>{zh ? "不筛选" : "No filter"}</option>
+                {columns.map((col) => (
+                  <option key={col.index} value={col.index}>
+                    {col.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {filterColumn >= 0 && (
+              <>
+                <label className="export-filter-field">
+                  <span className="t-select-label">{zh ? "条件" : "Condition"}</span>
+                  <select
+                    className="t-select export-filter-select"
+                    value={filterOp}
+                    disabled={busy}
+                    onChange={(e) => setFilterOp(e.target.value as FilterOp)}
+                  >
+                    <option value="contains">{zh ? "包含" : "Contains"}</option>
+                    <option value="equals">{zh ? "等于" : "Equals"}</option>
+                    <option value="nonempty">{zh ? "非空" : "Non-empty"}</option>
+                  </select>
+                </label>
+                {filterOp !== "nonempty" && (
+                  <label className="export-filter-field">
+                    <span className="t-select-label">{zh ? "值" : "Value"}</span>
+                    <input
+                      className="t-input export-filter-input"
+                      type="text"
+                      value={filterValue}
+                      disabled={busy}
+                      placeholder={zh ? "不区分大小写" : "Case-insensitive"}
+                      onChange={(e) => setFilterValue(e.target.value)}
+                    />
+                  </label>
+                )}
+              </>
+            )}
+            <label className="export-filter-field">
+              <span className="t-select-label">{zh ? "去重列" : "Dedupe column"}</span>
+              <select
+                className="t-select export-filter-select"
+                value={dedupeColumn}
+                disabled={busy}
+                onChange={(e) => setDedupeColumn(Number(e.target.value))}
+              >
+                <option value={-1}>{zh ? "不去重" : "No dedupe"}</option>
+                {columns.map((col) => (
+                  <option key={col.index} value={col.index}>
+                    {col.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <p className="export-note">
+            {zh
+              ? "按列条件（包含/等于/非空）筛选，并按指定列保留首次出现的行；免费预览可导出前 10,000 行清洗结果，全量清洗导出需解锁 Pro。"
+              : "Filter by a column condition (contains / equals / non-empty) and keep the first row per value in the dedupe column. Free preview exports the first 10,000 cleaned rows; full cleaned export requires Pro."}
+          </p>
         </div>
 
         <div className="export-section">

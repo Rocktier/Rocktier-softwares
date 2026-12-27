@@ -2,11 +2,14 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
   ColumnOverride,
+  ColumnProfile,
   ExportOptions,
   ExportResult,
   IndexProgress,
   LicenseInfo,
   OpenResult,
+  ProfileProgress,
+  RescueResult,
   RowsPage,
   SearchResult,
   XlsxPlan,
@@ -40,7 +43,25 @@ export function exportTable(dest: string, options: ExportOptions): Promise<Expor
     header: options.header,
     formulaGuard: options.formulaGuard,
     overrides: options.overrides,
+    filter: options.filter ?? null,
+    dedupeColumn: options.dedupeColumn ?? null,
   });
+}
+
+export function profileColumn(column: number): Promise<ColumnProfile> {
+  return invoke<ColumnProfile>("profile_column", { column });
+}
+
+export function cancelProfile(): Promise<void> {
+  return invoke("cancel_profile");
+}
+
+export function onProfileProgress(handler: (payload: ProfileProgress) => void): Promise<() => void> {
+  return listen<ProfileProgress>("profile-progress", (event) => handler(event.payload));
+}
+
+export function rescueSheet(src: string, dest: string): Promise<RescueResult> {
+  return invoke<RescueResult>("rescue_sheet", { src, dest });
 }
 
 export function planXlsxExport(scope: "preview" | "all", overrides: ColumnOverride[]): Promise<XlsxPlan> {
