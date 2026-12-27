@@ -49,6 +49,8 @@ export const zh: Strings = {
       info: '文档信息',
       theme: '切换日夜模式',
       unsaved: '有未保存的更改',
+      trySample: '载入样张',
+      trySampleTitle: '载入内置技术样张文档',
     },
     theme: {
       mode: {
@@ -79,6 +81,7 @@ export const zh: Strings = {
       saved: '已保存',
       savedAs: '已另存为新文件',
       newDoc: '新文档',
+      sampleLoaded: '已载入样张文档',
       saveFailed: '保存失败：无法写入文件',
       saveFailedDetail: '保存失败：{reason}',
       unsupportedType: '不支持的文件类型',

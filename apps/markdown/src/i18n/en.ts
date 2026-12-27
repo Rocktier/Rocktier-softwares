@@ -48,6 +48,8 @@ export const en = {
       info: 'Document info',
       theme: 'Toggle theme',
       unsaved: 'Unsaved changes',
+      trySample: 'Try Sample',
+      trySampleTitle: 'Load a technical sample document',
     },
     theme: {
       mode: {
@@ -78,6 +80,7 @@ export const en = {
       saved: 'Saved',
       savedAs: 'Saved as new file',
       newDoc: 'New document',
+      sampleLoaded: 'Sample document loaded',
       saveFailed: 'Save failed: unable to write file',
       saveFailedDetail: 'Save failed: {reason}',
       unsupportedType: 'Unsupported file type',

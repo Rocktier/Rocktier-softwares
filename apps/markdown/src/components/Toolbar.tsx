@@ -23,6 +23,7 @@ interface Props {
   hasFrontmatter: boolean;
   frontmatterOpen: boolean;
   onToggleInfo: () => void;
+  onTrySample?: () => void;
 }
 
 export const Toolbar = memo(function Toolbar({
@@ -44,6 +45,7 @@ export const Toolbar = memo(function Toolbar({
   hasFrontmatter,
   frontmatterOpen,
   onToggleInfo,
+  onTrySample,
 }: Props) {
   useUiLang(); // 语言切换时重渲染
   /* 标题栏第二行：文档所在目录（设计稿 lenso 的 doc-title）。
@@ -128,6 +130,11 @@ export const Toolbar = memo(function Toolbar({
       </div>
 
       <div className="toolbar-actions">
+        {onTrySample && (
+          <button className="tbar-btn tbar-sample" onClick={onTrySample} title={t("toolbar.trySampleTitle")} aria-label={t("toolbar.trySample")}>
+            {t("toolbar.trySample")}
+          </button>
+        )}
         <button className="tbar-btn" onClick={onNew} title={t("toolbar.new")} aria-label={t("toolbar.new")}>
           <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true">
             <line x1="7.5" y1="2" x2="7.5" y2="13" />

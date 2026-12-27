@@ -86,6 +86,8 @@ export const zh: Strings = {
     },
     desk: {
       meta: '{n} / {goal} 字 · 还差 {rest} 字',
+      trySample: '载入样张',
+      trySampleTitle: '打开内置多章节长文样张',
     },
     goalbar: {
       aria: '字数目标进度 {pct}%，{n} / {goal} 字',
@@ -156,6 +158,7 @@ export const zh: Strings = {
       saved: '已保存',
       savedAs: '已另存为新文件',
       newDoc: '新文档',
+      sampleLoaded: '已载入示范章节',
       saveFailed: '保存失败：无法写入文件',
       saveFailedDetail: '保存失败：{reason}',
       unsupportedType: '不支持的文件类型',

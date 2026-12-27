@@ -85,6 +85,8 @@ export const en = {
     },
     desk: {
       meta: '{n} / {goal} words · {rest} to go',
+      trySample: 'Try Sample',
+      trySampleTitle: 'Open a built-in multi-chapter sample',
     },
     goalbar: {
       aria: 'Word goal progress {pct}% — {n} of {goal} words',
@@ -155,6 +157,7 @@ export const en = {
       saved: 'Saved',
       savedAs: 'Saved as new file',
       newDoc: 'New document',
+      sampleLoaded: 'Sample chapter loaded',
       saveFailed: 'Save failed: could not write file',
       saveFailedDetail: 'Save failed: {reason}',
       unsupportedType: 'Unsupported file type',

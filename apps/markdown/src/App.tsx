@@ -59,7 +59,7 @@ interface TabMeta {
 /** 关窗确认的三个出口：保存并关闭 / 不保存直接关 / 留在窗口里。 */
 type CloseChoice = "save" | "discard" | "cancel";
 import { resolvePath, baseDirOf } from "./services/path";
-import { WELCOME_DOCUMENT, type MarkdownDocument, type ViewMode } from "./types/index";
+import { TRY_SAMPLE_DOCUMENT, WELCOME_DOCUMENT, type MarkdownDocument, type ViewMode } from "./types/index";
 import { t, useUiLang } from "./i18n";
 import { dropRecent, parseRecent, pushRecent } from "./recent";
 
@@ -258,6 +258,11 @@ export default function App() {
   useEffect(() => {
     docRef.current = doc;
   }, [doc]);
+
+  const viewRef = useRef(view);
+  useEffect(() => {
+    viewRef.current = view;
+  }, [view]);
 
   // Typing must never wait for parsing: preview renders from a deferred
   // snapshot, so large documents stay responsive while typing.
@@ -763,6 +768,23 @@ export default function App() {
       return;
     showToast(t("toast.newDoc"), "success");
   }, [openInTab, showToast]);
+
+  /* 内置技术样张（C3-b）：空白新标签直接填入，避免多留垃圾标签；已有内容则新开标签。 */
+  const doLoadSample = useCallback(() => {
+    const cur = docRef.current;
+    if (!cur.path && !cur.modified && cur.content.trim() === "") {
+      lastSavedContentRef.current = "";
+      clearRecovery(UNTITLED_KEY);
+      setDoc({ path: null, content: TRY_SAMPLE_DOCUMENT, modified: true });
+    } else if (!openInTab(
+      { path: null, content: TRY_SAMPLE_DOCUMENT, modified: true },
+      { eol: "\n", savedContent: "", savedPath: null },
+    )) {
+      return;
+    }
+    if (viewRef.current === "editor") setView("split");
+    showToast(t("toast.sampleLoaded"), "success");
+  }, [clearRecovery, openInTab, setDoc, showToast, UNTITLED_KEY]);
 
   /* 关标签。改过的先问 —— 关掉就是丢弃，所以连恢复草稿一起清，否则下次启动
      会把这份「用户已经明确不要了」的内容当成崩溃草稿弹回来。 */
@@ -1285,6 +1307,7 @@ export default function App() {
         hasFrontmatter={hasFrontmatter}
         frontmatterOpen={frontmatterOpen}
         onToggleInfo={() => setFrontmatterOpen((v) => !v)}
+        onTrySample={doLoadSample}
       />
       <TabBar
         tabs={tabs}

@@ -29,7 +29,7 @@ import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import {
   openFile, saveFile, saveFileAs, normalizeEol, applyEol, readSavedContent, type Eol } from "./services/file";
 import { exists, readTextFile, stat } from "@tauri-apps/plugin-fs";
-import { WELCOME_DOCUMENT, type MarkdownDocument } from "./types/index";
+import { TRY_SAMPLE_DOCUMENT, WELCOME_DOCUMENT, type MarkdownDocument } from "./types/index";
 import { t, useUiLang } from "./i18n";
 import { extractFrontmatter } from "./services/markdown";
 import { convertHan } from "./services/hanVariant";
@@ -744,6 +744,14 @@ export default function App() {
     showToast(t("toast.newDoc"), "success");
   }, [showToast]);
 
+  /* 内置长文示范章（C4-b）：空态一键载入，首次打开就能看到衬线纸张、章节与目标进度。 */
+  const doLoadSample = useCallback(() => {
+    setActiveDoc((d) => ({ ...d, content: TRY_SAMPLE_DOCUMENT, modified: true }));
+    if (wordGoal === 0) setWordGoal(600);
+    if (viewMode === "preview") setViewMode("rich");
+    showToast(t("toast.sampleLoaded"), "success");
+  }, [setActiveDoc, showToast, viewMode, wordGoal]);
+
   // ── Close a doc ──────────────────────────────────────────────────
   const closeDoc = useCallback(async (id: string) => {
     const doc = docs.find((d) => d.id === id);
@@ -1236,6 +1244,16 @@ export default function App() {
               <span className="tbar-label">{t("compare.short")}</span>
             </button>
             <div className="deskbar-spacer" />
+            {activeDoc.content.trim() === "" && (
+              <button
+                className="tbar-btn labeled sample-btn"
+                onClick={doLoadSample}
+                title={t("desk.trySampleTitle")}
+                aria-label={t("desk.trySample")}
+              >
+                <span className="tbar-label">{t("desk.trySample")}</span>
+              </button>
+            )}
             {wordGoal > 0 && (
               <span className="desk-meta">
                 {t("desk.meta", { n: stats.words, goal: wordGoal, rest: goalLeft })}
