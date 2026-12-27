@@ -104,6 +104,8 @@ export const zh: Strings = {
       totalWords: '总字数',
       ofGoal: '目标 {goal}',
       docsProgress: '{completed} / {total} 个文档达标',
+      streak: '连续 {days} 天',
+      stripAria: '近 28 天写作热力条',
     },
     confirm: {
       recover: '检测到未保存的草稿，是否恢复？',

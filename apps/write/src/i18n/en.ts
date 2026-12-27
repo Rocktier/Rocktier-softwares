@@ -103,6 +103,8 @@ export const en = {
       totalWords: 'Total words',
       ofGoal: 'of {goal} goal',
       docsProgress: '{completed} / {total} docs hit goal',
+      streak: '{days}d streak',
+      stripAria: 'Last 28 days writing activity',
     },
     confirm: {
       recover: 'An unsaved draft was found. Restore it?',

@@ -1643,3 +1643,96 @@ button:active:not(:disabled),
 }
 .live-editor .cm-editor.cm-focused { outline: none; }
 
+/* ── 幻灯片演示模式（Batch C3）──────────────────────────────────────── */
+.slide-deck {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+.slide-progress {
+  height: 2px;
+  background: var(--border);
+  overflow: hidden;
+}
+.slide-progress i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left center;
+  transition: transform var(--dur-hover) var(--ease);
+}
+.slide-stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 64px;
+}
+.slide-card {
+  width: min(920px, 100%);
+  font-size: 18px;
+  line-height: 1.7;
+}
+.slide-empty {
+  color: var(--text-tertiary);
+  font-size: var(--fs-md);
+}
+.slide-hud {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-secondary);
+}
+.slide-hint {
+  font-size: var(--fs-xs);
+  color: var(--text-tertiary);
+}
+.slide-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.slide-counter {
+  min-width: 56px;
+  text-align: center;
+  font-size: var(--fs-xs);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+.slide-btn {
+  padding: 5px 12px;
+  font-size: var(--fs-xs);
+  border-radius: var(--radius-8);
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background-color var(--dur-hover) var(--ease), border-color var(--dur-hover) var(--ease);
+}
+.slide-btn:hover:not(:disabled) {
+  background: var(--bg-card-hover);
+  border-color: var(--border-hover);
+}
+.slide-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.slide-exit {
+  border-color: var(--border-hover);
+}
+@media (prefers-reduced-motion: reduce) {
+  .slide-progress i,
+  .slide-btn { transition: none; }
+}
+

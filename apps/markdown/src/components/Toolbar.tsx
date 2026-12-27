@@ -19,6 +19,7 @@ interface Props {
   onFindReplace: () => void;
   onExportPdf: () => void;
   onExportHtml: () => void;
+  onStartSlides?: () => void;
   hasFrontmatter: boolean;
   frontmatterOpen: boolean;
   onToggleInfo: () => void;
@@ -39,6 +40,7 @@ export const Toolbar = memo(function Toolbar({
   onFindReplace,
   onExportPdf,
   onExportHtml,
+  onStartSlides,
   hasFrontmatter,
   frontmatterOpen,
   onToggleInfo,
@@ -186,6 +188,14 @@ export const Toolbar = memo(function Toolbar({
             <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
           </svg>
         </button>
+        {onStartSlides && (
+          <button className="tbar-btn" onClick={onStartSlides} title={t("toolbar.present")} aria-label={t("toolbar.present")}>
+            <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="1.5" y="2.5" width="12" height="8" rx="1.2" />
+              <path d="M5.5 13h4M7.5 10.5V13M6.3 5.2l3 1.3-3 1.3z" />
+            </svg>
+          </button>
+        )}
         {/* 主操作是导出 PDF，图标级的 HTML 导出与它并列：两者都是「把文档
             交给别人」，不抢主按钮的视线，但也不该藏进二级菜单里。 */}
         <button className="tbar-btn" onClick={onExportHtml} title={t("toolbar.exportHtml")} aria-label={t("toolbar.exportHtml")}>

@@ -230,6 +230,9 @@ export const en = {
     confirmWarning:
       'The underlying text is permanently removed. After saving, no PDF reader can select, copy, or recover it — not even this app. Undo only works before you save.',
     confirmRun: 'Delete text permanently',
+    verifiedClean: 'Verified: 0 residual text under redacted regions ({count} object(s) permanently deleted)',
+    verifiedResidual: 'Warning: {count} redacted region(s) still contain detectable text — inspect or flatten before sharing',
+    dismiss: 'Dismiss verification banner',
     done: 'Redacted {count} text object(s)',
     crossed: '{count} object(s) extended past a region and were removed entirely.',
     residual: 'Warning: text may still remain in {count} region(s). Verify before sharing.',

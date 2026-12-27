@@ -727,6 +727,68 @@
 }
 
 /* 应用/取消浮出条：与 FindBar 同位同款，红色系提醒这里等着一个不可逆决定。 */
+.redact-audit {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(560px, calc(100% - 32px));
+  padding: 8px 12px;
+  border-radius: var(--radius-10);
+  border: 1px solid var(--border-hover);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--elev-floating);
+}
+.redact-audit.is-clean {
+  border-color: var(--success);
+}
+.redact-audit.is-warn {
+  border-color: var(--danger);
+}
+.redact-audit-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  color: var(--on-accent);
+}
+.redact-audit.is-clean .redact-audit-icon {
+  background: var(--success);
+  color: var(--bg-primary);
+}
+.redact-audit.is-warn .redact-audit-icon {
+  background: var(--danger);
+}
+.redact-audit-text {
+  line-height: 1.4;
+}
+.redact-audit-close {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: var(--radius-5);
+}
+.redact-audit-close:hover {
+  color: var(--text-primary);
+  background: var(--bg-card-hover);
+}
+
 .redactbar {
   position: absolute;
   top: 12px;

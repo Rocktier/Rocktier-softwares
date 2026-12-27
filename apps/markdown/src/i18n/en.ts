@@ -44,6 +44,7 @@ export const en = {
       exportPdf: 'Export PDF (⌘⇧P)',
       export: 'Export PDF',
       exportHtml: 'Export standalone HTML',
+      present: 'Slide deck mode',
       info: 'Document info',
       theme: 'Toggle theme',
       unsaved: 'Unsaved changes',
@@ -203,6 +204,13 @@ export const en = {
       close: 'Close',
       openReleases: 'Open releases',
       openReleasesHint: 'You can also open the releases page directly.',
+    },
+    slides: {
+      prev: 'Prev',
+      next: 'Next',
+      exit: 'Exit',
+      empty: 'Add --- between sections to create slides.',
+      hint: '← / → or Space to navigate · Esc to exit',
     },
   };
 

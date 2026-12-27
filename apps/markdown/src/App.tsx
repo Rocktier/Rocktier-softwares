@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Toolbar } from "./components/Toolbar";
 import { Editor } from "./components/Editor";
 import { Preview } from "./components/Preview";
+import { SlideDeck } from "./components/SlideDeck";
 import { Sidebar } from "./components/Sidebar";
 import { FindReplace } from "./components/FindReplace";
 import { LiveEditor } from "./components/LiveEditor";
@@ -180,6 +181,7 @@ export default function App() {
   /** 离场标记：先播 --dur-exit（200ms）再卸载，见 dismissToast。 */
   const [toastLeaving, setToastLeaving] = useState(false);
   const [frontmatterOpen, setFrontmatterOpen] = useState(false);
+  const [slidesOpen, setSlidesOpen] = useState(false);
   const [findReplaceOpen, setFindReplaceOpen] = useState(false);
   const [cursorLine, setCursorLine] = useState(1);
   const [cursorCol, setCursorCol] = useState(1);
@@ -1279,6 +1281,7 @@ export default function App() {
         onFindReplace={toggleFindReplace}
         onExportPdf={doExportPdf}
         onExportHtml={doExportHtml}
+        onStartSlides={() => setSlidesOpen(true)}
         hasFrontmatter={hasFrontmatter}
         frontmatterOpen={frontmatterOpen}
         onToggleInfo={() => setFrontmatterOpen((v) => !v)}
@@ -1430,6 +1433,9 @@ export default function App() {
         >
           {toast.msg}
         </div>
+      )}
+      {slidesOpen && (
+        <SlideDeck content={doc.content} onClose={() => setSlidesOpen(false)} />
       )}
     </div>
   );

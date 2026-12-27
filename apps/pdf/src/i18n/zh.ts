@@ -231,6 +231,9 @@ export const zh: Strings = {
     confirmWarning:
       '底层文字将被永久移除。保存之后，任何 PDF 阅读器都无法选中、复制或找回这些文字——本应用也不能。撤销只在保存之前有效。',
     confirmRun: '永久删除文字',
+    verifiedClean: '已核验：涂黑区底层 0 文本残留（已永久删除 {count} 处文字对象）',
+    verifiedResidual: '警告：{count} 处涂黑区域仍检出残留文字——外发前请复核或执行压平',
+    dismiss: '关闭核验提示',
     done: '已删除 {count} 个文本对象',
     crossed: '{count} 个对象跨出区域边界，已被整块删除。',
     residual: '警告：{count} 个区域内疑似仍有文字，分享前请自行核验。',

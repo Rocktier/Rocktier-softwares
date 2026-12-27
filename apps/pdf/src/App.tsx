@@ -192,6 +192,11 @@ export function App() {
   // 累积在画布上，等用户在确认弹层里点头才真正应用——永久删除必须有一道闸。
   const [redactMode, setRedactMode] = useState(false);
   const [redactRects, setRedactRects] = useState<RedactRect[]>([]);
+  const [redactAudit, setRedactAudit] = useState<{
+    removed: number;
+    crossed: number;
+    residualRegions: number;
+  } | null>(null);
   const [redactConfirm, setRedactConfirm] = useState(false);
   const [noteAt, setNoteAt] = useState<{ page: number; x: number; y: number } | null>(null);
   const [sigPath, setSigPath] = useState<string | null>(null);
@@ -916,6 +921,7 @@ export function App() {
   const cancelRedact = useCallback(() => {
     setRedactRects([]);
     setRedactMode(false);
+    setRedactAudit(null);
   }, []);
 
   const confirmRedact = useCallback(async () => {
@@ -933,6 +939,11 @@ export function App() {
     if (!outcome) return;
     setRedactRects([]);
     setRedactMode(false);
+    setRedactAudit({
+      removed: outcome.removed,
+      crossed: outcome.crossed,
+      residualRegions: outcome.residualRegions,
+    });
 
     const parts = [t('redact.done', { count: outcome.removed })];
     if (outcome.crossed > 0) {
@@ -1275,6 +1286,30 @@ export function App() {
                     onApply={() => setRedactConfirm(true)}
                     onCancel={cancelRedact}
                   />
+                ) : null}
+                {redactAudit && redactRects.length === 0 ? (
+                  <div
+                    className={`redact-audit ${redactAudit.residualRegions === 0 ? 'is-clean' : 'is-warn'}`}
+                    role="status"
+                    aria-live="polite"
+                  >
+                    <span className="redact-audit-icon" aria-hidden="true">
+                      {redactAudit.residualRegions === 0 ? '✓' : '!'}
+                    </span>
+                    <span className="redact-audit-text">
+                      {redactAudit.residualRegions === 0
+                        ? t('redact.verifiedClean', { count: redactAudit.removed })
+                        : t('redact.verifiedResidual', { count: redactAudit.residualRegions })}
+                    </span>
+                    <button
+                      type="button"
+                      className="redact-audit-close"
+                      aria-label={t('redact.dismiss')}
+                      onClick={() => setRedactAudit(null)}
+                    >
+                      ×
+                    </button>
+                  </div>
                 ) : null}
                 {findOpen ? (
                   <FindBar

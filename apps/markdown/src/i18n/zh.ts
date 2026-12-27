@@ -45,6 +45,7 @@ export const zh: Strings = {
       exportPdf: '导出 PDF (⌘⇧P)',
       export: '导出 PDF',
       exportHtml: '导出单文件 HTML',
+      present: '幻灯片演示模式',
       info: '文档信息',
       theme: '切换日夜模式',
       unsaved: '有未保存的更改',
@@ -204,5 +205,12 @@ export const zh: Strings = {
       close: '关闭',
       openReleases: '打开发布页',
       openReleasesHint: '也可以直接打开发布页查看。',
+    },
+    slides: {
+      prev: '上一页',
+      next: '下一页',
+      exit: '退出',
+      empty: '在章节之间插入 --- 即可自动切分幻灯片。',
+      hint: '← / → 或空格翻页 · Esc 退出',
     },
   };

@@ -2352,6 +2352,37 @@ button:active:not(:disabled),
   filter: brightness(0.96);
 }
 
+/* ── 本地 28 天连续写作热力条（Batch C4）───────────────────────────── */
+.ws-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ws-streak {
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.ws-strip {
+  margin-top: 6px;
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: 3px;
+}
+
+.ws-cell {
+  height: 6px;
+  border-radius: var(--radius-4);
+}
+.ws-l0 { background: var(--bg-card-hover); }
+.ws-l1 { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+.ws-l2 { background: color-mix(in srgb, var(--accent) 50%, transparent); }
+.ws-l3 { background: color-mix(in srgb, var(--accent) 74%, transparent); }
+.ws-l4 { background: var(--accent); }
+
 @font-face {
   font-family: "Rocktier CJK";
   src: url("../fonts/RocktierCJK-Subset.woff2") format("woff2");
