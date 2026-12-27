@@ -13,7 +13,17 @@
   import UpdateDialog from "./components/UpdateDialog.svelte";
   import { HAS_SHARE_SHEET, shareFiles, nextLampState, BREATH_DONE_MS } from "./family-core";
   import type { BreathLampState } from "./family-core";
-  import { app, openFiles, switchTab, closeTab, setStatus, setLang, setUprightText } from "./lib/state.svelte";
+  import {
+    app,
+    openFiles,
+    switchTab,
+    closeTab,
+    setStatus,
+    setLang,
+    setUprightText,
+    openSearch,
+    closeSearch,
+  } from "./lib/state.svelte";
   import { openLicense, onLicenseExpired, refreshLicense, revalidateLicence } from "./lib/license";
   import { checkForUpdates, currentVersion, type UpdateResult, type UpdateState } from "./lib/updates";
   import { t } from "./lib/i18n.svelte";
@@ -46,6 +56,30 @@
 
   function toggleChainTool() {
     app.tool = app.tool === "measureChain" ? "pan" : "measureChain";
+  }
+
+  function toggleAreaTool() {
+    app.tool = app.tool === "measureArea" ? "pan" : "measureArea";
+  }
+
+  function toggleCalibrateTool() {
+    app.tool = app.tool === "calibrate" ? "pan" : "calibrate";
+  }
+
+  function onGlobalKey(e: KeyboardEvent) {
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "f") {
+      if (!app.scene) return;
+      e.preventDefault();
+      if (app.searchOpen) app.searchFocusTick++;
+      else openSearch();
+      return;
+    }
+    if (e.key === "Escape" && app.searchOpen) {
+      const el = e.target as HTMLElement | null;
+      if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+      if (app.exportOpen || app.aboutOpen || app.updateOpen || app.licenseOpen) return;
+      closeSearch();
+    }
   }
 
   /* ── 界面主题 ───────────────────────────────────────────────────
@@ -246,6 +280,8 @@
   });
 </script>
 
+<svelte:window onkeydown={onGlobalKey} />
+
 <div class="app">
   <header class="app-head">
     <div class="brand">
@@ -387,6 +423,28 @@
       </button>
       <button
         class="tool"
+        aria-pressed={app.tool === "measureArea"}
+        title={t("areaTool")} aria-label={t("areaTool")}
+        onclick={toggleAreaTool}
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 8 12 4l8 5-2 10H6L4 8z" />
+          <circle cx="4" cy="8" r="1.5" /><circle cx="12" cy="4" r="1.5" /><circle cx="20" cy="9" r="1.5" /><circle cx="18" cy="19" r="1.5" /><circle cx="6" cy="19" r="1.5" />
+        </svg>
+      </button>
+      <button
+        class="tool"
+        aria-pressed={app.tool === "calibrate"}
+        title={t("calibrate")} aria-label={t("calibrate")}
+        onclick={toggleCalibrateTool}
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 16 16 4l4 4L8 20l-4-4z" />
+          <path d="m9 11 2 2M12 8l2 2M15 5l2 2" />
+        </svg>
+      </button>
+      <button
+        class="tool"
         aria-pressed={app.uprightText}
         title={t("uprightText")} aria-label={t("uprightText")}
         onclick={() => setUprightText(!app.uprightText)}
@@ -408,7 +466,24 @@
           <line x1="15" y1="3" x2="15" y2="21" />
         </svg>
       </button>
+      <button
+        class="tool"
+        aria-expanded={app.searchOpen}
+        title={`${t("searchToolbar")} (Ctrl/⌘ F)`}
+        aria-label={t("searchToolbar")}
+        onclick={openSearch}
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="m16 16 4.5 4.5" />
+        </svg>
+      </button>
       <div class="spacer"></div>
+      {#if app.calibration}
+        <div class="units cal-chip" title={`${t("calibrateActive")} · factor ${app.calibration.factor.toFixed(4)}`}>
+          <span>{t("calibrateActive")}</span><b>{formatCoord(app.calibration.realLength, app.calibration.unit)}</b>
+        </div>
+      {/if}
       {#if unitLabel(app.scene.meta.insunits)}
         <div class="units"><span>{t("units")}</span><b>{unitLabel(app.scene.meta.insunits)}</b></div>
       {/if}

@@ -1,13 +1,13 @@
 <script lang="ts">
   import { onMount, onDestroy } from "svelte";
-  import { app } from "../lib/state.svelte";
+  import { app, closeSearch } from "../lib/state.svelte";
   import { Renderer } from "../lib/renderer";
   import { Camera, checkProjection } from "../lib/camera";
   import { drawTexts, drawMeasure, syncCanvasSize } from "../lib/text";
   import { formatDist, unitLabel } from "../lib/format";
   import { t } from "../lib/i18n.svelte";
   import { buildSnapIndex, nearestSnap, SNAP_PX, type SnapHit, type SnapIndex } from "../lib/snap";
-  import { chainSummary, type Pt } from "../lib/measure";
+  import { chainSummary, polygonArea, calibratedLength, areaDisplay, type Pt } from "../lib/measure";
 
   let wrap: HTMLDivElement;
   let glCanvas: HTMLCanvasElement;
@@ -43,6 +43,9 @@
   let dragMoved = false;
   /** Pointer travel (CSS px) that turns a press into a drag, not a jittery click. */
   const DRAG_SLOP_PX = 5;
+  /** 查找结果定位的相机缓动。 */
+  let tweenRaf = 0;
+  let tweenToken = 0;
 
   const dpr = () => Math.min(window.devicePixelRatio || 1, 2.5);
 
@@ -58,6 +61,7 @@
     // 标签切换：恢复目标标签上次的相机；从未看过（camera=null）则整图适配。
     if (app.activeTab !== lastTab) {
       lastTab = app.activeTab;
+      cancelTween();
       const tab = app.tabs[app.activeTab];
       if (tab?.camera) {
         cam.cx = tab.camera.cx;
@@ -102,7 +106,6 @@
     // reactivity graph quiet (nothing renders from these numbers).
     app.camera = { cx: cam.cx, cy: cam.cy, scale: cam.scale, fitScale: cam.fitScale, vw: cam.vw, vh: cam.vh };
     const th = themeColors();
-    const unit = unitLabel(app.scene.meta.insunits);
     if (glUsable) {
       checkProjection(cam);
       renderer.draw(glCanvas, cam, app.activeLayout, {
@@ -133,16 +136,189 @@
           dpr: dpr(),
           red: th.red,
           label: app.measureResult
-            ? formatDist(app.measureResult.dist, unit)
+            ? formatLength(app.measureResult.dist)
             : pending && cursorWorld
-              ? formatDist(Math.hypot(cursorWorld.x - pending.x, cursorWorld.y - pending.y), unit)
+              ? formatLength(Math.hypot(cursorWorld.x - pending.x, cursorWorld.y - pending.y))
               : null,
           snapLabel: snapHit
             ? t(snapHit.kind === "midpoint" ? "snapMidpoint" : "snapEndpoint")
             : null,
         });
       }
+      if (app.tool === "measureArea" && app.areaPoints.length) {
+        drawAreaPolygon(
+          ctx,
+          cam,
+          app.areaPoints,
+          app.areaClosed,
+          cursorWorld,
+          dpr(),
+          th.red,
+          app.areaResult ? formatArea(app.areaResult.area) : null,
+        );
+      }
+      if (app.tool === "calibrate") {
+        const rawUnit = unitLabel(app.scene.meta.insunits);
+        drawMeasure(ctx, cam, {
+          pending: app.calibrateStart,
+          result: app.calibrateEdge,
+          cursor: cursorWorld,
+          snap: snapHit,
+          dpr: dpr(),
+          red: th.red,
+          label: app.calibrateEdge
+            ? formatDist(app.calibrateEdge.dist, rawUnit)
+            : app.calibrateStart && cursorWorld
+              ? formatDist(Math.hypot(cursorWorld.x - app.calibrateStart.x, cursorWorld.y - app.calibrateStart.y), rawUnit)
+              : null,
+          snapLabel: snapHit
+            ? t(snapHit.kind === "midpoint" ? "snapMidpoint" : "snapEndpoint")
+            : null,
+        });
+      }
+      if (app.searchTarget) drawSearchHighlight(ctx, cam, app.searchTarget, dpr());
     }
+  }
+
+  function formatLength(raw: number): string {
+    const c = calibratedLength(raw, app.calibration);
+    return formatDist(c.value, c.unit ?? unitLabel(app.scene?.meta.insunits));
+  }
+
+  function formatArea(rawArea: number): string {
+    const a = areaDisplay(rawArea, app.areaUnit, app.calibration, app.scene?.meta.insunits);
+    return formatDist(a.value, a.label);
+  }
+
+  function closeArea() {
+    if (app.areaPoints.length < 3) return;
+    app.areaClosed = true;
+    app.areaResult = { area: polygonArea(app.areaPoints), points: app.areaPoints.length };
+    requestDraw();
+  }
+
+  function cancelTween() {
+    if (tweenRaf) cancelAnimationFrame(tweenRaf);
+    tweenRaf = 0;
+    tweenToken++;
+  }
+
+  function animateCameraTo(cx: number, cy: number, scale: number) {
+    cancelTween();
+    const token = tweenToken;
+    const finish = () => {
+      cam.cx = cx;
+      cam.cy = cy;
+      cam.scale = scale;
+      app.zoomPct = Math.min(99999, Math.max(1, Math.round((cam.scale / cam.fitScale) * 100)));
+      requestDraw();
+    };
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    const fromScale = cam.scale;
+    if (reduce || !(fromScale > 0) || !(scale > 0)) {
+      finish();
+      return;
+    }
+    const fromCx = cam.cx;
+    const fromCy = cam.cy;
+    const start = performance.now();
+    const dur = 320;
+    const step = (now: number) => {
+      if (token !== tweenToken) return;
+      const t = Math.min(1, (now - start) / dur);
+      const k = 1 - Math.pow(1 - t, 3);
+      cam.cx = fromCx + (cx - fromCx) * k;
+      cam.cy = fromCy + (cy - fromCy) * k;
+      cam.scale = fromScale * Math.pow(scale / fromScale, k);
+      app.zoomPct = Math.min(99999, Math.max(1, Math.round((cam.scale / cam.fitScale) * 100)));
+      requestDraw();
+      if (t < 1) tweenRaf = requestAnimationFrame(step);
+      else tweenRaf = 0;
+    };
+    tweenRaf = requestAnimationFrame(step);
+  }
+
+  function drawAreaPolygon(
+    ctx: CanvasRenderingContext2D,
+    cam: Camera,
+    points: readonly Pt[],
+    closed: boolean,
+    cursor: Pt | null,
+    ratio: number,
+    color: string,
+    label: string | null,
+  ) {
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const screen = points.map((p) => cam.screenFromWorld(p.x, p.y));
+    ctx.lineWidth = 1.5;
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    if (screen.length >= 2) {
+      ctx.beginPath();
+      screen.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.sx, pt.sy) : ctx.lineTo(pt.sx, pt.sy)));
+      if (closed) ctx.closePath();
+      else if (cursor) {
+        const c = cam.screenFromWorld(cursor.x, cursor.y);
+        ctx.lineTo(c.sx, c.sy);
+      }
+      if (closed) {
+        ctx.save();
+        ctx.fillStyle = "rgba(255,74,61,0.14)";
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.stroke();
+    }
+    for (const s of screen) {
+      ctx.beginPath();
+      ctx.arc(s.sx, s.sy, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (!closed && screen.length >= 3) {
+      // 起点套环：提示「点这里闭合」
+      ctx.beginPath();
+      ctx.arc(screen[0].sx, screen[0].sy, 7, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (label && closed && screen.length) {
+      let sx = 0;
+      let sy = 0;
+      for (const s of screen) {
+        sx += s.sx;
+        sy += s.sy;
+      }
+      sx /= screen.length;
+      sy /= screen.length;
+      ctx.font = '12px "SF Mono", ui-monospace, monospace';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = "rgba(255,255,255,0.9)";
+      ctx.strokeText(label, sx, sy - 8);
+      ctx.fillStyle = color;
+      ctx.fillText(label, sx, sy - 8);
+    }
+  }
+
+  function drawSearchHighlight(
+    ctx: CanvasRenderingContext2D,
+    cam: Camera,
+    target: { minX: number; minY: number; maxX: number; maxY: number },
+    ratio: number,
+  ) {
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const tl = cam.screenFromWorld(target.minX, target.maxY);
+    const br = cam.screenFromWorld(target.maxX, target.minY);
+    const x = Math.min(tl.sx, br.sx) - 4;
+    const y = Math.min(tl.sy, br.sy) - 4;
+    const w = Math.max(2, Math.abs(br.sx - tl.sx) + 8);
+    const h = Math.max(2, Math.abs(br.sy - tl.sy) + 8);
+    ctx.fillStyle = "rgba(255, 214, 10, 0.16)";
+    ctx.fillRect(x, y, w, h);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(255, 214, 10, 0.95)";
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
   }
 
   function requestDraw() {
@@ -155,6 +331,14 @@
     void app.activeLayout;
     void app.tool;
     void app.measureResult;
+    void app.areaPoints.length;
+    void app.areaClosed;
+    void app.areaResult;
+    void app.areaUnit;
+    void app.calibration;
+    void app.calibrateStart;
+    void app.calibrateEdge;
+    void app.searchTarget;
     void app.hidden.size;
     requestDraw();
   });
@@ -210,6 +394,29 @@
       app.chainPoints = [];
       app.chainResult = null;
     }
+    if (app.tool !== "measureArea") {
+      app.areaPoints = [];
+      app.areaClosed = false;
+      app.areaResult = null;
+    }
+    if (app.tool !== "calibrate") {
+      app.calibrateStart = null;
+      app.calibrateEdge = null;
+    }
+    requestDraw();
+  });
+
+  // 查找结果：平滑移镜到目标包围盒并高亮。每次点击都会 bump searchTick。
+  $effect(() => {
+    void app.searchTick;
+    const target = app.searchTarget;
+    if (!target || !app.scene) return;
+    const w = Math.max(1e-6, target.maxX - target.minX);
+    const h = Math.max(1e-6, target.maxY - target.minY);
+    // 目标落在视口内约 48px 高，同时不超出视口宽度/高度。
+    const scale = Math.min(48 / h, (cam.vw * 0.75) / w, (cam.vh * 0.5) / h);
+    const clamped = Math.min(Math.max(scale, 1e-9), 1e9);
+    animateCameraTo((target.minX + target.maxX) / 2, (target.minY + target.maxY) / 2, clamped);
     requestDraw();
   });
 
@@ -232,7 +439,8 @@
     const p = canvasPoint(e);
     const w = cam.worldFromScreen(p.sx, p.sy);
     snapHit =
-      (app.tool === "measure" || app.tool === "measureChain") && !e.shiftKey
+      (app.tool === "measure" || app.tool === "measureChain" || app.tool === "measureArea" || app.tool === "calibrate") &&
+      !e.shiftKey
         ? nearestSnap(snapIndex, w.x, w.y, SNAP_PX / cam.scale)
         : null;
     cursorWorld = snapHit ?? w;
@@ -282,6 +490,7 @@
 
   function onWheel(e: WheelEvent) {
     e.preventDefault();
+    cancelTween();
     // Normalise deltaMode: Firefox reports lines (≈3) and some Windows drivers
     // report pages (≈100), both of which would make one notch nearly a no-op
     // (or a teleport) against a factor tuned for pixels.
@@ -310,6 +519,54 @@
       }
       return;
     }
+    if (app.tool === "measureArea" && e.button === 0) {
+      cancelTween();
+      const { p, w } = cursorAt(e);
+      if (app.areaClosed) {
+        // 已闭合：下一次点击开始新多边形。
+        app.areaPoints = [w];
+        app.areaClosed = false;
+        app.areaResult = null;
+        requestDraw();
+        return;
+      }
+      if (e.detail >= 2) {
+        // 双击的第二下不重复落点；已有的点（双击第一下 + 之前点击）满 3 点就闭合。
+        closeArea();
+        return;
+      }
+      if (app.areaPoints.length >= 3) {
+        const first = app.areaPoints[0];
+        const fs = cam.screenFromWorld(first.x, first.y);
+        if (Math.hypot(p.sx - fs.sx, p.sy - fs.sy) <= 12) {
+          closeArea();
+          return;
+        }
+      }
+      app.areaPoints = [...app.areaPoints, w];
+      requestDraw();
+      return;
+    }
+    if (app.tool === "calibrate" && e.button === 0) {
+      cancelTween();
+      const { w } = cursorAt(e);
+      if (!app.calibrateStart) {
+        app.calibrateStart = w;
+        app.calibrateEdge = null;
+      } else {
+        const start = app.calibrateStart;
+        app.calibrateEdge = {
+          x1: start.x,
+          y1: start.y,
+          x2: w.x,
+          y2: w.y,
+          dist: Math.hypot(w.x - start.x, w.y - start.y),
+        };
+        app.calibrateStart = null;
+      }
+      requestDraw();
+      return;
+    }
     if (app.tool === "measureChain" && e.button === 0) {
       // 逐点累加；吸附与单次量距同一套（Shift 绕过）。
       const { w } = cursorAt(e);
@@ -336,6 +593,7 @@
       return;
     }
     if (e.button === 0 || e.button === 1 || e.button === 2) {
+      cancelTween();
       dragging = true;
       panning = true;
       last = { sx: e.clientX, sy: e.clientY };
@@ -351,7 +609,12 @@
       cam.panByPixels(e.clientX - last.sx, e.clientY - last.sy);
       last = { sx: e.clientX, sy: e.clientY };
       requestDraw();
-    } else if (app.tool === "measure") {
+    } else if (
+      app.tool === "measure" ||
+      app.tool === "measureChain" ||
+      app.tool === "measureArea" ||
+      app.tool === "calibrate"
+    ) {
       requestDraw();
     }
   }
@@ -393,6 +656,11 @@
         // is running) — don't cancel the measure behind its back.
         return;
       }
+      if (app.searchOpen) {
+        closeSearch();
+        requestDraw();
+        return;
+      }
       if (app.aboutOpen) {
         app.aboutOpen = false;
         return;
@@ -403,8 +671,18 @@
       app.measureResult = null;
       app.chainPoints = [];
       app.chainResult = null;
+      app.areaPoints = [];
+      app.areaClosed = false;
+      app.areaResult = null;
+      app.calibrateStart = null;
+      app.calibrateEdge = null;
       app.tool = "pan";
       requestDraw();
+    } else if (e.key === "Enter") {
+      if (app.tool === "measureArea" && !app.areaClosed && app.areaPoints.length >= 3) {
+        e.preventDefault();
+        closeArea();
+      }
     } else if (e.key === "f" || e.key === "F") {
       if (app.scene) {
         fitRequested = "all";
@@ -459,6 +737,7 @@
     ro?.disconnect();
     dprMq?.removeEventListener("change", onDprChange);
     if (raf) cancelAnimationFrame(raf);
+    cancelTween();
     renderer.dispose();
   });
 </script>

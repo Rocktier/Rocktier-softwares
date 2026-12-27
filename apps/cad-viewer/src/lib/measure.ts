@@ -87,3 +87,133 @@ export function chainSummary(points: readonly Pt[]): ChainSummary {
     angles,
   };
 }
+
+/* ------------------------------------------------------------------ B2
+ * 面积单位换算与比例校准。
+ *
+ * 图纸世界坐标没有物理单位：校准前 1 个世界单位就是 1 个图纸单位。
+ * 校准记录「一段已知边的图上长度 rawLength → 用户填写的真实长度
+ * realLength（单位 unit）」得到的 factor = realLength / rawLength。
+ * 之后距离乘 factor、面积乘 factor²，面积再按 mm² / m² / ft² 换算。
+ * 纯函数，不碰 Svelte / DOM，Node 测试可直接 import。
+ */
+
+export type LengthUnit = "mm" | "cm" | "m" | "in" | "ft";
+export type AreaUnit = "mm2" | "m2" | "ft2";
+
+export interface Calibration {
+  /** 用户填写的真实长度（unit 为单位）。 */
+  realLength: number;
+  /** 在图上量到的已知边原始长度（世界单位）。 */
+  rawLength: number;
+  /** 1 世界单位 = factor × unit；距离乘 factor、面积乘 factor²。 */
+  factor: number;
+  unit: LengthUnit;
+}
+
+const METERS_PER_UNIT: Record<LengthUnit, number> = {
+  mm: 0.001,
+  cm: 0.01,
+  m: 1,
+  in: 0.0254,
+  ft: 0.3048,
+};
+
+const AREA_UNIT_M2: Record<AreaUnit, number> = {
+  mm2: 1e-6,
+  m2: 1,
+  ft2: 0.09290304,
+};
+
+export const LENGTH_UNITS: readonly LengthUnit[] = ["mm", "cm", "m", "in", "ft"];
+export const AREA_UNITS: readonly AreaUnit[] = ["mm2", "m2", "ft2"];
+export const AREA_UNIT_LABELS: Record<AreaUnit, string> = {
+  mm2: "mm²",
+  m2: "m²",
+  ft2: "ft²",
+};
+
+function isLengthUnit(v: unknown): v is LengthUnit {
+  return typeof v === "string" && v in METERS_PER_UNIT;
+}
+
+export function isAreaUnit(v: unknown): v is AreaUnit {
+  return typeof v === "string" && v in AREA_UNIT_M2;
+}
+
+/** 长度换算：from → to，单位均按米制基准。 */
+export function convertLength(value: number, from: LengthUnit, to: LengthUnit): number {
+  if (!Number.isFinite(value)) return 0;
+  if (!isLengthUnit(from) || !isLengthUnit(to)) return value;
+  return (value * METERS_PER_UNIT[from]) / METERS_PER_UNIT[to];
+}
+
+/** 面积换算：入参 from 是长度单位，表示 from²（如 mm² → m² / ft²）。 */
+export function convertArea(value: number, from: LengthUnit, to: AreaUnit): number {
+  if (!Number.isFinite(value)) return 0;
+  if (!isLengthUnit(from) || !isAreaUnit(to)) return value;
+  const fromM2 = METERS_PER_UNIT[from] * METERS_PER_UNIT[from];
+  return (value * fromM2) / AREA_UNIT_M2[to];
+}
+
+/** 由 $INSUNITS 得到图纸的基础长度单位；未声明（0/未知）时面积换算按 mm 计。 */
+export function baseLengthUnit(insunits: number | undefined): LengthUnit {
+  switch (insunits) {
+    case 1:
+      return "in";
+    case 2:
+      return "ft";
+    case 4:
+      return "mm";
+    case 5:
+      return "cm";
+    case 6:
+      return "m";
+    default:
+      return "mm";
+  }
+}
+
+/** 用一段已知边建立校准；任一端非正数 / 非有限值都返回 null（永不静默写入坏比例）。 */
+export function makeCalibration(rawLength: number, realLength: number, unit: LengthUnit = "mm"): Calibration | null {
+  if (!Number.isFinite(rawLength) || !Number.isFinite(realLength)) return null;
+  if (rawLength <= 0 || realLength <= 0) return null;
+  if (!isLengthUnit(unit)) return null;
+  return { realLength, rawLength, factor: realLength / rawLength, unit };
+}
+
+/** localStorage 反序列化校验：坏数据不进入测量显示。 */
+export function isCalibration(v: unknown): v is Calibration {
+  if (!v || typeof v !== "object") return false;
+  const c = v as Record<string, unknown>;
+  return (
+    typeof c.realLength === "number" &&
+    Number.isFinite(c.realLength) &&
+    c.realLength > 0 &&
+    typeof c.rawLength === "number" &&
+    Number.isFinite(c.rawLength) &&
+    c.rawLength > 0 &&
+    typeof c.factor === "number" &&
+    Number.isFinite(c.factor) &&
+    c.factor > 0 &&
+    isLengthUnit(c.unit)
+  );
+}
+
+/** 把原始世界距离换成校准后的数值；未校准返回原值 + unit=null。 */
+export function calibratedLength(raw: number, cal: Calibration | null): { value: number; unit: LengthUnit | null } {
+  if (!cal) return { value: raw, unit: null };
+  return { value: raw * cal.factor, unit: cal.unit };
+}
+
+/** 面积读数：原始世界面积 → 校准 → 目标面积单位（mm² / m² / ft²）。 */
+export function areaDisplay(
+  rawArea: number,
+  target: AreaUnit,
+  cal: Calibration | null,
+  insunits: number | undefined,
+): { value: number; label: string } {
+  const from = cal ? cal.unit : baseLengthUnit(insunits);
+  const calibrated = cal ? rawArea * cal.factor * cal.factor : rawArea;
+  return { value: convertArea(calibrated, from, target), label: AREA_UNIT_LABELS[target] };
+}

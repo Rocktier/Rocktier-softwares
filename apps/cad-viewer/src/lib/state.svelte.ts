@@ -6,8 +6,71 @@ import type { Scene } from "./scene";
 import { parseBlob } from "./scene";
 import { t } from "./i18n.svelte";
 import type { LicenseInfo } from "./license";
+import { isCalibration, type AreaUnit, type Calibration } from "./measure";
 
-export type Tool = "pan" | "measure" | "measureChain";
+export type Tool = "pan" | "measure" | "measureChain" | "measureArea" | "calibrate";
+
+export interface SearchTarget {
+  id: number;
+  text: string;
+  layer: number;
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+export interface CalibrateEdge {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  dist: number;
+}
+
+function initialAreaUnit(): AreaUnit {
+  const saved = stored("rocktier.cad.areaUnit");
+  return saved === "mm2" || saved === "m2" || saved === "ft2" ? saved : "mm2";
+}
+
+/* 校准按图纸路径存 localStorage（键沿用 rocktier.cad.* 命名空间）；
+   localStorage 不可用时只保留在内存，同一会话内仍生效。 */
+function readCalibrationStore(): Record<string, Calibration> {
+  const raw = stored("rocktier.cad.calibration");
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const out: Record<string, Calibration> = {};
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (isCalibration(v)) out[k] = v;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function storedCalibration(path: string): Calibration | null {
+  if (!path) return null;
+  return readCalibrationStore()[path] ?? null;
+}
+
+function persistCalibration(path: string, cal: Calibration | null) {
+  if (!path) return;
+  const map = readCalibrationStore();
+  if (cal) map[path] = cal;
+  else delete map[path];
+  const keys = Object.keys(map);
+  if (keys.length > 60) {
+    for (const k of keys.slice(0, keys.length - 60)) delete map[k];
+  }
+  try {
+    localStorage.setItem("rocktier.cad.calibration", JSON.stringify(map));
+  } catch {
+    /* storage unavailable — session-level only */
+  }
+}
 
 /** localStorage throws when cookies/site data are blocked — never let that
  *  take the whole app down at module load. */
@@ -84,6 +147,21 @@ export const app = $state({
   /** 连续测量：逐点累积，Escape 清空。与单次拖拽量距并列，互不覆盖。 */
   chainPoints: [] as { x: number; y: number }[],
   chainResult: null as null | { segments: number; length: number; area: number; angles: number[] },
+  /** 面积测量（闭合多边形）：逐点累积，闭合后记录鞋带公式原始面积。 */
+  areaPoints: [] as { x: number; y: number }[],
+  areaClosed: false,
+  areaResult: null as null | { area: number; points: number },
+  /** 面积显示单位（mm² / m² / ft²），偏好跨会话记住。 */
+  areaUnit: initialAreaUnit() as AreaUnit,
+  /** 比例校准（按图纸路径持久化）；距离 × factor、面积 × factor²。 */
+  calibration: null as Calibration | null,
+  calibrateStart: null as null | { x: number; y: number },
+  calibrateEdge: null as null | CalibrateEdge,
+  /** 文字查找面板（Cmd/Ctrl+F）与当前高亮目标。 */
+  searchOpen: false,
+  searchFocusTick: 0,
+  searchTarget: null as null | SearchTarget,
+  searchTick: 0,
   /** Cursor position in world units; `null` while the pointer is off-canvas. */
   coords: null as null | { x: number; y: number },
   zoomPct: 100,
@@ -184,6 +262,8 @@ export interface DrawingTab {
   hidden: SvelteSet<number>;
   /** 当前标签独立的「上一图层状态」快照。 */
   prevHidden?: number[] | null;
+  /** 当前标签的比例校准（按图纸路径读取 / 切换时回写）。 */
+  calibration: Calibration | null;
   /** 每个标签保留自己的相机，切回来不会跳到别的缩放/位置。
    *  fitScale 一起存：它是缩放百分比的分母，丢了会显示假的 zoom%。 */
   camera: { cx: number; cy: number; scale: number; fitScale: number } | null;
@@ -199,6 +279,18 @@ function syncTabToApp() {
     app.activeLayout = 0;
     app.hidden.clear();
     app.prevHidden = null;
+    app.measureResult = null;
+    app.chainPoints = [];
+    app.chainResult = null;
+    app.areaPoints = [];
+    app.areaClosed = false;
+    app.areaResult = null;
+    app.calibration = null;
+    app.calibrateStart = null;
+    app.calibrateEdge = null;
+    app.searchTarget = null;
+    app.searchOpen = false;
+    app.tool = "pan";
     return;
   }
   app.scene = tab.scene;
@@ -212,6 +304,13 @@ function syncTabToApp() {
   app.measureResult = null;
   app.chainPoints = [];
   app.chainResult = null;
+  app.areaPoints = [];
+  app.areaClosed = false;
+  app.areaResult = null;
+  app.calibrateStart = null;
+  app.calibrateEdge = null;
+  app.calibration = tab.calibration;
+  app.searchTarget = null;
   app.tool = "pan";
 }
 
@@ -293,7 +392,15 @@ export async function openFile(path: string, mode: "append" | "replace" = "appen
     scene.meta.layers.forEach((l, i) => {
       if (l.off) hidden.add(i);
     });
-    const tab: DrawingTab = { path, name, scene, activeLayout: 0, hidden, camera: null };
+    const tab: DrawingTab = {
+      path,
+      name,
+      scene,
+      activeLayout: 0,
+      hidden,
+      calibration: storedCalibration(path),
+      camera: null,
+    };
     if (mode === "replace" || app.tabs.length === 0) {
       app.tabs = [tab];
       app.activeTab = 0;
@@ -346,6 +453,7 @@ export function switchTab(i: number) {
     cur.activeLayout = app.activeLayout;
     cur.hidden = new SvelteSet(Array.from(app.hidden));
     cur.prevHidden = app.prevHidden ? [...app.prevHidden] : null;
+    cur.calibration = app.calibration;
     cur.camera = app.camera.scale > 0
       ? { cx: app.camera.cx, cy: app.camera.cy, scale: app.camera.scale, fitScale: app.camera.fitScale }
       : null;
@@ -371,4 +479,42 @@ export function closeTab(i: number) {
 /** Re-open the drawing that just failed (error card "retry" action). */
 export function retryOpen() {
   if (app.lastPath) void openFile(app.lastPath);
+}
+
+// ---------------------------------------------------------------- B2 actions
+
+export function setAreaUnit(unit: AreaUnit) {
+  app.areaUnit = unit;
+  try {
+    localStorage.setItem("rocktier.cad.areaUnit", unit);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+export function setCalibration(cal: Calibration | null) {
+  app.calibration = cal;
+  const tab = app.tabs[app.activeTab];
+  if (tab) tab.calibration = cal;
+  persistCalibration(app.filePath, cal);
+}
+
+export function clearCalibration() {
+  setCalibration(null);
+}
+
+export function openSearch() {
+  if (!app.scene) return;
+  app.searchOpen = true;
+  app.searchFocusTick++;
+}
+
+export function closeSearch() {
+  app.searchOpen = false;
+  app.searchTarget = null;
+}
+
+export function setSearchTarget(target: SearchTarget) {
+  app.searchTarget = target;
+  app.searchTick++;
 }
