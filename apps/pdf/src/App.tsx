@@ -14,6 +14,7 @@ import { RedactBar } from './components/RedactBar';
 import { RedactDialog } from './components/RedactDialog';
 import { SecurityDialog } from './components/SecurityDialog';
 import { CompressDialog, type CompressRunResult } from './components/CompressDialog';
+import { DraftRecoveryBanner } from './components/DraftRecoveryBanner';
 import { CropPanel } from './components/CropPanel';
 import { MetadataDialog } from './components/MetadataDialog';
 import { MarkdownDialog } from './components/MarkdownDialog';
@@ -62,6 +63,19 @@ import type { AnnotTool, DocumentInfo, MarkupRect, RedactRect, SearchHit, StampK
 import type { PreviewSpec } from './services/toolPreview';
 import { checkForUpdates, currentVersion, type UpdateResult, type UpdateState } from './services/updates';
 import { UpdateDialog } from './components/UpdateDialog';
+import {
+  DRAFT_INTERVAL_MS,
+  buildDraft,
+  clearDraft,
+  draftCounts,
+  readDraft,
+  replayDraftAnnotations,
+  shouldOfferRecovery,
+  writeDraft,
+  type DraftAnnotationOp,
+  type DraftState,
+} from './services/draftRecovery';
+import { spreadStart, spreadStepTarget } from './services/spreadLayout';
 
 /** 打包时写死，与 tag 同源 —— 不会出现系统里装着新版本而代码里写着旧版本的错位。 */
 const APP_VERSION = currentVersion();
@@ -155,7 +169,14 @@ export function App() {
   const docPathRef = useRef<string | null>(null);
   docPathRef.current = pdf.doc?.path ?? null;
   const [zoom, setZoom] = useState(1);
+  /** 两页并排阅读模式；默认关闭（单页阅读保持原行为）。 */
+  const [spread, setSpread] = useState(false);
   const [current, setCurrent] = useState(0);
+  /** 本轮未保存的标注操作日志，供 60s 本地草稿恢复时重放。 */
+  const [draftOps, setDraftOps] = useState<DraftAnnotationOp[]>([]);
+  /** 打开文档时发现的较新本地草稿；有值时显示恢复横幅，绝不自动覆盖。 */
+  const [recovery, setRecovery] = useState<DraftState | null>(null);
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [jump, setJump] = useState<{ index: number; token: number } | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   /** 工具面板推到主画布上的实时预览（水印落点 / 裁剪框 / 分割线）。 */
@@ -302,6 +323,24 @@ export function App() {
     clearStoredRecent();
   }, []);
 
+  /** 撤销/重做成功后同步草稿日志：撤销时退回最近一条标注操作。 */
+  const stepHistory = useCallback(
+    async (direction: 'undo' | 'redo') => {
+      const ok = await pdf.stepHistory(direction);
+      if (ok && direction === 'undo') {
+        setDraftOps((prev) => prev.slice(0, -1));
+      }
+      return ok;
+    },
+    [pdf.stepHistory]
+  );
+
+  /** 打开文档后检查是否有同一文档的较新本地草稿；只提示，不自动恢复。 */
+  const offerRecovery = useCallback((info: DocumentInfo) => {
+    const draft = readDraft(info.path);
+    setRecovery(draft && shouldOfferRecovery(draft, info) ? draft : null);
+  }, []);
+
   // 菜单打开与拖拽共用：报告结果、需要时弹密码框。定义在拖拽监听之前 ——
   // useEffect 的依赖数组在渲染期求值，晚于 const 声明会踩 TDZ。
   const runOpen = useCallback(
@@ -324,6 +363,8 @@ export function App() {
         // 换文档后旧选区指向的是别的页面，必须清干净。
         setRedactRects([]);
         setRedactMode(false);
+        setDraftOps([]);
+        offerRecovery(info);
         rememberRecent(path);
         notify(t('toast.opened', { name: info.name }));
         noteAhaMoment();
@@ -338,7 +379,7 @@ export function App() {
         notify(localizeError(error, t), true);
       }
     },
-    [notify, pdf, rememberRecent, t]
+    [notify, offerRecovery, pdf, rememberRecent, t]
   );
 
   // 丢掉一份带未保存修改的内存文档是最贵的错误：任何替换先过守卫。
@@ -473,10 +514,10 @@ export function App() {
           else notify(t('toast.noDocExport'), true);
           break;
         case 'undo':
-          void pdf.stepHistory('undo');
+          void stepHistory('undo');
           break;
         case 'redo':
-          void pdf.stepHistory('redo');
+          void stepHistory('redo');
           break;
         case 'find':
           if (pdf.doc) setFindOpen(true);
@@ -521,7 +562,7 @@ export function App() {
       unlisten?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pdf.doc, pdf.stepHistory, lang]);
+  }, [pdf.doc, stepHistory, lang]);
 
   /* ── License: read the trial state once, and open the dialog whenever a write
      was refused for lack of one. Listening here rather than checking the error
@@ -560,7 +601,7 @@ export function App() {
         if (pdf.doc) setFindOpen(true);
       } else if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault();
-        void pdf.stepHistory(e.shiftKey ? 'redo' : 'undo');
+        void stepHistory(e.shiftKey ? 'redo' : 'undo');
       } else if (mod && e.shiftKey && e.key.toLowerCase() === 't') {
         e.preventDefault();
         reopenLast();
@@ -591,7 +632,7 @@ export function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pdf.selected, pdf.doc, pdf.stepHistory, guard, redactMode, redactConfirm, reopenLast]);
+  }, [pdf.selected, pdf.doc, stepHistory, guard, redactMode, redactConfirm, reopenLast]);
 
   /* ── Find ───────────────────────────────────────────────────── */
   useEffect(() => {
@@ -687,6 +728,12 @@ export function App() {
         const saved = await pdf.save();
         // 保存失败就留在守卫上，绝不能静默丢掉未保存的修改。
         if (!saved) return;
+        clearDraft(saved);
+        setDraftOps([]);
+      } else if (pdf.doc?.path) {
+        // 用户明确选择「不保存」：本地草稿也一并清掉，避免下次打开又把被丢弃的改动请回来。
+        clearDraft(pdf.doc.path);
+        setDraftOps([]);
       }
       setGuard(null);
       if (pending.kind === 'close') {
@@ -720,6 +767,8 @@ export function App() {
         setZoom(1);
         setRedactRects([]);
         setRedactMode(false);
+        setDraftOps([]);
+        offerRecovery(info);
         rememberRecent(pwPrompt.path);
         notify(t('toast.opened', { name: info.name }));
         return true;
@@ -731,20 +780,31 @@ export function App() {
       }
       return !(error === 'PASSWORD_REQUIRED' || error === 'PASSWORD_INCORRECT');
     },
-    [notify, pdf, pwPrompt, rememberRecent, t]
+    [notify, offerRecovery, pdf, pwPrompt, rememberRecent, t]
   );
 
   const save = useCallback(async () => {
     const path = await pdf.save();
-    if (path) notify(t('toast.saved', { name: fileStem(path) + '.pdf' }));
+    if (path) {
+      // 落盘成功 = 本次未保存标注已经进入磁盘文件，草稿完成使命。
+      clearDraft(path);
+      setDraftOps([]);
+      notify(t('toast.saved', { name: fileStem(path) + '.pdf' }));
+    }
   }, [notify, pdf, t]);
 
   const saveAs = useCallback(async () => {
     if (!pdf.doc) return;
+    const sourcePath = pdf.doc.path;
     const target = await pickSavePath(pdf.doc.name, pdf.doc.path);
     if (!target) return;
     const path = await pdf.saveAs(target);
-    if (path) notify(t('toast.saved', { name: fileStem(path) + '.pdf' }));
+    if (path) {
+      clearDraft(path);
+      if (sourcePath && sourcePath !== path) clearDraft(sourcePath);
+      setDraftOps([]);
+      notify(t('toast.saved', { name: fileStem(path) + '.pdf' }));
+    }
   }, [notify, pdf, t]);
 
   const removeSelected = useCallback(async () => {
@@ -890,11 +950,18 @@ export function App() {
       if (!markupTool || markupTool === 'note' || markupTool === 'sign' || markupTool === 'dsign') {
         return;
       }
+      const markupKind = markupTool;
       const color: [number, number, number] =
-        markupTool === 'highlight' ? [255, 235, 59] : [229, 57, 53];
-      const opacity = markupTool === 'highlight' ? 0.35 : 0.9;
-      const info = await pdf.markup(markupTool, rect, color, opacity);
-      if (info) notify(t('markup.done'));
+        markupKind === 'highlight' ? [255, 235, 59] : [229, 57, 53];
+      const opacity = markupKind === 'highlight' ? 0.35 : 0.9;
+      const info = await pdf.markup(markupKind, rect, color, opacity);
+      if (info) {
+        setDraftOps((prev) => [
+          ...prev,
+          { kind: 'markup', markupKind, rect, color, opacity },
+        ]);
+        notify(t('markup.done'));
+      }
     },
     [markupTool, notify, pdf, t]
   );
@@ -937,6 +1004,7 @@ export function App() {
     const { outcome, error } = await pdf.redact(regions);
     if (error) throw new Error(error);
     if (!outcome) return;
+    setDraftOps((prev) => [...prev, { kind: 'redact', regions }]);
     setRedactRects([]);
     setRedactMode(false);
     setRedactAudit({
@@ -980,8 +1048,16 @@ export function App() {
   const applyNote = useCallback(
     async (text: string) => {
       if (!noteAt) return;
-      const info = await pdf.note(noteAt.page, noteAt.x, noteAt.y, text, [255, 200, 0]);
-      if (info) notify(t('note.done'));
+      const target = noteAt;
+      const color: [number, number, number] = [255, 200, 0];
+      const info = await pdf.note(target.page, target.x, target.y, text, color);
+      if (info) {
+        setDraftOps((prev) => [
+          ...prev,
+          { kind: 'note', page: target.page, x: target.x, y: target.y, text, color },
+        ]);
+        notify(t('note.done'));
+      }
     },
     [noteAt, notify, pdf, t]
   );
@@ -1027,7 +1103,11 @@ export function App() {
   /** 签好了：后端把签好的文件读回内存（只读），界面随之换成那一份。 */
   const handleSigned = useCallback(
     (info: DocumentInfo) => {
+      const previousPath = pdf.doc?.path ?? null;
       pdf.applyDoc(info);
+      clearDraft(info.path);
+      if (previousPath && previousPath !== info.path) clearDraft(previousPath);
+      setDraftOps([]);
       setSignPlacement(null);
       setDialog(null);
       notify(t('toast.signed', { name: fileStem(info.path) + '.pdf' }));
@@ -1042,11 +1122,21 @@ export function App() {
   const saveBeforeSigning = useCallback(async (): Promise<boolean> => {
     if (!pdf.doc) return false;
     if (pdf.doc.dirty) {
-      const saved = pdf.doc.path ? await pdf.save() : null;
-      if (saved) return true;
+      const sourcePath = pdf.doc.path;
+      const saved = sourcePath ? await pdf.save() : null;
+      if (saved) {
+        clearDraft(saved);
+        setDraftOps([]);
+        return true;
+      }
       const target = await pickSavePath(pdf.doc.name || 'document.pdf', pdf.doc.path);
       if (!target) return false;
-      return (await pdf.saveAs(target)) !== null;
+      const path = await pdf.saveAs(target);
+      if (!path) return false;
+      clearDraft(path);
+      if (sourcePath && sourcePath !== path) clearDraft(sourcePath);
+      setDraftOps([]);
+      return true;
     }
     return true;
   }, [pdf]);
@@ -1065,8 +1155,15 @@ export function App() {
       }
       if (markupTool === 'sign') {
         if (!sigPath) return;
-        const info = await pdf.signature(page, x, y, 160, sigPath);
-        if (info) notify(t('sign.done'));
+        const imagePath = sigPath;
+        const info = await pdf.signature(page, x, y, 160, imagePath);
+        if (info) {
+          setDraftOps((prev) => [
+            ...prev,
+            { kind: 'signature', page, x, y, width: 160, imagePath },
+          ]);
+          notify(t('sign.done'));
+        }
         setMarkupTool(null);
         return;
       }
@@ -1102,16 +1199,38 @@ export function App() {
     setJump({ index, token: Date.now() });
   }, []);
 
-  // 阅读区方向键翻页：直接算出目标页并跳转。
+  // 阅读区方向键翻页：直接算出目标页并跳转；双页模式按整组翻页。
   const stepPage = useCallback(
     (delta: number) => {
       if (!pdf.doc) return;
-      const next = Math.min(Math.max(0, current + delta), pdf.doc.pages.length - 1);
+      const total = pdf.doc.pages.length;
+      const next = spread
+        ? spreadStepTarget(current, delta, total)
+        : Math.min(Math.max(0, current + delta), total - 1);
       setCurrent(next);
       setJump({ index: next, token: Date.now() });
     },
-    [current, pdf.doc]
+    [current, pdf.doc, spread]
   );
+
+  /** 双页模式下把可见页归一到所在双页的起始页，状态栏与翻页始终按整组对齐。 */
+  const handleVisible = useCallback(
+    (index: number) => {
+      setCurrent(spread && pdf.doc ? spreadStart(index, pdf.doc.pages.length) : index);
+    },
+    [pdf.doc, spread]
+  );
+
+  const toggleSpread = useCallback(() => {
+    const next = !spread;
+    setSpread(next);
+    if (next && pdf.doc) {
+      // 开启双页时对齐到当前页所在的双页起始页（当前页 + 下一页）。
+      const start = spreadStart(current, pdf.doc.pages.length);
+      setCurrent(start);
+      setJump({ index: start, token: Date.now() });
+    }
+  }, [current, pdf.doc, spread]);
 
   const toggleSelected = useCallback(
     (index: number) => {
@@ -1138,6 +1257,119 @@ export function App() {
     setGridView(false);
     selectPage(index);
   }, [selectPage]);
+
+  /* ── Local draft recovery (60s auto-save) ───────────────────── */
+
+  const restoreDraft = useCallback(async () => {
+    if (!recovery || !pdf.doc || pdf.doc.path !== recovery.path) return;
+    const draft = recovery;
+    setRecoveryBusy(true);
+    try {
+      await replayDraftAnnotations(draft.annotations, {
+        markup: async (markupKind, rect, color, opacity) => {
+          const info = await pdf.markup(markupKind, rect, color, opacity);
+          if (!info) throw new Error('markup failed');
+        },
+        note: async (page, x, y, text, color) => {
+          const info = await pdf.note(page, x, y, text, color);
+          if (!info) throw new Error('note failed');
+        },
+        signature: async (page, x, y, width, imagePath) => {
+          const info = await pdf.signature(page, x, y, width, imagePath);
+          if (!info) throw new Error('signature failed');
+        },
+        redact: async (regions) => {
+          const { outcome, error } = await pdf.redact(regions);
+          if (!outcome) throw new Error(error ?? 'redaction failed');
+        },
+      });
+      // 恢复期间用户可能已经新加过标注：旧草稿在前、新操作在后，继续保留在日志里。
+      setDraftOps((prev) => [...draft.annotations, ...prev]);
+      setRedactRects(draft.pendingRedactRects);
+      if (draft.pendingRedactRects.length > 0) setRedactMode(true);
+      setCurrent(Math.min(draft.currentPage, Math.max(0, pdf.doc.pages.length - 1)));
+      setZoom(draft.zoom);
+      setSpread(draft.spread);
+      setRecovery(null);
+      const counts = draftCounts(draft);
+      notify(
+        t('draft.restored', {
+          annotations: counts.annotations,
+          redactions: counts.redactions,
+        })
+      );
+    } catch (e) {
+      // 失败时保留本地草稿与横幅，便于用户重试；磁盘文件从未被改动。
+      notify(
+        t('draft.restoreFailed', {
+          reason: e instanceof Error ? e.message : String(e),
+        }),
+        true,
+        true
+      );
+    } finally {
+      setRecoveryBusy(false);
+    }
+  }, [notify, pdf, recovery, t]);
+
+  const discardDraft = useCallback(() => {
+    if (!recovery) return;
+    clearDraft(recovery.path);
+    setRecovery(null);
+    notify(t('draft.discarded'));
+  }, [notify, recovery, t]);
+
+  // 每 60 秒把进行中的标注/草稿状态写进本地存储；保存成功时上面会清掉。
+  // 用 ref 取最新状态，定时器本身只在挂载时建立一次，不会被编辑重置节拍。
+  const draftRef = useRef({
+    doc: pdf.doc,
+    ops: draftOps,
+    rects: redactRects,
+    current,
+    zoom,
+    spread,
+    recoveryPath: recovery?.path ?? null,
+  });
+  draftRef.current = {
+    doc: pdf.doc,
+    ops: draftOps,
+    rects: redactRects,
+    current,
+    zoom,
+    spread,
+    recoveryPath: recovery?.path ?? null,
+  };
+  useEffect(() => {
+    const flush = () => {
+      const s = draftRef.current;
+      const d = s.doc;
+      if (!d || !d.path) return;
+      // 恢复横幅尚未裁决时不要覆盖旧草稿（旧草稿也是一份用户工作）。
+      if (s.recoveryPath === d.path) return;
+      if (!d.dirty && s.ops.length === 0 && s.rects.length === 0) return;
+      const draft = buildDraft({
+        doc: d,
+        savedAt: Date.now(),
+        currentPage: s.current,
+        zoom: s.zoom,
+        spread: s.spread,
+        annotations: s.ops,
+        pendingRedactRects: s.rects,
+      });
+      writeDraft(draft);
+    };
+    const id = window.setInterval(flush, DRAFT_INTERVAL_MS);
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flush);
+    };
+  }, []);
 
   /* ── Render ─────────────────────────────────────────────────── */
 
@@ -1187,6 +1419,7 @@ export function App() {
         doc={doc}
         busy={pdf.busy}
         zoom={zoom}
+        spread={spread}
         theme={theme}
         markupTool={markupTool}
         onMarkupTool={chooseMarkupTool}
@@ -1218,12 +1451,13 @@ export function App() {
         onMarkdown={() => setDialog('markdown')}
         onForm={() => setDialog('form')}
         onFlatten={runFlatten}
-        onUndo={() => void pdf.stepHistory('undo')}
-        onRedo={() => void pdf.stepHistory('redo')}
+        onUndo={() => void stepHistory('undo')}
+        onRedo={() => void stepHistory('redo')}
         onRotate={rotateSelected}
         onFind={() => {
           if (doc) setFindOpen(true);
         }}
+        onToggleSpread={toggleSpread}
         onZoom={setZoom}
         onToggleTheme={cycleTheme}
       />
@@ -1261,10 +1495,21 @@ export function App() {
                 onGridView={() => setGridView(true)}
               />
               <div className="viewer-wrap">
+                {recovery && recovery.path === doc.path ? (
+                  <DraftRecoveryBanner
+                    savedAt={recovery.savedAt}
+                    annotationCount={draftCounts(recovery).annotations}
+                    redactionCount={draftCounts(recovery).redactions}
+                    busy={recoveryBusy}
+                    onRestore={() => void restoreDraft()}
+                    onDiscard={discardDraft}
+                  />
+                ) : null}
                 <PageViewer
                   pages={doc.pages}
                   revision={pdf.revision}
                   zoom={zoom}
+                  spread={spread}
                   selected={pdf.selected}
                   jump={jump}
                   hits={hits}
@@ -1276,7 +1521,7 @@ export function App() {
                   onRedactRect={addRedactRect}
                   onNoteAt={handlePageClick}
                   onSelect={toggleSelected}
-                  onVisible={setCurrent}
+                  onVisible={handleVisible}
                   onStep={stepPage}
                   preview={preview}
                 />

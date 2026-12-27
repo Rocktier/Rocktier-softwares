@@ -508,6 +508,18 @@ export const zh: Strings = {
 
   viewer: {
     label: '文档页面',
+    spread: '双页并排',
+    single: '单页视图',
+  },
+
+  draft: {
+    title: '发现未保存的本地草稿',
+    body: '这份文档有一份 {time} 的本地草稿，包含 {annotations} 条标注和 {redactions} 个待应用涂黑区域。可以恢复草稿或丢弃草稿 —— 磁盘上已保存的 PDF 不会被改动。',
+    restore: '恢复草稿',
+    discard: '丢弃草稿',
+    restored: '草稿已恢复：{annotations} 条标注、{redactions} 个待应用涂黑区域。请检查后保存。',
+    discarded: '本地草稿已丢弃，磁盘上的 PDF 未作改动。',
+    restoreFailed: '无法恢复草稿：{reason}',
   },
 
   dialog: {

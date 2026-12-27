@@ -530,6 +530,18 @@ export const en = {
 
   viewer: {
     label: 'Document pages',
+    spread: 'Two-page spread',
+    single: 'Single-page view',
+  },
+
+  draft: {
+    title: 'Unsaved local draft found',
+    body: 'This document has a local draft from {time} with {annotations} annotation(s) and {redactions} pending redaction region(s). Restore it, or discard it — the PDF saved on disk stays untouched either way.',
+    restore: 'Restore draft',
+    discard: 'Discard draft',
+    restored: 'Draft restored: {annotations} annotation(s), {redactions} pending redaction region(s). Review it, then save when ready.',
+    discarded: 'Local draft discarded. The saved PDF was not changed.',
+    restoreFailed: 'Could not restore the draft: {reason}',
   },
 
   dialog: {

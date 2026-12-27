@@ -28,6 +28,7 @@ import {
   IconSave,
   IconSearch,
   IconSign,
+  IconSpread,
   IconSplit,
   IconStamp,
   IconStrikeout,
@@ -41,6 +42,7 @@ interface ToolbarProps {
   doc: DocumentInfo | null;
   busy: boolean;
   zoom: number;
+  spread: boolean;
   theme: 'light' | 'dark';
   markupTool: AnnotTool | null;
   onMarkupTool: (tool: AnnotTool | null) => void;
@@ -78,6 +80,7 @@ interface ToolbarProps {
   onRedo: () => void;
   onRotate: (degrees: number) => void;
   onFind: () => void;
+  onToggleSpread: () => void;
   onZoom: (zoom: number) => void;
   onToggleTheme: () => void;
 }
@@ -95,6 +98,7 @@ export function Toolbar({
   doc,
   busy,
   zoom,
+  spread,
   theme,
   markupTool,
   onMarkupTool,
@@ -128,6 +132,7 @@ export function Toolbar({
   onRedo,
   onRotate,
   onFind,
+  onToggleSpread,
   onZoom,
   onToggleTheme,
 }: ToolbarProps) {
@@ -707,6 +712,20 @@ export function Toolbar({
             </div>
           ) : null}
         </div>
+
+        <span className="tool-sep" />
+
+        {/* 双页并排（双页阅读模式）：默认单页不变，开启后按书页对显示当前页+下一页。 */}
+        <button
+          className="tool"
+          aria-pressed={spread}
+          onClick={onToggleSpread}
+          disabled={!doc || busy}
+          title={spread ? t('viewer.single') : t('viewer.spread')}
+          aria-label={spread ? t('viewer.single') : t('viewer.spread')}
+        >
+          <IconSpread />
+        </button>
 
         <div className="zoom">
           <button

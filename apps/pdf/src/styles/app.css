@@ -532,6 +532,25 @@
   width: 1px;
 }
 
+/* Two-up spread: one row holds the current pair side by side. PageViewer
+   scales both pages to fit the viewport at ≤100% zoom, so the row stays
+   side-by-side instead of overflowing; narrower windows just get a tighter
+   gutter and smaller pages. */
+.spread-row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 24px;
+  max-width: 100%;
+}
+
+@media (max-width: 720px) {
+  .spread-row {
+    gap: 12px;
+  }
+}
+
 .page {
   position: relative;
   background: #fff;
@@ -846,6 +865,61 @@
   min-width: 0;
   /* 窄窗安全区：底部悬浮胶囊不遮住最后一页的内容 */
   padding-bottom: 56px;
+}
+
+/* Local draft recovery banner: floats above the reader until the user
+   restores or discards the draft. The saved PDF is untouched either way. */
+.draft-recovery {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 26;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: min(720px, calc(100% - 32px));
+  padding: 10px 12px;
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius-10);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: var(--fs-md);
+  line-height: 1.45;
+  box-shadow: var(--elev-floating);
+}
+
+.draft-recovery-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.draft-recovery-text strong {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.draft-recovery-text span {
+  color: var(--text-secondary);
+  font-size: var(--fs-md);
+}
+
+.draft-recovery-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .draft-recovery-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
 }
 
 .findbar {

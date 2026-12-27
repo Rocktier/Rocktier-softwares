@@ -272,6 +272,15 @@ export const IconGrid = ({ size = 16 }: IconProps) => (
   </svg>
 );
 
+/** Two-up spread: two pages side by side with a thin gutter. */
+export const IconSpread = ({ size = 16 }: IconProps) => (
+  <svg {...base(size)}>
+    <rect x="1.8" y="2.8" width="5.4" height="10.4" rx="1" />
+    <rect x="8.8" y="2.8" width="5.4" height="10.4" rx="1" />
+    <path d="M8 2.8v10.4" opacity="0.45" />
+  </svg>
+);
+
 export const IconRotateLeft = ({ size = 16 }: IconProps) => (
   <svg {...base(size)}>
     <path d="M2.5 8a5.5 5.5 0 1 1 1.8 4.1" />

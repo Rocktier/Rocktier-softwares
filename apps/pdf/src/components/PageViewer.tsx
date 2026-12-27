@@ -8,6 +8,7 @@ import { useInView } from '../hooks/useInView';
 import { cropFrac, stampGhost } from '../services/toolPreview';
 import type { PreviewSpec } from '../services/toolPreview';
 import { computePageWindow } from '../services/viewportWindow';
+import { pageRowIndex, rowCount, rowPagePositions, type PageViewMode } from '../services/spreadLayout';
 
 // ── 视口窗口化（百页文档不整挂）─────────────────────────────
 // `.viewer-inner` 是 flex column + gap:24px；`.viewer` padding-top:24px。
@@ -21,6 +22,8 @@ interface PageViewerProps {
   pages: PageInfo[];
   revision: number;
   zoom: number;
+  /** Two-up spread reading mode; false keeps the single-page default. */
+  spread: boolean;
   selected: number[];
   jump: { index: number; token: number } | null;
   hits: SearchHit[];
@@ -44,6 +47,7 @@ export function PageViewer({
   pages,
   revision,
   zoom,
+  spread,
   selected,
   jump,
   hits,
@@ -63,18 +67,38 @@ export function PageViewer({
   const viewerRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewH, setViewH] = useState(0);
+  const [viewW, setViewW] = useState(0);
 
-  // 每页显示高度 + 累计偏移（zoom 变化时随 displaySize 重算）。
+  const mode: PageViewMode = spread ? 'spread' : 'single';
+
+  /* 双页并排时按「双页宽度」自动收敛到可用视口（以 100% 为基准计算一次比例，
+     之后缩放仍按比例生效）：保证两页始终真的并排可见，窄窗也不会横向撑破。
+     单页模式比例恒为 1，行为与之前完全一致。 */
+  const spreadFactor = useMemo(() => {
+    if (!spread || pages.length === 0 || viewW <= 0) return 1;
+    const maxWidthAt1 = pages.reduce((m, p) => Math.max(m, displaySize(p, 1).width), 0);
+    const available = Math.max(160, viewW - PAD_TOP * 2 - GAP);
+    if (maxWidthAt1 <= 0) return 1;
+    return Math.min(1, available / (maxWidthAt1 * 2));
+  }, [pages, spread, viewW]);
+  const effectiveZoom = zoom * spreadFactor;
+
+  // 每行（单页模式 = 每页；双页模式 = 每对页）显示高度 + 累计偏移。
   const layout = useMemo(() => {
-    const items: { off: number; h: number }[] = [];
+    const items: { off: number; h: number; positions: number[] }[] = [];
     let acc = 0;
-    for (const p of pages) {
-      const h = displaySize(p, zoom).height;
-      items.push({ off: acc, h });
+    const count = rowCount(pages.length, mode);
+    for (let row = 0; row < count; row += 1) {
+      const positions = rowPagePositions(row, pages.length, mode);
+      let h = 0;
+      for (const pos of positions) {
+        h = Math.max(h, displaySize(pages[pos], effectiveZoom).height);
+      }
+      items.push({ off: acc, h, positions });
       acc += h;
     }
     return { items, total: acc };
-  }, [pages, zoom]);
+  }, [pages, effectiveZoom, mode]);
 
   // 跟踪 .viewer 的滚动与视口高度（ResizeObserver 覆盖窗口尺寸变化）。
   // 滚动事件按帧合并：150% 下每个 scroll 事件都 setState，会让整个 PageViewer
@@ -91,6 +115,7 @@ export function PageViewer({
       raf = 0;
       setScrollTop(el.scrollTop);
       setViewH(el.clientHeight);
+      setViewW(el.clientWidth);
     };
     const scheduleRead = () => {
       if (!raf) raf = requestAnimationFrame(read);
@@ -140,12 +165,13 @@ export function PageViewer({
   useEffect(() => {
     if (!jump) return;
     const el = viewerRef.current;
-    const item = layoutRef.current.items[jump.index];
+    const row = pageRowIndex(jump.index, pages.length, spread ? 'spread' : 'single');
+    const item = layoutRef.current.items[row];
     if (!el || !item) return;
-    // 理想位置：页顶对齐视口顶（含 padding + 上方页间隙）。
-    // 虚拟化后内容总高不变，spacer 保证页 content-y 与全量布局一致，
+    // 理想位置：所在行（单页 / 双页对）顶边对齐视口顶（含 padding + 上方行间隙）。
+    // 虚拟化后内容总高不变，spacer 保证行 content-y 与全量布局一致，
     // 因此直接设 scrollTop 即把目标页带到视口顶（scrollIntoView 精调兜底）。
-    el.scrollTop = item.off + jump.index * GAP + PAD_TOP;
+    el.scrollTop = item.off + row * GAP + PAD_TOP;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jump?.token]);
 
@@ -167,33 +193,46 @@ export function PageViewer({
   if (winStart > 0 && win.topH > 0) {
     children.push(<div key="top-spacer" className="viewer-spacer" style={{ height: win.topH }} />);
   }
-  for (let position = winStart; position <= winEnd; position += 1) {
-    const page = pages[position];
-    children.push(
-      <Page
-        key={`${revision}:${page.index}`}
-        page={page}
-        position={position}
-        revision={revision}
-        zoom={zoom}
-        selected={selected.includes(position)}
-        jump={jump}
-        hits={hits}
-        activeHit={activeHit}
-        markupTool={markupTool}
-        onMarkup={onMarkup}
-        redactMode={redactMode}
-        redactRects={redactRects}
-        onRedactRect={onRedactRect}
-        onNoteAt={onNoteAt}
-        onSelect={onSelect}
-        onVisible={onVisible}
-        preview={preview ?? null}
-        pageCount={pages.length}
-      />,
-    );
+  for (let row = winStart; row <= winEnd; row += 1) {
+    const item = layout.items[row];
+    if (!item) continue;
+    const nodes = item.positions.map((position) => {
+      const page = pages[position];
+      return (
+        <Page
+          key={`${revision}:${page.index}`}
+          page={page}
+          position={position}
+          revision={revision}
+          zoom={effectiveZoom}
+          selected={selected.includes(position)}
+          jump={jump}
+          hits={hits}
+          activeHit={activeHit}
+          markupTool={markupTool}
+          onMarkup={onMarkup}
+          redactMode={redactMode}
+          redactRects={redactRects}
+          onRedactRect={onRedactRect}
+          onNoteAt={onNoteAt}
+          onSelect={onSelect}
+          onVisible={onVisible}
+          preview={preview ?? null}
+          pageCount={pages.length}
+        />
+      );
+    });
+    if (spread) {
+      children.push(
+        <div key={`spread:${row}:${revision}`} className="spread-row" data-row={row}>
+          {nodes}
+        </div>,
+      );
+    } else {
+      children.push(nodes[0]);
+    }
   }
-  if (winEnd < pages.length - 1 && win.botH > 0) {
+  if (winEnd < layout.items.length - 1 && win.botH > 0) {
     children.push(<div key="bottom-spacer" className="viewer-spacer" style={{ height: win.botH }} />);
   }
 
