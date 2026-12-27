@@ -34,6 +34,8 @@ type CompressResult = {
   note?: string;
   /** 漏斗 A：未授权时产物只在缓存里，等用户点「保存」。 */
   preview?: boolean;
+  /** 引擎剥离的敏感元数据类别（脱敏标签，不含路径/值）。 */
+  metadataStripped?: string[];
 };
 
 // Preset target sizes (decimal KB/MB, matching real web/gov/mail/chat limits). 0 = off.
@@ -1039,6 +1041,15 @@ export default function App() {
                       </button>
                     ) : null}
                     <span className="dim">{origSize ? fmtBytes(origSize) : ""}</span>
+                    {r?.metadataStripped && r.metadataStripped.length > 0 ? (
+                      <span
+                        className="meta-stripped"
+                        title={t("已剥离敏感元数据（不含路径与具体值）", "Sensitive metadata stripped (no paths or values shown)")}
+                      >
+                        {t("已移除：", "Stripped: ")}
+                        {r.metadataStripped.join(" · ")}
+                      </span>
+                    ) : null}
                   </div>
                   <div className="meter">
                     {isProcessing ? (

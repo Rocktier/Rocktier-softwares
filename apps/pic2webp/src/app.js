@@ -97,6 +97,9 @@ const chkResize = $("#chk-resize");
 const resizeW = $("#resize-w");
 const resizeH = $("#resize-h");
 const resizeMode = $("#resize-mode");
+const chkResponsive = $("#chk-responsive");
+const copyPictureBtn = $("#copy-picture-btn");
+let lastResponsive = false;
 
 const inspector = $("#inspector");
 const inspectorBtn = $("#inspector-btn");
@@ -127,6 +130,7 @@ const openOutDirBtn = $("#open-out-dir");
 
 // ─── Build convert request ─────────────────────────────────────────
 function buildRequest(fileList, { recursive, baseDir } = {}) {
+  lastResponsive = chkResponsive?.checked ?? false;
   return {
     files: fileList,
     quality: qualityValue,
@@ -144,6 +148,7 @@ function buildRequest(fileList, { recursive, baseDir } = {}) {
     resize_height: resizeH ? parseInt(resizeH.value) || null : null,
     resize_mode: resizeMode?.value ?? "fit",
     base_dir: baseDir ?? null,
+    responsive: chkResponsive?.checked ?? false,
   };
 }
 
@@ -703,6 +708,7 @@ function updateStatusMeta() {
 function updateInspector() {
   if (inspImages) inspImages.textContent = String(files.length);
   updateBand(); // 带上的张数与右栏同源，同一次刷新里写完，不留半新半旧
+  if (copyPictureBtn) copyPictureBtn.hidden = !files.some((f) => f.outputPath);
   if (!inspSource) return;
   const known = files.filter((f) => f.size > 0);
   inspSource.textContent = known.length === 0
@@ -1650,6 +1656,39 @@ openOutDirBtn?.addEventListener("click", () => {
   invoke("open_dir", { path: dir }).catch((e) => console.warn("open_dir failed:", e));
 });
 
+function pictureHtmlFor(f) {
+  const name = String(f.outputPath || "").split(/[/\\]/).pop() || "";
+  if (!name) return "";
+  const dot = name.lastIndexOf(".");
+  const stem = dot > 0 ? name.slice(0, dot) : name;
+  const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : "webp";
+  const mime = ext === "avif" ? "image/avif" : "image/webp";
+  const safeStem = esc(stem);
+  const safeName = esc(name);
+  if (lastResponsive) {
+    return `<picture>\n  <source type="${mime}" srcset="${safeStem}-800w.${ext} 800w, ${safeStem}-1200w.${ext} 1200w" sizes="(max-width: 800px) 100vw, 1200px">\n  <img src="${safeName}" alt="" loading="lazy" decoding="async">\n</picture>`;
+  }
+  return `<picture>\n  <img src="${safeName}" alt="" loading="lazy" decoding="async">\n</picture>`;
+}
+
+async function copyPictureHtml() {
+  const done = files.filter((f) => f.outputPath);
+  if (done.length === 0) { showFormatNotice(t("copy-picture-none")); return; }
+  const html = done.map(pictureHtmlFor).filter(Boolean).join("\n");
+  let ok = false;
+  try { await navigator.clipboard.writeText(html); ok = true; } catch (_) {}
+  if (!ok) {
+    const ta = document.createElement("textarea");
+    ta.value = html; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand("copy"); } catch (_) {}
+    ta.remove();
+  }
+  showFormatNotice(ok ? t("copy-picture-done", { n: done.length }) : t("copy-failed"));
+}
+copyPictureBtn?.addEventListener("click", () => { void copyPictureHtml(); });
+
+
 document.getElementById("fail-toggle")?.addEventListener("click", () => {
   failListOpen = !failListOpen;
   renderFailList();
@@ -2044,6 +2083,32 @@ async function init() {
   // 拖拽悬停：整个窗口都是投放区，所以整块网格给反馈，不再只亮一个角
   await listen("tauri://drag-enter", () => gridArea?.classList.add("dragover"));
   await listen("tauri://drag-leave", () => gridArea?.classList.remove("dragover"));
+
+  // 剪贴板粘贴截图（Cmd/Ctrl+V）：写缓存后进入同一转换队列并直接开转。
+  window.addEventListener("paste", async (e) => {
+    const active = document.activeElement;
+    if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.isContentEditable)) {
+      return;
+    }
+    const items = e.clipboardData && e.clipboardData.items ? Array.from(e.clipboardData.items) : [];
+    const imgItem = items.find((it) => it.kind === "file" && /^image\/(png|jpeg|jpg)$/i.test(it.type));
+    if (!imgItem) return;
+    e.preventDefault();
+    const file = imgItem.getAsFile();
+    if (!file) { showFormatNotice(t("paste-failed")); return; }
+    const ext = /jpe?g/i.test(file.type) ? "jpg" : "png";
+    try {
+      const bytes = Array.from(new Uint8Array(await file.arrayBuffer()));
+      const stagedPath = await invoke("stage_clipboard_image", { bytes, ext });
+      if (stagedPath) {
+        await addFiles([stagedPath]);
+        showFormatNotice(t("paste-added"));
+        if (!isConverting) void startConvert();
+      }
+    } catch (_) {
+      showFormatNotice(t("paste-failed"));
+    }
+  });
 
   // 文件关联（双击 / 「打开方式」）：冷启动路径经 initial_file 拉取，热启动由
   // Rust 的 open-file 事件送达。addFiles 是拖放/选择框共用的装载入口

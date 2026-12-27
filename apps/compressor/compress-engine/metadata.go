@@ -172,3 +172,76 @@ func resetOrientation(segs []jpegSegment) []jpegSegment {
 	}
 	return out
 }
+
+
+// summarizeJPEGMetadata 返回压缩前的脱敏元数据摘要（只回答“有没有”，不含任何字段值/路径）。
+// 仅 JPEG 的 EXIF APP1 参与；解析失败一律按空处理，绝不让压缩失败。
+func summarizeJPEGMetadata(data []byte) []string {
+	segs := readJPEGMetadata(data)
+	for _, seg := range segs {
+		if seg.marker == markerAPP1 && bytes.HasPrefix(seg.payload, []byte(exifHeader)) {
+			return summarizeExif(seg.payload)
+		}
+	}
+	return nil
+}
+
+func summarizeExif(payload []byte) []string {
+	base := len(exifHeader)
+	if len(payload) < base+8 {
+		return nil
+	}
+	var order binary.ByteOrder = binary.BigEndian
+	if payload[base] == 'I' && payload[base+1] == 'I' {
+		order = binary.LittleEndian
+	} else if !(payload[base] == 'M' && payload[base+1] == 'M') {
+		return nil
+	}
+	if order.Uint16(payload[base+2:base+4]) != 42 {
+		return nil
+	}
+	flags := map[string]bool{}
+	ifd0 := base + int(order.Uint32(payload[base+4:base+8]))
+	readExifIFD(payload, order, base, ifd0, 0, flags)
+	labels := make([]string, 0, 4)
+	for _, key := range []string{"GPS", "Camera", "Taken Date", "Software"} {
+		if flags[key] {
+			labels = append(labels, key)
+		}
+	}
+	return labels
+}
+
+func readExifIFD(payload []byte, order binary.ByteOrder, base, off, depth int, flags map[string]bool) {
+	if depth > 2 || off < base || off+2 > len(payload) {
+		return
+	}
+	count := int(order.Uint16(payload[off : off+2]))
+	if count > 512 {
+		return
+	}
+	for i := 0; i < count; i++ {
+		e := off + 2 + i*12
+		if e+12 > len(payload) {
+			return
+		}
+		tag := order.Uint16(payload[e : e+2])
+		switch tag {
+		case 0x010F, 0x0110: // Make / Model
+			flags["Camera"] = true
+		case 0x0131: // Software
+			flags["Software"] = true
+		case 0x0132, 0x9003, 0x9004: // DateTime / DateTimeOriginal / DateTimeDigitized
+			flags["Taken Date"] = true
+		case 0x8825: // GPS IFD pointer
+			ptr := base + int(order.Uint32(payload[e+8:e+12]))
+			if ptr >= base && ptr+2 <= len(payload) && order.Uint16(payload[ptr:ptr+2]) > 0 {
+				flags["GPS"] = true
+				readExifIFD(payload, order, base, ptr, depth+1, flags)
+			}
+		case 0x8769: // Exif IFD pointer
+			ptr := base + int(order.Uint32(payload[e+8:e+12]))
+			readExifIFD(payload, order, base, ptr, depth+1, flags)
+		}
+	}
+}

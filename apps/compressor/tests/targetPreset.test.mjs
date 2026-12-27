@@ -40,3 +40,17 @@ test("Go 引擎解析 --target-bytes 并走目标压缩路径", () => {
   assert.match(src, /if targetBytes > 0 \{/);
   assert.match(src, /compressImageToTarget\(/);
 });
+test("A2-b 隐私元数据回执：Go 输出脱敏摘要 + 前端行内单行徽章", () => {
+  const go = read("compress-engine/main.go");
+  const meta = read("compress-engine/metadata.go");
+  const app = read("src/App.tsx");
+  const css = read("src/styles.css");
+  assert.match(go, /MetadataStripped \[\]string `json:"metadataStripped,omitempty"`/);
+  assert.match(go, /summarizeJPEGMetadata\(raw\)/);
+  assert.match(meta, /func summarizeJPEGMetadata/);
+  assert.match(meta, /"GPS", "Camera", "Taken Date", "Software"/);
+  assert.match(app, /metadataStripped\?: string\[\]/);
+  assert.match(app, /className="meta-stripped"/);
+  assert.match(app, /t\("已移除：", "Stripped: "\)/);
+  assert.match(css, /\.meta-stripped\s*\{[^}]*white-space:\s*nowrap/s);
+});

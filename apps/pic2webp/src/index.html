@@ -196,6 +196,11 @@
             <button type="button" class="seg-btn" data-value="fill" aria-pressed="false" data-i18n="resize-fill">Fill</button>
             <button type="button" class="seg-btn" data-value="shrink" aria-pressed="false" data-i18n="resize-shrink">Shrink only</button>
           </div>
+          <label class="check">
+            <input type="checkbox" id="chk-responsive" />
+            <span class="box"></span>
+            <span data-i18n="responsive">Responsive 800w + 1200w</span>
+          </label>
         </div>
 
         <div class="insp-divider"></div>
@@ -219,6 +224,7 @@
           <!-- 打开输出目录：底栏那个路径按钮是**选**目录，转换完想去看产物还是得自己找。
                只在真有成功产物时出现（全是「已跳过」时没有可看的东西）。 -->
           <button id="open-out-dir" class="btn-secondary" hidden data-i18n="open-out-dir">Open output folder</button>
+          <button id="copy-picture-btn" class="btn-secondary" hidden data-i18n="copy-picture">Copy &lt;picture&gt; HTML</button>
           <button id="retry-all-btn" class="btn-secondary" hidden data-i18n="retry-all">Retry All Failed</button>
           <!-- 失败清单导出：1000 张的批次里，用户要的不是「重试」而是「哪几个没成」。
                与重试按钮同显同隐（都只在有失败时出现）。 -->

@@ -294,6 +294,9 @@ pub struct ConvertRequest {
     // 少一个字段就变成 avif 是绝对不能发生的事。
     #[serde(default = "default_output_format")]
     pub output_format: String,
+    /// 响应式多宽：除主产物外额外输出 800w / 1200w（仅当原图更宽时）。
+    #[serde(default)]
+    pub responsive: bool,
 }
 
 fn default_output_format() -> String { "webp".into() }
@@ -954,6 +957,36 @@ fn collect_convert_files(request: &ConvertRequest) -> Vec<String> {
 // ─── Single-file conversion ──────────────────────────────────────────
 
 #[allow(clippy::too_many_arguments)]
+/// 写响应式附加宽度：只缩小不放大；主产物已落盘，附加产物写失败只记诊断、不回滚主产物。
+fn write_responsive_variants(img: &image::DynamicImage, output_str: &str, request: &ConvertRequest, quality: i32) {
+    if !request.responsive {
+        return;
+    }
+    let out_ext = output_ext(request);
+    if out_ext != "webp" && out_ext != "avif" {
+        return;
+    }
+    let base = Path::new(output_str);
+    let stem = base.file_stem().and_then(|s| s.to_str()).unwrap_or("image");
+    let parent = base.parent().unwrap_or(Path::new(""));
+    for width in [800u32, 1200u32] {
+        if img.width() <= width {
+            continue;
+        }
+        let ratio = width as f64 / img.width() as f64;
+        let height = ((img.height() as f64 * ratio).round() as u32).max(1);
+        let resized = img.resize_exact(width, height, image::imageops::FilterType::Lanczos3);
+        let Ok(bytes) = encode_output(&resized, quality, request.lossless, out_ext) else {
+            rocktier_core::diagnostics::record_error("PW_RESPONSIVE_FAILED", "responsive variant encode failed");
+            continue;
+        };
+        let variant = parent.join(format!("{stem}-{width}w.{out_ext}"));
+        if write_atomically(&variant.to_string_lossy(), &bytes).is_err() {
+            rocktier_core::diagnostics::record_error("PW_RESPONSIVE_FAILED", "responsive variant write failed");
+        }
+    }
+}
+
 fn convert_single_file(
     src_path: &str,
     request: &ConvertRequest,
@@ -1243,6 +1276,7 @@ fn convert_single_file(
             saved_pct,
             Some(output_str.clone()),
         );
+        write_responsive_variants(&img, &output_str, request, quality);
 
         if request.delete_source && !same_as_source
             && let Err(e) = std::fs::remove_file(src_path)
@@ -1820,6 +1854,32 @@ fn initial_file(state: State<InitialFile>) -> Option<String> {
 
 // ─── App builder ────────────────────────────────────────────────────
 
+/// 粘贴的剪贴板图片先写到缓存目录，再进正常转换队列；不越过授权闸门（转换仍走 start_convert）。
+#[tauri::command]
+fn stage_clipboard_image(app: AppHandle, bytes: Vec<u8>, ext: String) -> Result<String, String> {
+    const MAX_CLIPBOARD_BYTES: usize = 50 * 1024 * 1024;
+    if bytes.is_empty() {
+        return Err("Clipboard image is empty.".to_string());
+    }
+    if bytes.len() > MAX_CLIPBOARD_BYTES {
+        return Err("Clipboard image exceeds 50 MB limit.".to_string());
+    }
+    let safe_ext = match ext.trim().to_ascii_lowercase().as_str() {
+        "png" => "png",
+        "jpg" | "jpeg" => "jpg",
+        _ => return Err("Unsupported clipboard image format (expected PNG or JPG).".to_string()),
+    };
+    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let path = dir.join(format!("clipboard-pic2webp-{stamp}.{safe_ext}"));
+    std::fs::write(&path, &bytes).map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
 #[tauri::command]
 fn record_client_error(code: String, detail: String) {
     rocktier_core::diagnostics::record_client_error(&code, &detail);
@@ -1962,6 +2022,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             record_client_error,
             request_app_review,
+            stage_clipboard_image,
             initial_file,
             sample_image,
             start_convert, cancel_convert, force_close, get_file_size,

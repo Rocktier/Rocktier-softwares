@@ -18,6 +18,7 @@ type CompressResult struct {
 	Format        string  `json:"format"`
 	Error         string  `json:"error,omitempty"`
 	Note          string  `json:"note,omitempty"`
+	MetadataStripped []string `json:"metadataStripped,omitempty"`
 }
 
 // Profile represents a named compression preset.
@@ -94,6 +95,7 @@ func cmdCompress(input, profile, quality string, targetBytes int64, keepMeta boo
 	// 相比之下留着垃圾是必然被看见的。
 	_ = os.Remove(result.OutputPath + ".tmp")
 
+	var stripped []string
 	switch format {
 	case "pdf":
 		result = compressPDF(input, profile, quality, result)
@@ -104,6 +106,11 @@ func cmdCompress(input, profile, quality string, targetBytes int64, keepMeta boo
 	case "pptx":
 		result = compressPptx(input, profile, quality, result)
 	case "jpeg", "png", "tiff":
+		if !keepMeta && format == "jpeg" {
+			if raw, err := os.ReadFile(input); err == nil {
+				stripped = summarizeJPEGMetadata(raw)
+			}
+		}
 		if targetBytes > 0 {
 			if note, err := compressImageToTarget(input, result.OutputPath, profile, quality, targetBytes, keepMeta); err != nil {
 				result.Error = fmt.Sprintf("Image compression failed: %v", err)
@@ -156,6 +163,9 @@ func cmdCompress(input, profile, quality string, targetBytes int64, keepMeta boo
 				result.Ratio = 1.0
 			}
 		}
+	}
+	if result.Error == "" && result.OutputPath != "" && len(stripped) > 0 {
+		result.MetadataStripped = stripped
 	}
 
 	return result
