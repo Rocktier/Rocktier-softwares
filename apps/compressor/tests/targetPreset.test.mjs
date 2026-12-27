@@ -12,9 +12,13 @@ const here = dirname(fileURLToPath(import.meta.url));
 const APP = join(here, "..");
 const read = (p) => readFileSync(join(APP, p), "utf8");
 
-test("UI 预设含 2 MB（十进制 2,000,000）", () => {
+test("UI 预设含 2 MB（十进制 2,000,000）及高频场景档（300 KB / 500 KB / 10 MB）", () => {
   const src = read("src/App.tsx");
+  assert.match(src, /value:\s*300_000,\s*label:\s*"300 KB"/);
+  assert.match(src, /value:\s*500_000,\s*label:\s*"500 KB"/);
   assert.match(src, /value:\s*2_000_000,\s*label:\s*"2 MB"/);
+  assert.match(src, /value:\s*10_000_000,\s*label:\s*"10 MB"/);
+  assert.match(src, /className="target-hint"/);
 });
 
 test("前端只在图片输入上传 target_bytes", () => {

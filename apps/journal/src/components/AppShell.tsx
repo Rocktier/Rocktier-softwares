@@ -11,6 +11,13 @@ import Settings from "./Settings";
 import Timeline from "./Timeline";
 import { todayISO } from "../utils/date";
 import {
+  AUTO_LOCK_EVENT,
+  autoLockIdleMs,
+  isQuickLockShortcut,
+  readAutoLockMode,
+  type AutoLockMode,
+} from "../utils/autoLock";
+import {
   licenseStatus,
   onLicenseExpired,
   revalidateLicence,
@@ -132,6 +139,54 @@ export default function AppShell({ onLock }: Props) {
       unlisten.then((f) => f()).catch(() => {});
     };
   }, [onLock]);
+
+  // 一键老板键（Cmd/Ctrl+Shift+L）与空闲/失焦自动上锁
+  const [autoLockMode, setAutoLockMode] = useState<AutoLockMode>(() => readAutoLockMode());
+  useEffect(() => {
+    const sync = () => setAutoLockMode(readAutoLockMode());
+    window.addEventListener(AUTO_LOCK_EVENT, sync);
+    return () => window.removeEventListener(AUTO_LOCK_EVENT, sync);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (isQuickLockShortcut(e)) {
+        e.preventDefault();
+        onLock();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onLock]);
+
+  useEffect(() => {
+    if (autoLockMode === "off") return;
+    if (autoLockMode === "blur") {
+      const lockOnBlur = () => onLock();
+      const lockOnHidden = () => {
+        if (document.hidden) onLock();
+      };
+      window.addEventListener("blur", lockOnBlur);
+      document.addEventListener("visibilitychange", lockOnHidden);
+      return () => {
+        window.removeEventListener("blur", lockOnBlur);
+        document.removeEventListener("visibilitychange", lockOnHidden);
+      };
+    }
+    const idleLimit = autoLockIdleMs(autoLockMode);
+    if (!idleLimit) return;
+    let lastActive = Date.now();
+    const bump = () => { lastActive = Date.now(); };
+    const events: Array<keyof WindowEventMap> = ["pointerdown", "keydown", "wheel", "touchstart"];
+    for (const ev of events) window.addEventListener(ev, bump, { passive: true });
+    const timer = window.setInterval(() => {
+      if (Date.now() - lastActive >= idleLimit) onLock();
+    }, 15_000);
+    return () => {
+      for (const ev of events) window.removeEventListener(ev, bump);
+      window.clearInterval(timer);
+    };
+  }, [autoLockMode, onLock]);
 
   // Switch UI language from menu bar (View → Switch Language) 的监听在
   // App.tsx 的 AppInner（常驻，锁屏页也能切换）；这里不再重复挂，

@@ -5,6 +5,12 @@ import { save } from "@tauri-apps/plugin-dialog";
 import { useTheme } from "../hooks/useTheme";
 import { useTranslation } from "../hooks/useTranslation";
 import { useAuth } from "../hooks/AuthContext";
+import {
+  AUTO_LOCK_MODES,
+  readAutoLockMode,
+  writeAutoLockMode,
+  type AutoLockMode,
+} from "../utils/autoLock";
 
 export default function Settings() {
   const { theme, toggleTheme } = useTheme();
@@ -17,7 +23,13 @@ export default function Settings() {
   // 改为应用内两步确认：第一次点亮确认态（按钮文案换为「确认作废旧码」，悬停见后果），
   // 再点一次才真正作废旧码；点「取消」退出确认态。
   const [regenConfirming, setRegenConfirming] = useState(false);
+  const [autoLock, setAutoLock] = useState<AutoLockMode>(() => readAutoLockMode());
   const [version, setVersion] = useState<string>("");
+
+  const selectAutoLock = (mode: AutoLockMode) => {
+    setAutoLock(mode);
+    writeAutoLockMode(mode);
+  };
 
   useEffect(() => {
     getVersion().then(setVersion).catch(() => {});
@@ -109,6 +121,26 @@ export default function Settings() {
             <path d="M3 12h18" />
           </svg>
         </button>
+      </div>
+
+      <div className="settings-item">
+        <label>{t("settings.autoLock")}</label>
+        <div className="settings-autolock">
+          <div className="autolock-opts" role="group" aria-label={t("settings.autoLock")}>
+            {AUTO_LOCK_MODES.map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={`autolock-btn${autoLock === m ? " active" : ""}`}
+                aria-pressed={autoLock === m}
+                onClick={() => selectAutoLock(m)}
+              >
+                {t(`settings.autoLock_${m}`)}
+              </button>
+            ))}
+          </div>
+          <span className="settings-version">{t("settings.autoLockHint")}</span>
+        </div>
       </div>
 
       <div className="settings-item">

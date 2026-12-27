@@ -657,6 +657,12 @@ body {
   flex-wrap: wrap;
   gap: 4px;
 }
+.target-hint {
+  margin: 8px 0 0;
+  font-size: var(--fs-xs);
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
 .chip {
   height: 28px;
   padding: 0 10px;

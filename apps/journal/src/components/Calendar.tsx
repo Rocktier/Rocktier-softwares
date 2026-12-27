@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { t as lookupT, tp } from "../i18n";
 import { useTranslation } from "../hooks/useTranslation";
 import { moodStats, topWords, type WordCount } from "../utils/insights";
+import { buildYearHeatmap } from "../utils/heatmap";
 import MoodIcon from "./MoodIcon";
 
 interface DiarySummary {
@@ -90,6 +91,7 @@ export default function Calendar({ onDateSelect }: Props) {
 
   const selectedEntry = selectedDate ? entries[selectedDate] : null;
   const monthMoods = useMemo(() => moodStats(Object.values(entries)), [entries]);
+  const heatmap = useMemo(() => buildYearHeatmap(entries), [entries]);
 
   /* 词频是懒加载：list_diaries 只有摘要，正文要逐篇解密。
      打开日历就解密整月没必要 —— 点一下才算，失败也不影响日历本体。 */
@@ -187,6 +189,44 @@ export default function Calendar({ onDateSelect }: Props) {
 
       <section className="insights-panel" aria-label={t("calendar.insights")}>
         <h3>{t("calendar.insights")}</h3>
+        <div className="year-heatmap" aria-label={t("calendar.yearHeatmap")}>
+          <div className="hm-head">
+            <h4>{t("calendar.yearHeatmap")}</h4>
+            <span className="hm-summary">
+              {t("calendar.heatmapSummary", {
+                days: heatmap.activeDays,
+                streak: heatmap.currentStreak,
+              })}
+            </span>
+          </div>
+          <div className="hm-scroll">
+            <div className="hm-grid" role="grid" aria-label={t("calendar.yearHeatmap")}>
+              {heatmap.cells.map((cell) => (
+                <button
+                  key={cell.iso}
+                  type="button"
+                  className={`hm-cell hm-l${cell.level}`}
+                  title={
+                    cell.words > 0
+                      ? `${cell.iso} · ${tp("calendar.words", cell.words)}${cell.mood ? ` · ${moodLabel(cell.mood)}` : ""}`
+                      : cell.iso
+                  }
+                  aria-label={cell.iso}
+                  onClick={() => handleDayClick(cell.iso)}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="hm-legend" aria-hidden="true">
+            <span>{t("calendar.heatmapLess")}</span>
+            <i className="hm-swatch hm-l0" />
+            <i className="hm-swatch hm-l1" />
+            <i className="hm-swatch hm-l2" />
+            <i className="hm-swatch hm-l3" />
+            <i className="hm-swatch hm-l4" />
+            <span>{t("calendar.heatmapMore")}</span>
+          </div>
+        </div>
         <div className="insights-cols">
           <div className="insights-moods">
             <h4>{t("calendar.moodMix")}</h4>

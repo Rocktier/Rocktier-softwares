@@ -289,6 +289,13 @@
       padding-top: 12px; border-top: 1px solid var(--glass-hairline);
     }
     .actions-label { font-size: 12px; color: var(--text-tertiary); margin-right: 2px; }
+    .reflow-toggle {
+      display: inline-flex; align-items: center; gap: 6px;
+      margin-left: auto; font-size: 12px; color: var(--text-secondary);
+      cursor: pointer; user-select: none;
+    }
+    .reflow-toggle input { accent-color: var(--accent); margin: 0; }
+    .paste-hint { font-size: 12px; color: var(--text-tertiary); margin-top: 2px; }
 
     /* 详情（折叠）：保留原有运行日志，出错时可展开看原文；不再是主界面的一部分 */
     /* 图文校对：左侧原图 + 逐行列表。低置信度行用 --warning 描边而非红点，
@@ -741,6 +748,7 @@
              接事件 —— 否则会出现「点按钮没反应（因为焦点/事件绑在父层）」的怪事。 -->
         <span class="drop-cta" data-i18n="pickCta">Choose file…</span>
         <button id="try-sample" type="button" class="drop-cta" data-i18n="trySample">Try a sample</button>
+        <span class="paste-hint" data-i18n="pasteHint">Or press Cmd/Ctrl+V to paste a screenshot</span>
         <span class="file" id="file" hidden>
           <span class="file-name" id="file-name"></span>
           <span class="file-path" id="path"></span>
@@ -816,6 +824,10 @@
           <button id="docx" data-i18n="exportDocx" disabled>Export Word</button>
           <button id="txt" data-i18n="exportTxt" disabled>Export TXT</button>
           <button id="copy" data-i18n="copyText" disabled>Copy text</button>
+          <label class="reflow-toggle" data-i18n-title="reflowTitle" title="Join soft line breaks into paragraphs when copying or exporting TXT">
+            <input id="reflow-lines" type="checkbox" />
+            <span data-i18n="reflowLines">Merge line breaks</span>
+          </label>
         </div>
       </section>
 
@@ -859,6 +871,7 @@
 
   <script src="i18n.js"></script>
   <script src="license.js"></script>
+  <script src="reflow.js"></script>
   <script src="proofread.js"></script>
   <script src="app.js"></script>
   <script src="updates.js"></script>

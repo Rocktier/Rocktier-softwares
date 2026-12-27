@@ -342,6 +342,7 @@ fn main() {
             request_app_review,
             initial_file,
             commands::sample_image,
+            commands::ocr_stage_clipboard_image,
             commands::ocr_process,
             commands::ocr_blocks,
             commands::ocr_apply_edits,

@@ -36,13 +36,15 @@ type CompressResult = {
   preview?: boolean;
 };
 
-// Preset target sizes (decimal MB, matching mail/upload limits). 0 = off.
-const TARGETS: { value: number; label: string }[] = [
+// Preset target sizes (decimal KB/MB, matching real web/gov/mail/chat limits). 0 = off.
+const TARGETS: { value: number; label: string; hintZh?: string; hintEn?: string }[] = [
   { value: 0, label: "Off" },
+  { value: 300_000, label: "300 KB", hintZh: "网页首屏 / 博客配图", hintEn: "Web Hero / Blog" },
+  { value: 500_000, label: "500 KB", hintZh: "签证 / 网申 / 证件照", hintEn: "Visa / Gov upload" },
   { value: 1_000_000, label: "1 MB" },
-  { value: 2_000_000, label: "2 MB" },
+  { value: 2_000_000, label: "2 MB", hintZh: "邮件附件常用上限", hintEn: "Email attachment" },
   { value: 5_000_000, label: "5 MB" },
-  { value: 10_000_000, label: "10 MB" },
+  { value: 10_000_000, label: "10 MB", hintZh: "聊天 / Slack 传图", hintEn: "Chat / Slack" },
   { value: 25_000_000, label: "25 MB" },
 ];
 
@@ -1254,12 +1256,21 @@ export default function App() {
                     key={tg.value}
                     className="chip"
                     aria-pressed={target === tg.value}
+                    title={tg.hintEn ? t(tg.hintZh || tg.hintEn, tg.hintEn) : undefined}
                     onClick={() => setTarget(tg.value)}
                   >
                     {tg.value === 0 ? t("关闭", "Off") : tg.label}
                   </button>
                 ))}
               </div>
+              {(() => {
+                const activeTarget = TARGETS.find((tg) => tg.value === target && tg.hintEn);
+                return activeTarget ? (
+                  <p className="target-hint">
+                    {activeTarget.label} · {t(activeTarget.hintZh || activeTarget.hintEn!, activeTarget.hintEn!)}
+                  </p>
+                ) : null;
+              })()}
             </section>
           )}
 

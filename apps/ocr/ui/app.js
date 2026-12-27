@@ -522,11 +522,52 @@ el("pick").addEventListener("click", pickFile);
 el("drop").addEventListener("click", pickFile);
 
 // 空态「Try a sample」：内置示例图由后端写入缓存目录，再走正常装载路径。
-el("try-sample").addEventListener("click", (e) => {
+  el("try-sample").addEventListener("click", (e) => {
   e.stopPropagation();
   invoke("sample_image")
     .then((p) => { if (p) setPath(p); })
     .catch((err) => log(t('failed') + errMsg(err)));
+});
+
+// 剪贴板截图秒识（Cmd/Ctrl+V）：焦点不在输入框时读取剪贴板图片写入缓存并立即识别。
+const REFLOW_KEY = "rocktier.ocr.reflow";
+const reflowBox = el("reflow-lines");
+if (reflowBox) {
+  try { reflowBox.checked = localStorage.getItem(REFLOW_KEY) === "1"; } catch {}
+  reflowBox.addEventListener("change", () => {
+    try { localStorage.setItem(REFLOW_KEY, reflowBox.checked ? "1" : "0"); } catch {}
+  });
+}
+function isReflowOn() {
+  return !!(reflowBox && reflowBox.checked);
+}
+
+window.addEventListener("paste", async (e) => {
+  const active = document.activeElement;
+  if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.isContentEditable)) {
+    return;
+  }
+  if (running) return;
+  const items = e.clipboardData && e.clipboardData.items ? Array.from(e.clipboardData.items) : [];
+  const imgItem = items.find((it) => it.kind === "file" && /^image\/(png|jpeg|jpg)$/i.test(it.type));
+  if (!imgItem) return;
+  e.preventDefault();
+  const file = imgItem.getAsFile();
+  if (!file) { showToast(t("pasteNoImage")); return; }
+  const ext = /jpe?g/i.test(file.type) ? "jpg" : "png";
+  try {
+    const buf = await file.arrayBuffer();
+    const bytes = Array.from(new Uint8Array(buf));
+    const stagedPath = await invoke("ocr_stage_clipboard_image", { bytes, ext });
+    if (stagedPath) {
+      setPath(stagedPath);
+      showToast(t("pasteRecognising"));
+      el("start").click();
+    }
+  } catch (err) {
+    log(t("failed") + errMsg(err));
+    showToast(t("failed") + errMsg(err));
+  }
 });
 // role="button" 要能用键盘触发（Enter / Space）
 el("drop").addEventListener("keydown", (e) => {
@@ -777,7 +818,12 @@ el("txt").addEventListener("click", async () => {
   if (!(await applyProofEditsOrAbort())) return;
   log(t('startLog') + baseName(inputPath));
   try {
-    const s = await invoke("ocr_export_txt", { output: out });
+    let overrideText = null;
+    if (isReflowOn() && typeof window.reflowOcrText === "function") {
+      const raw = await invoke("ocr_export_txt", {});
+      overrideText = window.reflowOcrText(raw.text);
+    }
+    const s = await invoke("ocr_export_txt", overrideText !== null ? { output: out, overrideText } : { output: out });
     outPath = out;
     log(t('exportDone', s));
     render();
@@ -789,13 +835,17 @@ el("txt").addEventListener("click", async () => {
   }
 });
 
-// 复制全文：同一份文本进剪贴板。
+// 复制全文：同一份文本进剪贴板（勾选「合并断行」时先智能拼段）。
 el("copy").addEventListener("click", async () => {
   if (!job || running) return;
   if (!(await applyProofEditsOrAbort())) return;
   try {
     const s = await invoke("ocr_export_txt", {});
-    await copyToClipboard(s.text);
+    const outText = isReflowOn() && typeof window.reflowOcrText === "function"
+      ? window.reflowOcrText(s.text)
+      : s.text;
+    s.chars = [...outText].length;
+    await copyToClipboard(outText);
     log(t('copied', { n: s.chars }));
     el("status").textContent = t('copied', { n: s.chars });
   } catch (err) {

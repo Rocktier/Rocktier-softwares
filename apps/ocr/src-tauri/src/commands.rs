@@ -466,6 +466,7 @@ pub async fn ocr_export_docx(
 pub async fn ocr_export_txt(
     state: State<'_, AppState>,
     output: Option<String>,
+    override_text: Option<String>,
 ) -> Result<TextResult, String> {
     // 写文件的导出受授权闸门保护（FAMILY-LICENSE.md §2 的 OCR 行）。output 为 None
     // 时不落盘 —— 前端的"复制文本"就走的这条，只取文本进剪贴板，属只读，不拦。
@@ -480,15 +481,21 @@ pub async fn ocr_export_txt(
         .ok_or_else(|| "还没有转换完成的文档。".to_string())?;
 
     tauri::async_runtime::spawn_blocking(move || -> Result<TextResult, String> {
-        let mut text = String::new();
-        let mut lines = 0usize;
-        for (i, page) in job.page_text.iter().enumerate() {
-            lines += page.lines().count().max(1);
-            if job.is_pdf {
-                text.push_str(&page_separator(i + 1));
+        let (text, lines) = if let Some(custom) = override_text {
+            let l = custom.lines().count().max(1);
+            (custom, l)
+        } else {
+            let mut text = String::new();
+            let mut lines = 0usize;
+            for (i, page) in job.page_text.iter().enumerate() {
+                lines += page.lines().count().max(1);
+                if job.is_pdf {
+                    text.push_str(&page_separator(i + 1));
+                }
+                text.push_str(page.trim());
             }
-            text.push_str(page.trim());
-        }
+            (text, lines)
+        };
         if let Some(path) = output {
             std::fs::write(&path, text.as_bytes()).map_err(|e| e.to_string())?;
         }
@@ -726,5 +733,36 @@ pub fn sample_image(app: tauri::AppHandle) -> Result<String, String> {
     let path = dir.join("sample-ocr.png");
     std::fs::write(&path, include_bytes!("../../ui/sample-ocr.png"))
         .map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+/// 剪贴板截图秒识：把前端粘贴的图片字节写入缓存目录并返回路径，走既有识别管线。
+#[tauri::command]
+pub fn ocr_stage_clipboard_image(
+    app: tauri::AppHandle,
+    bytes: Vec<u8>,
+    ext: String,
+) -> Result<String, String> {
+    use tauri::Manager as _;
+    const MAX_CLIPBOARD_BYTES: usize = 50 * 1024 * 1024;
+    if bytes.is_empty() {
+        return Err("Clipboard image is empty.".to_string());
+    }
+    if bytes.len() > MAX_CLIPBOARD_BYTES {
+        return Err("Clipboard image exceeds 50 MB limit.".to_string());
+    }
+    let safe_ext = match ext.trim().to_ascii_lowercase().as_str() {
+        "png" => "png",
+        "jpg" | "jpeg" => "jpg",
+        _ => return Err("Unsupported clipboard image format (expected PNG or JPG).".to_string()),
+    };
+    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let path = dir.join(format!("clipboard-ocr-{stamp}.{safe_ext}"));
+    std::fs::write(&path, &bytes).map_err(|e| e.to_string())?;
     Ok(path.to_string_lossy().into_owned())
 }

@@ -1246,6 +1246,97 @@ html.is-mac .app-main {
   font-weight: 600;
   color: var(--text-primary);
 }
+.year-heatmap {
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.hm-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.hm-head h4 {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.hm-summary {
+  font-size: var(--fs-xs);
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+.hm-scroll {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.hm-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, 10px);
+  grid-auto-columns: 10px;
+  gap: 3px;
+  width: max-content;
+}
+.hm-cell {
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-4);
+  cursor: pointer;
+  transition: transform var(--dur-hover) var(--ease);
+}
+.hm-cell:hover { transform: scale(1.2); }
+.hm-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-4);
+}
+.hm-l0 { background: var(--bg-card-hover); }
+.hm-l1 { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+.hm-l2 { background: color-mix(in srgb, var(--accent) 50%, transparent); }
+.hm-l3 { background: color-mix(in srgb, var(--accent) 74%, transparent); }
+.hm-l4 { background: var(--accent); }
+.hm-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: var(--fs-xs);
+  color: var(--text-tertiary);
+}
+.settings-autolock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-end;
+}
+.autolock-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.autolock-btn {
+  padding: 4px 10px;
+  font-size: var(--fs-xs);
+  border-radius: var(--radius-8);
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color var(--dur-hover) var(--ease), color var(--dur-hover) var(--ease), border-color var(--dur-hover) var(--ease);
+}
+.autolock-btn.active {
+  background: var(--accent-muted);
+  color: var(--text-primary);
+  border-color: var(--accent);
+}
 .insights-cols {
   display: grid;
   grid-template-columns: 1fr 1fr;
