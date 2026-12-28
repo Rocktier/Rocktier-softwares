@@ -21,6 +21,10 @@
       "destination": "/privacy/boneandink.html"
     },
     {
+      "source": "/privacy/md4ai",
+      "destination": "/privacy/md4ai.html"
+    },
+    {
       "source": "/pricing",
       "destination": "/pricing.html"
     },
@@ -137,6 +141,11 @@
     },    {
       "source": "/privacy/boneandink.html",
       "destination": "/privacy/boneandink",
+      "permanent": true
+    },
+    {
+      "source": "/privacy/md4ai.html",
+      "destination": "/privacy/md4ai",
       "permanent": true
     },
     {
