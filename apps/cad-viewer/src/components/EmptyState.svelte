@@ -27,7 +27,7 @@
         </svg>
         {t("open")}
       </button>
-      <button class="btn ghost" onclick={onTrySample}>
+      <button class="btn ghosty" onclick={onTrySample}>
         {t("trySample")}
       </button>
     </div>
