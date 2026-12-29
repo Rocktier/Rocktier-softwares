@@ -25,6 +25,11 @@
 - [Sheet Rescue ($9.99 one-time)](https://rocktier.com/sheet-rescue): Repairs broken Excel 365 `xl/richData` and WPS `=DISPIMG()` cell images (`#VALUE!`) into portable floating images, locks long numeric IDs and leading zeros as text, and converts legacy binary `.xls` (BIFF8) to `.xlsx` entirely inside the browser via WebAssembly. Free full preview before paying. Unlocked free for existing Rocktier Table (`TB`) and Whole Family (`FL`) license holders.
 
 ## Key Comparisons & Guides
+- [Fix Excel #VALUE! DISPIMG and Cell Images Offline](https://rocktier.com/fix-excel-value-dispimg)
+- [Open a Large CSV Without Excel Crashing](https://rocktier.com/open-large-csv)
+- [Open a DWG File on Mac Without AutoCAD](https://rocktier.com/open-dwg-mac-offline)
+- [Permanently Redact a PDF Offline](https://rocktier.com/redact-pdf-offline)
+- [Make a Scanned PDF Searchable Offline](https://rocktier.com/searchable-pdf-ocr-offline)
 - [Offline Desktop Tools vs Online Converters](https://rocktier.com/vs-online-tools)
 - [Changelog](https://rocktier.com/changelog)
 - [License Lookup & Device Management](https://rocktier.com/license)

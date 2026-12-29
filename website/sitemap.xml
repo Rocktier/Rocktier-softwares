@@ -18,7 +18,6 @@
   <url><loc>https://rocktier.com/changelog</loc><lastmod>2026-12-24</lastmod><priority>0.6</priority></url>
   <url><loc>https://rocktier.com/open-md</loc><lastmod>2026-11-12</lastmod><priority>0.6</priority></url>
   <url><loc>https://rocktier.com/about</loc><lastmod>2026-12-25</lastmod><priority>0.5</priority></url>
-  <url><loc>https://rocktier.com/license</loc><lastmod>2026-12-25</lastmod><priority>0.4</priority></url>
   <url><loc>https://rocktier.com/feedback</loc><lastmod>2026-11-12</lastmod><priority>0.4</priority></url>
   <url><loc>https://rocktier.com/privacy</loc><lastmod>2026-12-09</lastmod><priority>0.3</priority></url>
   <url><loc>https://rocktier.com/privacy/deeplog</loc><lastmod>2026-11-29</lastmod><priority>0.3</priority></url>
@@ -28,4 +27,9 @@
   <url><loc>https://rocktier.com/terms</loc><lastmod>2026-09-28</lastmod><priority>0.3</priority></url>
   <url><loc>https://rocktier.com/refund-policy</loc><lastmod>2026-10-18</lastmod><priority>0.3</priority></url>
   <url><loc>https://rocktier.com/contact</loc><lastmod>2026-10-18</lastmod><priority>0.3</priority></url>
+  <url><loc>https://rocktier.com/fix-excel-value-dispimg</loc><lastmod>2026-12-29</lastmod><priority>0.7</priority></url>
+  <url><loc>https://rocktier.com/open-large-csv</loc><lastmod>2026-12-29</lastmod><priority>0.7</priority></url>
+  <url><loc>https://rocktier.com/open-dwg-mac-offline</loc><lastmod>2026-12-29</lastmod><priority>0.7</priority></url>
+  <url><loc>https://rocktier.com/redact-pdf-offline</loc><lastmod>2026-12-29</lastmod><priority>0.7</priority></url>
+  <url><loc>https://rocktier.com/searchable-pdf-ocr-offline</loc><lastmod>2026-12-29</lastmod><priority>0.7</priority></url>
 </urlset>

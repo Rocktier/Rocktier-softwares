@@ -492,6 +492,10 @@ h1.sec-title{margin:0 0 var(--s4);max-width:var(--col);text-wrap:balance;line-br
 .foot{border-top:1px solid var(--border);padding:var(--s4) 0}
 .foot-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2) var(--s5)}
 .foot-row .brand{color:var(--text2)}
+/* product directory in every footer: internal-link parity across all pages */
+.product-links{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 auto var(--s3);padding:0 0 var(--s3);border-bottom:1px solid var(--border)}
+.product-links a{color:var(--text2);text-decoration:none;font-size:.75rem;padding:4px 0;transition:color .2s var(--ease)}
+.product-links a:hover{color:var(--text)}
 .foot .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--red);vertical-align:2px;margin-left:2px}
 /* 页脚改成两栏：左「品牌 + 版权」，右「法律与支持」。
    2026-11-20：链接从 11 项收到 5 项，法律条款按 zcode 的做法下沉到右下角，
@@ -1479,3 +1483,8 @@ a.pt-row:hover,a.pt-row:focus-visible{color:var(--accent)}
 }
 .sr-faq summary { font-weight: 600; cursor: pointer; font-size: 14.5px; color: var(--text); }
 .sr-faq p { margin: 10px 0 0; font-size: 13.5px; color: var(--sr-muted); line-height: 1.6; }
+
+/* Long-form SEO guide screenshot */
+.guide-figure{margin:var(--s4) 0 var(--s5);max-width:var(--col)}
+.guide-figure img{display:block;width:100%;height:auto;border:1px solid var(--border);border-radius:12px;background:var(--card)}
+.guide-figure figcaption{font-size:.75rem;color:var(--text2);margin-top:var(--s2)}

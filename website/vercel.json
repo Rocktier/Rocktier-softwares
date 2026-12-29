@@ -111,6 +111,26 @@
     {
       "source": "/feedback",
       "destination": "/feedback.html"
+    },
+    {
+      "source": "/fix-excel-value-dispimg",
+      "destination": "/fix-excel-value-dispimg.html"
+    },
+    {
+      "source": "/open-large-csv",
+      "destination": "/open-large-csv.html"
+    },
+    {
+      "source": "/open-dwg-mac-offline",
+      "destination": "/open-dwg-mac-offline.html"
+    },
+    {
+      "source": "/redact-pdf-offline",
+      "destination": "/redact-pdf-offline.html"
+    },
+    {
+      "source": "/searchable-pdf-ocr-offline",
+      "destination": "/searchable-pdf-ocr-offline.html"
     }
   ],
   "redirects": [
@@ -251,6 +271,51 @@
     {
       "source": "/sheet-rescue/index.html",
       "destination": "/sheet-rescue",
+      "permanent": true
+    },
+    {
+      "source": "/pdf.html",
+      "destination": "/pdf",
+      "permanent": true
+    },
+    {
+      "source": "/open-md.html",
+      "destination": "/open-md",
+      "permanent": true
+    },
+    {
+      "source": "/feedback.html",
+      "destination": "/feedback",
+      "permanent": true
+    },
+    {
+      "source": "/verify.html",
+      "destination": "/verify",
+      "permanent": true
+    },
+    {
+      "source": "/fix-excel-value-dispimg.html",
+      "destination": "/fix-excel-value-dispimg",
+      "permanent": true
+    },
+    {
+      "source": "/open-large-csv.html",
+      "destination": "/open-large-csv",
+      "permanent": true
+    },
+    {
+      "source": "/open-dwg-mac-offline.html",
+      "destination": "/open-dwg-mac-offline",
+      "permanent": true
+    },
+    {
+      "source": "/redact-pdf-offline.html",
+      "destination": "/redact-pdf-offline",
+      "permanent": true
+    },
+    {
+      "source": "/searchable-pdf-ocr-offline.html",
+      "destination": "/searchable-pdf-ocr-offline",
       "permanent": true
     }
   ],

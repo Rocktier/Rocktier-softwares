@@ -46,7 +46,7 @@ function block(p) {
   /* PayPal 入口只在**该产品在 PayPal 后台确实有商品**时渲染。
      给一个必定失败的链接比不给更糟：用户付了钱才发现。 */
   const paypal = p.paypal
-    ? `\n          <a class="btn ghost" href="/api/paypal-checkout?price_id=${p.paypal}" data-i18n="p.paypal">Buy with PayPal</a>`
+    ? `\n          <a class="btn ghost" rel="nofollow" href="/api/paypal-checkout?price_id=${p.paypal}" data-i18n="p.paypal">Buy with PayPal</a>`
     : "";
   return `<section class="section alt" id="pricing">
     <div class="wrap">
