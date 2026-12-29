@@ -33,7 +33,7 @@
   "url": "https://rocktier.com/table",
   "applicationCategory": "UtilitiesApplication",
   "operatingSystem": "Windows, macOS",
-  "description": "Open multi-million-row CSV and TSV files locally, search every row, and export lossless XLSX without uploading anything.",
+  "description": "Open multi-million-row CSV and TSV files locally, profile columns, filter and dedupe rows, export lossless XLSX, and repair damaged Excel files with built-in Sheet Rescue. Nothing is uploaded.",
   "offers": { "@type": "Offer", "price": "14.99", "priceCurrency": "USD" },
   "publisher": { "@type": "Organization", "name": "Rocktier", "url": "https://rocktier.com" }
 }
@@ -89,7 +89,7 @@
   <section class="hero" id="top">
     <div class="wrap hero-in">
       <h1 class="display" data-i18n="tb.title">Open huge CSV files in a blink.</h1>
-      <p class="lead" data-i18n="tb.sub">Rocktier Table opens multi-million-row CSV and TSV files on your own machine, with instant preview, search and lossless XLSX export.</p>
+      <p class="lead" data-i18n="tb.sub">Rocktier Table opens multi-million-row CSV and TSV files on your own machine, with instant preview, column profiling, filter and dedupe export, and local Sheet Rescue for damaged Excel files.</p>
       <div class="cta-row">
         <a class="btn" href="#download" data-i18n="tb.ctaDl">Download</a>
         <a class="btn ghost" href="#features" data-i18n="tb.ctaGhost">See what it does</a>
@@ -125,6 +125,8 @@
         <div class="col"><h3 data-i18n="tb.f2.t">Search every row</h3><p data-i18n="tb.f2.b">Find any value across the entire file and jump straight to the row you need, instead of scrolling until your wrist gives up.</p></div>
         <div class="col"><h3 data-i18n="tb.f3.t">Lossless XLSX export</h3><p data-i18n="tb.f3.b">Leading-zero codes, 18-digit IDs and other long numbers stay text instead of turning into scientific notation. Real numbers stay numbers.</p></div>
         <div class="col"><h3 data-i18n="tb.f4.t">Nothing leaves your computer</h3><p data-i18n="tb.f4.b">No account, no upload, no network calls. Your source file is opened read-only and never rewritten.</p></div>
+        <div class="col"><h3 data-i18n="tb.f5.t">Profile and clean</h3><p data-i18n="tb.f5.b">Click any column header to scan totals, empty cells, unique values and numeric Min, Max, Sum and Avg in the background; then filter and dedupe rows on export.</p></div>
+        <div class="col"><h3 data-i18n="tb.f6.t">Built-in Sheet Rescue</h3><p data-i18n="tb.f6.b">Drop a damaged .xlsx or .xls file and repair #VALUE! cell images, long IDs and legacy formats locally, with no 100 MB browser limit.</p></div>
       </div>
     </div>
   </section>
@@ -175,11 +177,13 @@
         <h2 class="sec-title" data-i18n="tb.q.title">Questions, answered.</h2>
       </div>
       <div class="prose faq">
-        <details><summary data-i18n="tb.q1.t">Which files can it open?</summary><p data-i18n="tb.q1.a">Delimited text files: CSV and TSV, with UTF-8, UTF-16, GBK, GB18030, Shift-JIS and Windows-1252 encodings, up to 16,384 columns. It does not import XLSX or JSONL yet.</p></details>
+        <details><summary data-i18n="tb.q1.t">Which files can it open?</summary><p data-i18n="tb.q1.a">Delimited text files: CSV and TSV, with UTF-8, UTF-16, GBK, GB18030, Shift-JIS and Windows-1252 encodings, up to 16,384 columns. Drop an .xlsx or .xls file to run local Sheet Rescue repair and export a clean .xlsx. JSONL viewing is not supported yet.</p></details>
         <details><summary data-i18n="tb.q2.t">What is free and what needs Pro?</summary><p data-i18n="tb.q2.a">The first 10,000 rows open in a free preview, and CSV or TSV export of that preview is free. The one-time Pro unlock covers full files and lossless XLSX export.</p></details>
         <details><summary data-i18n="tb.q3.t">Will it change my source file?</summary><p data-i18n="tb.q3.a">No. Source files are opened read-only and are never rewritten. Non-UTF-8 files are decoded into a temporary cache copy, which is removed when you close the file or quit.</p></details>
         <details><summary data-i18n="tb.q4.t">Does it need an internet connection?</summary><p data-i18n="tb.q4.a">No. Viewing, searching and exporting run entirely on your computer. Activating a licence and checking for updates are the only requests, and only when you trigger them.</p></details>
         <details><summary data-i18n="tb.q5.t">Can I try it without a file?</summary><p data-i18n="tb.q5.a">Yes. Try Sample builds a 100,000-row demo table inside the app without downloading anything.</p></details>
+        <details><summary data-i18n="tb.q6.t">Can I profile and clean a table before export?</summary><p data-i18n="tb.q6.a">Yes. Click a column header to open the column profiler, then use the Export dialog to filter by contains, equals or non-empty and dedupe by any column. Free preview covers the first 10,000 cleaned rows; Pro unlocks full files.</p></details>
+        <details><summary data-i18n="tb.q7.t">What does Sheet Rescue fix?</summary><p data-i18n="tb.q7.a">It lifts Excel 365 xl/richData and WPS DISPIMG cell images to standard floating images, locks long IDs and leading-zero codes as text, and converts legacy .xls workbooks to .xlsx. The source file is never modified.</p></details>
       </div>
     </div>
   </section>

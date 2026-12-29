@@ -26,6 +26,8 @@ Rocktier builds lightweight, Rust-based alternatives to subscription software an
   - Uses memory-mapped I/O (`memmap2`) + sparse row index + streaming background scan.
   - Benchmark on 1 GB / 10,000,000-row CSV (macOS arm64 CI run): 4.17 ms first screen, 16.7 MB peak RSS, 6.85 s full index, 0.69 ms p95 random jump.
   - Exported XLSX files verified via Microsoft Excel 16.0 COM automation: preserves leading zeros (`001234`), 18-digit IDs, and 20-digit order numbers as text without scientific notation corruption.
+  - Column profiler streams total, non-empty, empty and unique values, plus Min, Max, Sum and Avg for numeric columns; filter (contains, equals, non-empty) and dedupe run while exporting CSV, TSV or XLSX.
+  - Desktop Sheet Rescue calls the local `sheet-rescue` Rust kernel on .xlsx and .xls files without the browser 100 MB limit, writing a repaired .xlsx copy and leaving the source untouched.
 - **Sheet Rescue** (`https://rocktier.com/sheet-rescue`):
   - Pure Rust compiled to WebAssembly (`~1 MB` binary), runs in a browser ES Module Web Worker.
   - Zero file uploads: files up to 100 MB are processed entirely in browser memory.

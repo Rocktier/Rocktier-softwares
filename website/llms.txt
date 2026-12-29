@@ -11,7 +11,7 @@
 - Support: https://rocktier.com/contact
 
 ## Desktop Apps (Windows & macOS, 7-day free trial, one-time purchase)
-- [Rocktier Table ($14.99)](https://rocktier.com/table): Open 1 GB / 10M-row CSV, TSV, JSONL, and XLSX files locally. Measured 4.17 ms first screen and 16.7 MB peak RSS on a 1 GB CSV (macOS arm64 benchmark). Locks long IDs and leading zeros as text when exporting XLSX so spreadsheet apps do not corrupt them into scientific notation.
+- [Rocktier Table ($14.99)](https://rocktier.com/table): Open 1 GB / 10M-row CSV and TSV files locally, profile columns, filter and dedupe rows, and export lossless XLSX. Measured 4.17 ms first screen and 16.7 MB peak RSS on a 1 GB CSV (macOS arm64 benchmark). Built-in Sheet Rescue repairs damaged .xlsx and .xls files locally; locks long IDs and leading zeros as text when exporting XLSX so spreadsheet apps do not corrupt them into scientific notation.
 - [Rocktier CAD Viewer ($14.99)](https://rocktier.com/cad-viewer): Offline DWG and DXF viewer with instant layer toggling, isolate layer, layer previous, and smooth pan/zoom without cloud uploads.
 - [Rocktier OCR ($14.99)](https://rocktier.com/ocr): 100% offline OCR with bundled English and Chinese recognition models. Converts scanned PDFs, screenshots, and photos to searchable PDF, DOCX, and TXT with editable proofreading. No API keys, no quotas.
 - [Rocktier Write ($12.99)](https://rocktier.com/write): Calm, distraction-free long-form writing studio for novels, theses, and manuscripts. Plain local Markdown files, chapter word goals, typewriter focus mode, DOCX and PDF export.
