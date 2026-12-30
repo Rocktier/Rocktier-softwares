@@ -1,6 +1,7 @@
 //! Rocktier Table Tauri 壳层：会话管理、后台索引、命令与菜单、授权接线。
 //! 纯解析/索引/导出逻辑在 `engine.rs`，授权验签在 `license.rs`。
 
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
@@ -174,6 +175,10 @@ fn clear_receipt() -> Result<(), String> {
 
 /* ── 会话与索引 ───────────────────────────────────────────────────── */
 
+struct ViewCache {
+    ids: Option<Vec<u64>>,
+}
+
 struct Session {
     job: u64,
     origin: Option<PathBuf>,
@@ -187,6 +192,12 @@ struct Session {
     profile_cancel: AtomicBool,
     profile_gen: AtomicU64,
     scanned_offset: AtomicU64,
+    sheets: Vec<String>,
+    active_sheet: String,
+    header_row: AtomicU64,
+    view: RwLock<Option<ViewCache>>,
+    view_cancel: AtomicBool,
+    view_gen: AtomicU64,
 }
 
 struct AppState {
@@ -213,6 +224,9 @@ struct SessionInfo {
     warnings: u64,
     full_access: bool,
     preview_limit: u64,
+    sheets: Vec<String>,
+    active_sheet: String,
+    header_row: u64,
 }
 
 #[derive(serde::Serialize)]
@@ -220,6 +234,7 @@ struct SessionInfo {
 struct RowsPage {
     start: u64,
     rows: Vec<Vec<String>>,
+    row_ids: Vec<u64>,
     total_rows: u64,
     columns: usize,
     complete: bool,
@@ -311,23 +326,38 @@ fn session_info(session: &Session) -> SessionInfo {
         warnings: idx.warnings,
         full_access: full_access(),
         preview_limit: engine::FREE_ROW_LIMIT,
+        sheets: session.sheets.clone(),
+        active_sheet: session.active_sheet.clone(),
+        header_row: session.header_row.load(Ordering::Relaxed),
     }
 }
 
 fn rows_page(session: &Session, start: u64, count: usize) -> RowsPage {
     let idx = session.index.read().unwrap_or_else(|e| e.into_inner());
-    let start = start.min(idx.total_rows);
-    let rows = engine::get_rows(
+    let view = session.view.read().unwrap_or_else(|e| e.into_inner());
+    let ids: Option<&[u64]> = view.as_ref().and_then(|cache| cache.ids.as_deref());
+    let total_rows = ids.map(|v| v.len() as u64).unwrap_or(idx.total_rows);
+    let start = start.min(total_rows);
+    let rows = engine::get_rows_view(
         session.source.data(),
         &idx,
         session.source.delimiter,
+        ids,
         start,
         count,
     );
+    let row_ids: Vec<u64> = match ids {
+        Some(v) => {
+            let end = start.saturating_add(rows.len() as u64).min(v.len() as u64);
+            v[start as usize..end as usize].to_vec()
+        }
+        None => (start..start.saturating_add(rows.len() as u64)).collect(),
+    };
     RowsPage {
         start,
         rows,
-        total_rows: idx.total_rows,
+        row_ids,
+        total_rows,
         columns: idx.columns,
         complete: idx.complete,
         capped: idx.capped,
@@ -375,6 +405,9 @@ fn install_session(
     is_sample: bool,
     source: engine::Source,
     seed: engine::Seed,
+    sheets: Vec<String>,
+    active_sheet: String,
+    header_row: u64,
 ) -> Result<Arc<Session>, String> {
     let header_len = seed.header.len();
     let limit = if full_access() { None } else { Some(engine::FREE_ROW_LIMIT) };
@@ -406,6 +439,12 @@ fn install_session(
         profile_cancel: AtomicBool::new(false),
         profile_gen: AtomicU64::new(0),
         scanned_offset: AtomicU64::new(resume_offset as u64),
+        sheets,
+        active_sheet,
+        header_row: AtomicU64::new(header_row),
+        view: RwLock::new(None),
+        view_cancel: AtomicBool::new(false),
+        view_gen: AtomicU64::new(0),
     });
 
     {
@@ -416,6 +455,8 @@ fn install_session(
             old.search_gen.fetch_add(1, Ordering::SeqCst);
             old.profile_cancel.store(true, Ordering::SeqCst);
             old.profile_gen.fetch_add(1, Ordering::SeqCst);
+            old.view_cancel.store(true, Ordering::SeqCst);
+            old.view_gen.fetch_add(1, Ordering::SeqCst);
         }
         *guard = Some(session.clone());
     }
@@ -490,6 +531,30 @@ fn install_session(
     Ok(session)
 }
 
+fn is_workbook_path(p: &Path) -> bool {
+    p.extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())
+        .is_some_and(|e| matches!(e.as_str(), "xlsx" | "xls"))
+}
+
+fn prepare_workbook(
+    path: &Path,
+    sheet: Option<&str>,
+    header_row: u64,
+    cache_dir: &Path,
+    job: u64,
+    limit: Option<u64>,
+) -> Result<(engine::Source, engine::Seed, Vec<String>, String), String> {
+    let csv_path = cache_dir.join(format!("job-{job}.sheet.csv"));
+    let (sheets, active) = engine::convert_sheet_to_csv(path, sheet, &csv_path)?;
+    let source = engine::source_from_temp_file(&csv_path, Some(b',')).inspect_err(|_| {
+        let _ = std::fs::remove_file(&csv_path);
+    })?;
+    let seed = engine::build_seed_from_row(source.data(), source.delimiter, header_row, limit)?;
+    Ok((source, seed, sheets, active))
+}
+
 #[tauri::command]
 async fn open_file(
     app: tauri::AppHandle,
@@ -507,18 +572,35 @@ async fn open_file(
     let job = state.next_job.fetch_add(1, Ordering::SeqCst) + 1;
     let cache_dir = state.cache_dir.clone();
     let source_path = p.clone();
-    let (source, seed) = tauri::async_runtime::spawn_blocking(
-        move || -> Result<(engine::Source, engine::Seed), String> {
-            let source = engine::prepare_source(&source_path, None, None, &cache_dir, job)?;
+    let workbook = is_workbook_path(&p);
+    let (source, seed, sheets, active) = tauri::async_runtime::spawn_blocking(
+        move || -> Result<(engine::Source, engine::Seed, Vec<String>, String), String> {
             let limit = if full_access() { None } else { Some(engine::FREE_ROW_LIMIT) };
-            let seed = engine::build_seed(source.data(), source.delimiter, limit)?;
-            Ok((source, seed))
+            if workbook {
+                prepare_workbook(&source_path, None, 0, &cache_dir, job, limit)
+            } else {
+                let source = engine::prepare_source(&source_path, None, None, &cache_dir, job)?;
+                let seed = engine::build_seed_from_row(source.data(), source.delimiter, 0, limit)?;
+                Ok((source, seed, Vec::new(), String::new()))
+            }
         },
     )
     .await
     .map_err(|e| e.to_string())?
     .inspect_err(|_| rocktier_core::diagnostics::record_error("TABLE_OPEN_FAILED", "table open failed"))?;
-    let session = install_session(&app, state.inner(), job, Some(p), name, false, source, seed)?;
+    let session = install_session(
+        &app,
+        state.inner(),
+        job,
+        Some(p),
+        name,
+        false,
+        source,
+        seed,
+        sheets,
+        active,
+        0,
+    )?;
     Ok(open_result(&session))
 }
 
@@ -536,7 +618,7 @@ async fn open_sample(
                 b',',
             );
             let limit = if full_access() { None } else { Some(engine::FREE_ROW_LIMIT) };
-            let seed = engine::build_seed(source.data(), source.delimiter, limit)?;
+            let seed = engine::build_seed_from_row(source.data(), source.delimiter, 0, limit)?;
             Ok((source, seed))
         },
     )
@@ -551,6 +633,9 @@ async fn open_sample(
         true,
         source,
         seed,
+        Vec::new(),
+        String::new(),
+        0,
     )?;
     Ok(open_result(&session))
 }
@@ -566,6 +651,8 @@ async fn reopen_session(
     let origin = old.origin.clone();
     let name = old.name.clone();
     let is_sample = old.is_sample;
+    let active_old = old.active_sheet.clone();
+    let header_row = old.header_row.load(Ordering::Relaxed);
     drop(old);
     let forced_enc = encoding.and_then(|e| {
         let t = e.trim().to_string();
@@ -581,23 +668,46 @@ async fn reopen_session(
 
     if let Some(path) = origin.clone() {
         let p = path.clone();
-        let (source, seed) = tauri::async_runtime::spawn_blocking(
-            move || -> Result<(engine::Source, engine::Seed), String> {
-                let source = engine::prepare_source(
-                    &p,
-                    forced_enc.as_deref(),
-                    forced_delim,
-                    &cache_dir,
-                    job,
-                )?;
+        let workbook = is_workbook_path(&p);
+        let (source, seed, sheets, active) = tauri::async_runtime::spawn_blocking(
+            move || -> Result<(engine::Source, engine::Seed, Vec<String>, String), String> {
                 let limit = if full_access() { None } else { Some(engine::FREE_ROW_LIMIT) };
-                let seed = engine::build_seed(source.data(), source.delimiter, limit)?;
-                Ok((source, seed))
+                if workbook {
+                    let sheet = if active_old.is_empty() { None } else { Some(active_old.as_str()) };
+                    prepare_workbook(&p, sheet, header_row, &cache_dir, job, limit)
+                } else {
+                    let source = engine::prepare_source(
+                        &p,
+                        forced_enc.as_deref(),
+                        forced_delim,
+                        &cache_dir,
+                        job,
+                    )?;
+                    let seed = engine::build_seed_from_row(
+                        source.data(),
+                        source.delimiter,
+                        header_row,
+                        limit,
+                    )?;
+                    Ok((source, seed, Vec::new(), String::new()))
+                }
             },
         )
         .await
         .map_err(|e| e.to_string())??;
-        let session = install_session(&app, state.inner(), job, Some(path), name, false, source, seed)?;
+        let session = install_session(
+            &app,
+            state.inner(),
+            job,
+            Some(path),
+            name,
+            false,
+            source,
+            seed,
+            sheets,
+            active,
+            header_row,
+        )?;
         Ok(open_result(&session))
     } else {
         let (source, seed) = tauri::async_runtime::spawn_blocking(
@@ -608,15 +718,288 @@ async fn reopen_session(
                     forced_delim.unwrap_or(b','),
                 );
                 let limit = if full_access() { None } else { Some(engine::FREE_ROW_LIMIT) };
-                let seed = engine::build_seed(source.data(), source.delimiter, limit)?;
+                let seed = engine::build_seed_from_row(source.data(), source.delimiter, header_row, limit)?;
                 Ok((source, seed))
             },
         )
         .await
         .map_err(|e| e.to_string())??;
-        let session = install_session(&app, state.inner(), job, None, name, is_sample, source, seed)?;
+        let session = install_session(
+            &app,
+            state.inner(),
+            job,
+            None,
+            name,
+            is_sample,
+            source,
+            seed,
+            Vec::new(),
+            String::new(),
+            header_row,
+        )?;
         Ok(open_result(&session))
     }
+}
+
+#[tauri::command]
+async fn switch_sheet(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+    name: String,
+) -> Result<OpenResult, String> {
+    let old = current_session(state.inner())?;
+    let origin = old.origin.clone().ok_or_else(|| "NO_SESSION".to_string())?;
+    let sheet_name = old.name.clone();
+    let is_sample = old.is_sample;
+    if old.sheets.is_empty() || !old.sheets.iter().any(|s| s == &name) {
+        return Err("NO_SHEET".to_string());
+    }
+    let paths = old.sheets.clone();
+    drop(old);
+    let job = state.next_job.fetch_add(1, Ordering::SeqCst) + 1;
+    let cache_dir = state.cache_dir.clone();
+    let source_path = origin.clone();
+    let requested = name.clone();
+    let (source, seed, sheets, active) = tauri::async_runtime::spawn_blocking(
+        move || -> Result<(engine::Source, engine::Seed, Vec<String>, String), String> {
+            let limit = if full_access() { None } else { Some(engine::FREE_ROW_LIMIT) };
+            prepare_workbook(&source_path, Some(requested.as_str()), 0, &cache_dir, job, limit)
+        },
+    )
+    .await
+    .map_err(|e| e.to_string())??;
+    let session = install_session(
+        &app,
+        state.inner(),
+        job,
+        Some(origin),
+        sheet_name,
+        is_sample,
+        source,
+        seed,
+        if sheets.is_empty() { paths } else { sheets },
+        active,
+        0,
+    )?;
+    Ok(open_result(&session))
+}
+
+#[tauri::command]
+async fn set_header_row(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+    row_index: u64,
+) -> Result<OpenResult, String> {
+    let old = current_session(state.inner())?;
+    let origin = old.origin.clone();
+    let name = old.name.clone();
+    let is_sample = old.is_sample;
+    let sheets_old = old.sheets.clone();
+    let active_old = old.active_sheet.clone();
+    let old_encoding = old.source.encoding.clone();
+    let old_delimiter = old.source.delimiter;
+    drop(old);
+    let job = state.next_job.fetch_add(1, Ordering::SeqCst) + 1;
+    let cache_dir = state.cache_dir.clone();
+    if let Some(path) = origin.clone() {
+        let p = path.clone();
+        let workbook = is_workbook_path(&p);
+        let active_for = active_old.clone();
+        let (source, seed, sheets, active) = tauri::async_runtime::spawn_blocking(
+            move || -> Result<(engine::Source, engine::Seed, Vec<String>, String), String> {
+                let limit = if full_access() { None } else { Some(engine::FREE_ROW_LIMIT) };
+                if workbook {
+                    let sheet = if active_for.is_empty() { None } else { Some(active_for.as_str()) };
+                    prepare_workbook(&p, sheet, row_index, &cache_dir, job, limit)
+                } else {
+                    let forced_enc = if old_encoding.trim().is_empty() {
+                        None
+                    } else {
+                        Some(old_encoding.as_str())
+                    };
+                    let source = engine::prepare_source(
+                        &p,
+                        forced_enc,
+                        Some(old_delimiter),
+                        &cache_dir,
+                        job,
+                    )?;
+                    let seed = engine::build_seed_from_row(
+                        source.data(),
+                        source.delimiter,
+                        row_index,
+                        limit,
+                    )?;
+                    Ok((source, seed, Vec::new(), String::new()))
+                }
+            },
+        )
+        .await
+        .map_err(|e| e.to_string())??;
+        let session = install_session(
+            &app,
+            state.inner(),
+            job,
+            Some(path),
+            name,
+            false,
+            source,
+            seed,
+            if sheets.is_empty() { sheets_old } else { sheets },
+            if active.is_empty() { active_old } else { active },
+            row_index,
+        )?;
+        Ok(open_result(&session))
+    } else {
+        let (source, seed) = tauri::async_runtime::spawn_blocking(
+            move || -> Result<(engine::Source, engine::Seed), String> {
+                let source = engine::Source::from_owned(
+                    engine::sample_csv(engine::SAMPLE_ROWS),
+                    "UTF-8",
+                    old_delimiter,
+                );
+                let limit = if full_access() { None } else { Some(engine::FREE_ROW_LIMIT) };
+                let seed = engine::build_seed_from_row(source.data(), source.delimiter, row_index, limit)?;
+                Ok((source, seed))
+            },
+        )
+        .await
+        .map_err(|e| e.to_string())??;
+        let session = install_session(
+            &app,
+            state.inner(),
+            job,
+            None,
+            name,
+            is_sample,
+            source,
+            seed,
+            Vec::new(),
+            String::new(),
+            row_index,
+        )?;
+        Ok(open_result(&session))
+    }
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ViewStatus {
+    active: bool,
+    matched_rows: u64,
+    total_rows: u64,
+    cancelled: bool,
+    building: bool,
+}
+
+#[tauri::command]
+async fn set_view_transform(
+    state: tauri::State<'_, AppState>,
+    transform: engine::ViewTransform,
+) -> Result<ViewStatus, String> {
+    let session = current_session(state.inner())?;
+    let generation = session.view_gen.fetch_add(1, Ordering::SeqCst) + 1;
+    session.view_cancel.store(false, Ordering::SeqCst);
+    let s = session.clone();
+    tauri::async_runtime::spawn_blocking(move || -> Result<ViewStatus, String> {
+        let idx = s.index.read().unwrap_or_else(|e| e.into_inner()).clone();
+        let is_cancelled = || {
+            s.view_cancel.load(Ordering::Relaxed)
+                || s.view_gen.load(Ordering::SeqCst) != generation
+        };
+        let outcome = engine::build_view(
+            s.source.data(),
+            &idx,
+            s.source.delimiter,
+            &transform,
+            &is_cancelled,
+        )?;
+        if outcome.cancelled || is_cancelled() {
+            return Ok(ViewStatus {
+                active: false,
+                matched_rows: 0,
+                total_rows: idx.total_rows,
+                cancelled: true,
+                building: false,
+            });
+        }
+        let active = transform.has_row_transform();
+        let ids = if active { Some(outcome.row_ids) } else { None };
+        let matched = if active { outcome.matched } else { idx.total_rows };
+        {
+            let mut guard = s.view.write().unwrap_or_else(|e| e.into_inner());
+            *guard = Some(ViewCache { ids });
+        }
+        Ok(ViewStatus {
+            active,
+            matched_rows: matched,
+            total_rows: idx.total_rows,
+            cancelled: false,
+            building: false,
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn map_rows_to_view(
+    state: tauri::State<'_, AppState>,
+    rows: Vec<u64>,
+) -> Result<Vec<Option<u64>>, String> {
+    let session = current_session(state.inner())?;
+    let view = session.view.read().unwrap_or_else(|e| e.into_inner());
+    let Some(ids) = view.as_ref().and_then(|cache| cache.ids.as_deref()) else {
+        return Ok(rows.into_iter().map(Some).collect());
+    };
+    let wanted: HashSet<u64> = rows.iter().copied().collect();
+    let mut lookup: HashMap<u64, u64> = HashMap::new();
+    for (idx, raw) in ids.iter().enumerate() {
+        if wanted.contains(raw) {
+            lookup.insert(*raw, idx as u64);
+        }
+    }
+    Ok(rows
+        .into_iter()
+        .map(|raw| lookup.get(&raw).copied())
+        .collect())
+}
+
+#[tauri::command]
+fn cancel_view_transform(state: tauri::State<'_, AppState>) -> Result<(), String> {
+    if let Ok(guard) = state.session.lock() {
+        if let Some(session) = guard.as_ref() {
+            session.view_cancel.store(true, Ordering::SeqCst);
+            session.view_gen.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+    Ok(())
+}
+
+fn materialized_view_source(
+    session: &Session,
+    transform: &engine::ViewTransform,
+    cache_dir: &Path,
+    job: u64,
+    max_rows: Option<u64>,
+) -> Result<engine::Source, String> {
+    let idx = session.index.read().unwrap_or_else(|e| e.into_inner()).clone();
+    let tmp_path = cache_dir.join(format!("view-{job}.csv"));
+    if let Err(error) = engine::materialize_view_csv_file(
+        session.source.data(),
+        &idx,
+        session.source.delimiter,
+        transform,
+        &tmp_path,
+        max_rows,
+        &|| false,
+    ) {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(error);
+    }
+    engine::source_from_temp_file(&tmp_path, Some(b',')).inspect_err(|_| {
+        let _ = std::fs::remove_file(&tmp_path);
+    })
 }
 
 #[tauri::command]
@@ -653,6 +1036,7 @@ async fn export_table(
     overrides: Vec<engine::ColumnOverride>,
     filter: Option<engine::ColumnFilter>,
     dedupe_column: Option<usize>,
+    view: Option<engine::ViewTransform>,
 ) -> Result<engine::ExportResult, String> {
     let format = format.trim().to_ascii_lowercase();
     let out_delim = match format.as_str() {
@@ -669,12 +1053,24 @@ async fn export_table(
     }
     let row_limit = export_row_limit(&session, &scope)?;
     let cleaned = filter.is_some() || dedupe_column.is_some();
+    let cache_dir = state.cache_dir.clone();
+    let job = state.next_job.fetch_add(1, Ordering::SeqCst) + 1;
     tauri::async_runtime::spawn_blocking(move || {
-        let data = session.source.data();
+        let view_source: Option<engine::Source> = match view.as_ref() {
+            Some(v) if !v.is_identity() => {
+                let max_rows = if cleaned { None } else { row_limit };
+                Some(materialized_view_source(&session, v, &cache_dir, job, max_rows)?)
+            }
+            _ => None,
+        };
+        let (data, in_delim) = match &view_source {
+            Some(src) => (src.data(), src.delimiter),
+            None => (session.source.data(), session.source.delimiter),
+        };
         match out_delim {
             Some(d) if cleaned => engine::export_clean_csv(
                 data,
-                session.source.delimiter,
+                in_delim,
                 &dest_path,
                 d,
                 header,
@@ -685,7 +1081,7 @@ async fn export_table(
             ),
             Some(d) => engine::export_csv(
                 data,
-                session.source.delimiter,
+                in_delim,
                 &dest_path,
                 d,
                 header,
@@ -694,7 +1090,7 @@ async fn export_table(
             ),
             None if cleaned => engine::export_xlsx_clean(
                 data,
-                session.source.delimiter,
+                in_delim,
                 &dest_path,
                 header,
                 row_limit,
@@ -704,7 +1100,7 @@ async fn export_table(
             ),
             None => engine::export_xlsx(
                 data,
-                session.source.delimiter,
+                in_delim,
                 &dest_path,
                 header,
                 row_limit,
@@ -740,17 +1136,25 @@ async fn plan_xlsx_export(
     state: tauri::State<'_, AppState>,
     scope: String,
     overrides: Vec<engine::ColumnOverride>,
+    view: Option<engine::ViewTransform>,
 ) -> Result<engine::XlsxPlan, String> {
     let session = current_session(state.inner())?;
     let row_limit = export_row_limit(&session, &scope)?;
     let scan_rows = row_limit.unwrap_or(1000).min(1000);
+    let cache_dir = state.cache_dir.clone();
+    let job = state.next_job.fetch_add(1, Ordering::SeqCst) + 1;
     tauri::async_runtime::spawn_blocking(move || {
-        engine::plan_xlsx(
-            session.source.data(),
-            session.source.delimiter,
-            &overrides,
-            scan_rows,
-        )
+        if let Some(v) = view.as_ref().filter(|v| !v.is_identity()) {
+            let source = materialized_view_source(&session, v, &cache_dir, job, Some(scan_rows))?;
+            engine::plan_xlsx(source.data(), source.delimiter, &overrides, scan_rows)
+        } else {
+            engine::plan_xlsx(
+                session.source.data(),
+                session.source.delimiter,
+                &overrides,
+                scan_rows,
+            )
+        }
     })
     .await
     .map_err(|e| e.to_string())?
@@ -872,6 +1276,73 @@ async fn rescue_sheet(src: String, dest: String) -> Result<engine::RescueResult,
         .inspect_err(|_| {
             rocktier_core::diagnostics::record_error("TABLE_RESCUE_FAILED", "sheet rescue failed")
         })
+}
+
+/* ── T1-3 多表合并 / 按列拆表 / 打开输出文件夹 ─────────────────────── */
+
+#[tauri::command]
+async fn merge_tables(
+    state: tauri::State<'_, AppState>,
+    paths: Vec<String>,
+    dest: String,
+    options: engine::MergeOptions,
+) -> Result<engine::MergeResult, String> {
+    ensure_pro_allowed()?;
+    let cache_dir = state.cache_dir.clone();
+    let job = state.next_job.fetch_add(1, Ordering::SeqCst) + 1;
+    let dest_path = PathBuf::from(&dest);
+    let inputs: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
+    tauri::async_runtime::spawn_blocking(move || {
+        let expanded = engine::expand_input_paths(&inputs)?;
+        for path in &expanded {
+            if same_path(path, &dest_path) {
+                return Err("SAME_AS_SOURCE".to_string());
+            }
+        }
+        engine::merge_tables(&expanded, &dest_path, &options, &cache_dir, job, &|| false)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn split_table_by_column(
+    state: tauri::State<'_, AppState>,
+    column: usize,
+    out_dir: String,
+    options: engine::SplitOptions,
+) -> Result<engine::SplitResult, String> {
+    ensure_pro_allowed()?;
+    let session = current_session(state.inner())?;
+    let cache_dir = state.cache_dir.clone();
+    let job = state.next_job.fetch_add(1, Ordering::SeqCst) + 1;
+    let out_path = PathBuf::from(&out_dir);
+    tauri::async_runtime::spawn_blocking(move || {
+        let idx = session.index.read().unwrap_or_else(|e| e.into_inner()).clone();
+        if !idx.complete {
+            return Err(if idx.capped { "INDEX_LIMITED" } else { "INDEX_BUSY" }.to_string());
+        }
+        engine::split_table_by_column(
+            session.source.data(),
+            &idx,
+            session.source.delimiter,
+            column,
+            &out_path,
+            &options,
+            &cache_dir,
+            job,
+            &|| false,
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn open_output_folder(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    app.opener()
+        .open_path(path, None::<&str>)
+        .map_err(|e| e.to_string())
 }
 
 /* ── 外部链接与菜单 ───────────────────────────────────────────────── */
@@ -1200,6 +1671,14 @@ pub fn run() {
             mas_restore,
             open_url,
             build_menu,
+            switch_sheet,
+            set_header_row,
+            set_view_transform,
+            map_rows_to_view,
+            cancel_view_transform,
+            merge_tables,
+            split_table_by_column,
+            open_output_folder,
         ]);
 
     let app = builder

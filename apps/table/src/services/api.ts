@@ -7,11 +7,17 @@ import type {
   ExportResult,
   IndexProgress,
   LicenseInfo,
+  MergeOptions,
+  MergeResult,
   OpenResult,
   ProfileProgress,
   RescueResult,
   RowsPage,
   SearchResult,
+  SplitOptions,
+  SplitResult,
+  ViewStatus,
+  ViewTransform,
   XlsxPlan,
 } from "../types";
 
@@ -45,6 +51,7 @@ export function exportTable(dest: string, options: ExportOptions): Promise<Expor
     overrides: options.overrides,
     filter: options.filter ?? null,
     dedupeColumn: options.dedupeColumn ?? null,
+    view: options.view ?? null,
   });
 }
 
@@ -64,8 +71,48 @@ export function rescueSheet(src: string, dest: string): Promise<RescueResult> {
   return invoke<RescueResult>("rescue_sheet", { src, dest });
 }
 
-export function planXlsxExport(scope: "preview" | "all", overrides: ColumnOverride[]): Promise<XlsxPlan> {
-  return invoke<XlsxPlan>("plan_xlsx_export", { scope, overrides });
+export function planXlsxExport(
+  scope: "preview" | "all",
+  overrides: ColumnOverride[],
+  view?: ViewTransform | null,
+): Promise<XlsxPlan> {
+  return invoke<XlsxPlan>("plan_xlsx_export", { scope, overrides, view: view ?? null });
+}
+
+export function switchSheet(name: string): Promise<OpenResult> {
+  return invoke<OpenResult>("switch_sheet", { name });
+}
+
+export function setHeaderRow(rowIndex: number): Promise<OpenResult> {
+  return invoke<OpenResult>("set_header_row", { rowIndex });
+}
+
+export function setViewTransform(transform: ViewTransform): Promise<ViewStatus> {
+  return invoke<ViewStatus>("set_view_transform", { transform });
+}
+
+export function mapRowsToView(rows: number[]): Promise<Array<number | null>> {
+  return invoke<Array<number | null>>("map_rows_to_view", { rows });
+}
+
+export function cancelViewTransform(): Promise<void> {
+  return invoke("cancel_view_transform");
+}
+
+export function mergeTables(paths: string[], dest: string, options: MergeOptions): Promise<MergeResult> {
+  return invoke<MergeResult>("merge_tables", { paths, dest, options });
+}
+
+export function splitTableByColumn(
+  column: number,
+  outDir: string,
+  options: SplitOptions,
+): Promise<SplitResult> {
+  return invoke<SplitResult>("split_table_by_column", { column, outDir, options });
+}
+
+export function openOutputFolder(path: string): Promise<void> {
+  return invoke("open_output_folder", { path });
 }
 
 export function findCells(query: string, fromRow: number, caseSensitive: boolean): Promise<SearchResult> {
@@ -120,6 +167,13 @@ export function onDragDrop(handler: (path: string) => void): Promise<() => void>
   return listen<{ paths?: string[] }>("tauri://drag-drop", (event) => {
     const path = event.payload?.paths?.[0];
     if (path) handler(path);
+  });
+}
+
+export function onDragDropMany(handler: (paths: string[]) => void): Promise<() => void> {
+  return listen<{ paths?: string[] }>("tauri://drag-drop", (event) => {
+    const paths = event.payload?.paths;
+    if (paths && paths.length > 0) handler(paths);
   });
 }
 

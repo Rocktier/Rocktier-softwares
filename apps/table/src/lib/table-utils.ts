@@ -200,21 +200,172 @@ export function formatProfileNumber(value: number): string {
 
 export type CleanFilterOp = "contains" | "equals" | "nonempty";
 
+export type ViewFilterOp =
+  | "contains"
+  | "not_contains"
+  | "equals"
+  | "not_equals"
+  | "starts_with"
+  | "empty"
+  | "nonempty"
+  | "gt"
+  | "gte"
+  | "lt"
+  | "lte";
+
 export interface CleanFilter {
   column: number;
   op: CleanFilterOp;
   value: string;
 }
 
-/** 与 Rust 引擎 `row_matches_filter` 同口径：contains/equals 大小写不敏感，nonempty 判非空。 */
-export function matchesFilterValue(value: string | undefined, op: CleanFilterOp, needle: string): boolean {
+export interface ViewFilterRule {
+  column: number;
+  op: ViewFilterOp;
+  value: string;
+}
+
+export const FILTER_OPS: { value: ViewFilterOp; label: string; labelZh: string; needsValue: boolean }[] = [
+  { value: "contains", label: "Contains", labelZh: "包含", needsValue: true },
+  { value: "not_contains", label: "Does not contain", labelZh: "不包含", needsValue: true },
+  { value: "equals", label: "Equals", labelZh: "等于", needsValue: true },
+  { value: "not_equals", label: "Does not equal", labelZh: "不等于", needsValue: true },
+  { value: "starts_with", label: "Starts with", labelZh: "开头是", needsValue: true },
+  { value: "empty", label: "Is empty", labelZh: "为空", needsValue: false },
+  { value: "nonempty", label: "Is not empty", labelZh: "非空", needsValue: false },
+  { value: "gt", label: ">", labelZh: "大于", needsValue: true },
+  { value: "gte", label: "≥", labelZh: "大于等于", needsValue: true },
+  { value: "lt", label: "<", labelZh: "小于", needsValue: true },
+  { value: "lte", label: "≤", labelZh: "小于等于", needsValue: true },
+];
+
+export function filterOpNeedsValue(op: ViewFilterOp): boolean {
+  return op !== "empty" && op !== "nonempty";
+}
+
+/** 与 Rust `parse_plain_number` 同口径：拒绝前导零、科学计数与超长数字。 */
+export function parsePlainNumber(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(trimmed)) return null;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function compareFilterValues(value: string, needle: string): number {
+  const left = parsePlainNumber(value);
+  const right = parsePlainNumber(needle);
+  if (left !== null && right !== null) return left === right ? 0 : left < right ? -1 : 1;
+  const a = value.toLowerCase();
+  const b = needle.toLowerCase();
+  return a === b ? 0 : a < b ? -1 : 1;
+}
+
+/** 与 Rust 引擎 `filter_matches_field` 同口径：字符串大小写不敏感，比较运算符数值优先、失败回退字典序。 */
+export function matchesFilterValue(value: string | undefined, op: ViewFilterOp | CleanFilterOp, needle: string): boolean {
   const field = value ?? "";
-  if (op === "nonempty") return field.length > 0;
-  if (op === "contains") {
-    if (needle === "") return true;
-    return field.toLowerCase().includes(needle.toLowerCase());
+  const lowerNeedle = needle.toLowerCase();
+  switch (op) {
+    case "empty":
+      return field.length === 0;
+    case "nonempty":
+      return field.length > 0;
+    case "not_contains":
+      return !(needle === "" || field.toLowerCase().includes(lowerNeedle));
+    case "contains":
+      if (needle === "") return true;
+      return field.toLowerCase().includes(lowerNeedle);
+    case "not_equals":
+      return field.toLowerCase() !== lowerNeedle;
+    case "equals":
+      return field.toLowerCase() === lowerNeedle;
+    case "starts_with":
+      if (needle === "") return true;
+      return field.toLowerCase().startsWith(lowerNeedle);
+    case "gt":
+      return compareFilterValues(field, needle) > 0;
+    case "gte":
+      return compareFilterValues(field, needle) >= 0;
+    case "lt":
+      return compareFilterValues(field, needle) < 0;
+    case "lte":
+      return compareFilterValues(field, needle) <= 0;
+    default:
+      return true;
   }
-  return field.toLowerCase() === needle.toLowerCase();
+}
+
+export type FilterLogic = "and" | "or";
+
+export function rowMatchesFilters(
+  row: readonly string[],
+  filters: readonly ViewFilterRule[],
+  logic: FilterLogic,
+): boolean {
+  if (filters.length === 0) return true;
+  const results = filters.map((rule) => matchesFilterValue(row[rule.column], rule.op, rule.value));
+  return logic === "and" ? results.every(Boolean) : results.some(Boolean);
+}
+
+/** 应用列序（colOrder 优先，缺失列追加）与隐藏列，返回可见原始列索引。 */
+export function computeVisibleColumns(
+  columns: number,
+  hiddenCols: readonly number[],
+  colOrder: readonly number[],
+): number[] {
+  if (columns <= 0) return [];
+  const hidden = new Set(hiddenCols.filter((c) => Number.isInteger(c) && c >= 0 && c < columns));
+  const order: number[] = [];
+  const seen = new Set<number>();
+  for (const col of colOrder) {
+    if (Number.isInteger(col) && col >= 0 && col < columns && !seen.has(col)) {
+      seen.add(col);
+      order.push(col);
+    }
+  }
+  for (let col = 0; col < columns; col++) {
+    if (!seen.has(col)) order.push(col);
+  }
+  return order.filter((col) => !hidden.has(col));
+}
+
+export interface SortSpecLike {
+  col: number;
+  dir: "asc" | "desc";
+  numericAuto: boolean;
+}
+
+/** 表头单击循环：无 → 升序 → 降序 → 无；换列则从升序开始。 */
+export function cycleSort(current: SortSpecLike | null | undefined, col: number): SortSpecLike | null {
+  if (!current || current.col !== col) return { col, dir: "asc", numericAuto: true };
+  if (current.dir === "asc") return { col, dir: "desc", numericAuto: current.numericAuto };
+  return null;
+}
+
+export function formatFilterSummary(filters: readonly ViewFilterRule[], logic: FilterLogic, zh: boolean): string {
+  if (filters.length === 0) return zh ? "无筛选" : "No filters";
+  return filters
+    .map((rule) => {
+      const op = FILTER_OPS.find((item) => item.value === rule.op);
+      const name = op ? (zh ? op.labelZh : op.label) : rule.op;
+      return filterOpNeedsValue(rule.op) ? `${name} ${rule.value}` : name;
+    })
+    .join(logic === "and" ? (zh ? " 且 " : " AND ") : zh ? " 或 " : " OR ");
+}
+
+/** 清洗按列拆表的文件名，与 Rust `safe_group_filename` 同口径。 */
+export function sanitizeGroupFilename(value: string, fallback = "group"): string {
+  let out = "";
+  for (const ch of value) {
+    const code = ch.codePointAt(0) ?? 0;
+    const bad = /[\\/:*?"<>|]/.test(ch) || code < 32 || code === 127;
+    out += bad ? "_" : ch;
+  }
+  const trimmed = out.trim().replace(/^\.+|\.+$/g, "").trim();
+  let name = trimmed.length === 0 ? fallback : trimmed;
+  const upper = name.toUpperCase();
+  const reserved = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/.test(upper);
+  if (reserved || upper.length === 0) name = `${fallback}_`;
+  return Array.from(name).slice(0, 80).join("");
 }
 
 export function applyColumnFilter(

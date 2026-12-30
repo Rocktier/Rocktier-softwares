@@ -20,6 +20,12 @@ export function describeError(err: unknown, lang: Lang): string {
     const detail = raw.slice("MALFORMED:".length).trim() || raw;
     return zh ? `Excel 文件结构损坏，无法修复：${detail}` : `This Excel file is structurally damaged and couldn't be repaired: ${detail}`;
   }
+  if (raw.startsWith("SPLIT_TOO_MANY_GROUPS")) {
+    const count = raw.slice("SPLIT_TOO_MANY_GROUPS:".length).trim();
+    return zh
+      ? `这列有超过 500 个唯一值（至少 ${count} 个），将生成大量小文件。确认后仍可拆分。`
+      : `This column has more than 500 unique values (at least ${count}). Confirm to split anyway.`;
+  }
   if (raw.startsWith("XLSX_VERIFY_FAILED")) {
     const detail = raw.slice("XLSX_VERIFY_FAILED:".length).trim();
     return zh
@@ -31,8 +37,8 @@ export function describeError(err: unknown, lang: Lang): string {
       return zh ? "这个文件是空的，没有可显示的内容。" : "This file is empty, so there is nothing to show.";
     case "FORMAT_NOT_YET_SUPPORTED":
       return zh
-        ? "这类文件暂不支持直接作为表格打开。Excel（.xlsx/.xls）请用 Sheet Rescue 本地修复；JSON 将在后续版本支持。现在请打开 CSV 或 TSV 文件。"
-        : "This file type can't be opened as a table directly. Use Sheet Rescue for Excel (.xlsx/.xls); JSON is coming in a later version. Please open a CSV or TSV file for now.";
+        ? "这类文件暂不支持直接作为表格打开。Excel（.xlsx/.xls）与 CSV/TSV 可直接打开；.xlsb/.ods/JSON 将在后续版本支持。"
+        : "This file type can't be opened as a table directly. Excel (.xlsx/.xls) and CSV/TSV open directly; .xlsb/.ods/JSON are coming in a later version.";
     case "INVALID_ENCODING":
       return zh ? "不支持的文本编码。" : "That text encoding isn't supported.";
     case "INVALID_DELIMITER":
@@ -63,6 +69,20 @@ export function describeError(err: unknown, lang: Lang): string {
       return zh ? "Excel 文件里没有可修复的工作表。" : "This Excel workbook has no worksheet to repair.";
     case "DECODE_ERROR":
       return zh ? "无法按所选编码解码这个文件，请换一种编码。" : "Couldn't decode this file with the selected encoding. Try another encoding.";
+    case "VIEW_TOO_LARGE":
+      return zh ? "当前表超过 500 万行，内存排序/筛选索引超出安全上限。请先按列拆表或导出后再处理。" : "This table exceeds the 5 million rows safe limit for in-memory sort/filter indexing. Split it first.";
+    case "NO_SHEET":
+      return zh ? "找不到指定的工作表。" : "That worksheet no longer exists in this workbook.";
+    case "INVALID_HEADER_ROW":
+      return zh ? "所选表头行无效。" : "That header row isn't valid.";
+    case "INVALID_COLUMN":
+      return zh ? "所选列不存在。" : "That column doesn't exist.";
+    case "NO_VISIBLE_COLUMNS":
+      return zh ? "至少需要保留一列可见列。" : "Keep at least one column visible.";
+    case "NO_INPUTS":
+      return zh ? "请选择至少一个要合并的表格文件或文件夹。" : "Choose at least one table file or folder to merge.";
+    case "CANCELLED":
+      return zh ? "操作已取消。" : "Cancelled.";
     default:
       return raw || (zh ? "操作失败。" : "Something went wrong.");
   }

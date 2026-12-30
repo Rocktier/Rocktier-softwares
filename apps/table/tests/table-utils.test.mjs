@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   applyColumnFilter,
   buildTsv,
+  computeVisibleColumns,
+  cycleSort,
   canExportScope,
   clamp,
   cleanRows,
@@ -22,6 +24,10 @@ import {
   matchesFilterValue,
   needsFormulaGuard,
   normalizeSelection,
+  parsePlainNumber,
+  rowMatchesFilters,
+  sanitizeGroupFilename,
+  formatFilterSummary,
   XLSX_MAX_DATA_ROWS,
   xlsxVolumeCount,
 } from "../src/lib/table-utils.ts";
@@ -227,4 +233,69 @@ test("spreadsheet rescue helpers detect extensions and default output names", ()
   assert.equal(isSpreadsheetPath("xls"), false);
   assert.equal(defaultRescueName("C:\\data\\orders.xlsx"), "orders-rescued.xlsx");
   assert.equal(defaultRescueName(""), "sheet-rescued.xlsx");
+});
+
+
+test("extended filter operators mirror engine numeric and string semantics", () => {
+  assert.equal(matchesFilterValue("Alice", "not_contains", "zz"), true);
+  assert.equal(matchesFilterValue("Alice", "not_contains", "LIC"), false);
+  assert.equal(matchesFilterValue("Paid", "not_equals", "unpaid"), true);
+  assert.equal(matchesFilterValue("Alice", "starts_with", "ali"), true);
+  assert.equal(matchesFilterValue("", "empty", ""), true);
+  assert.equal(matchesFilterValue("x", "empty", ""), false);
+  assert.equal(matchesFilterValue("10", "gt", "9"), true);
+  assert.equal(matchesFilterValue("9", "gt", "10"), false);
+  assert.equal(matchesFilterValue("10", "gte", "10"), true);
+  assert.equal(matchesFilterValue("9", "lt", "10"), true);
+  assert.equal(matchesFilterValue("10", "lte", "10"), true);
+  assert.equal(matchesFilterValue("2025-01-02", "gt", "2024"), true);
+  assert.equal(parsePlainNumber("001234"), null);
+  assert.equal(parsePlainNumber("1E5"), null);
+  assert.equal(parsePlainNumber("-12.5"), -12.5);
+});
+
+test("rowMatchesFilters combines rules with AND / OR", () => {
+  const row = ["Alice", "Paid", "10"];
+  assert.equal(rowMatchesFilters(row, [], "and"), true);
+  assert.equal(
+    rowMatchesFilters(row, [{ column: 0, op: "starts_with", value: "ali" }, { column: 1, op: "equals", value: "paid" }], "and"),
+    true,
+  );
+  assert.equal(
+    rowMatchesFilters(row, [{ column: 0, op: "equals", value: "bob" }, { column: 1, op: "equals", value: "paid" }], "or"),
+    true,
+  );
+  assert.equal(
+    rowMatchesFilters(row, [{ column: 0, op: "equals", value: "bob" }, { column: 1, op: "equals", value: "unpaid" }], "or"),
+    false,
+  );
+});
+
+test("computeVisibleColumns applies order, appends missing and hides columns", () => {
+  assert.deepEqual(computeVisibleColumns(4, [], []), [0, 1, 2, 3]);
+  assert.deepEqual(computeVisibleColumns(4, [1], []), [0, 2, 3]);
+  assert.deepEqual(computeVisibleColumns(4, [2], [2, 0]), [0, 1, 3]);
+  assert.deepEqual(computeVisibleColumns(3, [], [1, 99, 1]), [1, 0, 2]);
+  assert.deepEqual(computeVisibleColumns(0, [], []), []);
+});
+
+test("cycleSort walks none -> asc -> desc -> none", () => {
+  assert.deepEqual(cycleSort(null, 2), { col: 2, dir: "asc", numericAuto: true });
+  assert.deepEqual(cycleSort({ col: 2, dir: "asc", numericAuto: true }, 2), { col: 2, dir: "desc", numericAuto: true });
+  assert.equal(cycleSort({ col: 2, dir: "desc", numericAuto: true }, 2), null);
+  assert.deepEqual(cycleSort({ col: 2, dir: "desc", numericAuto: true }, 1), { col: 1, dir: "asc", numericAuto: true });
+});
+
+test("sanitizeGroupFilename mirrors Rust safe filename rules", () => {
+  assert.equal(sanitizeGroupFilename("a/b:c*?\"<>|"), "a_b_c______");
+  assert.equal(sanitizeGroupFilename("  . "), "group");
+  assert.equal(sanitizeGroupFilename("CON"), "group_");
+  assert.equal(sanitizeGroupFilename("x".repeat(120)).length, 80);
+});
+
+test("formatFilterSummary renders bilingual summaries", () => {
+  const filters = [{ column: 0, op: "contains", value: "foo" }, { column: 1, op: "nonempty", value: "" }];
+  assert.match(formatFilterSummary(filters, "and", false), /Contains foo AND Is not empty/);
+  assert.match(formatFilterSummary(filters, "or", true), /包含 foo 或 非空/);
+  assert.equal(formatFilterSummary([], "and", false), "No filters");
 });

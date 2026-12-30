@@ -321,3 +321,126 @@ test("Table dropdowns use the self-drawn TSelect listbox for WebView2 dark popup
   assert.match(css, /--t-menu-bg:\s*#FFFFFF/);
   assert.match(css, /\.t-select-list\s*\{[^}]*background:\s*var\(--t-menu-bg\)/);
 });
+
+
+test("T1 view transform, dirty header, sheets, merge/split stay wired end to end", async () => {
+  const engine = await read("src-tauri/src/engine.rs");
+  for (const pattern of [
+    /pub struct ViewTransform/,
+    /pub struct SortSpec/,
+    /pub struct SortDir|pub enum SortDir/,
+    /pub enum FilterLogic/,
+    /pub fn build_view\(/,
+    /pub fn get_rows_view\(/,
+    /pub fn build_seed_from_row\(/,
+    /pub fn convert_sheet_to_csv\(/,
+    /pub fn list_workbook_sheets\(/,
+    /pub fn materialize_view_csv_file\(/,
+    /pub enum FilterOp/,
+    /NotContains/,
+    /NotEquals/,
+    /StartsWith/,
+    /SortDir::Desc/,
+    /VIEW_MAX_ROWS:\s*usize\s*=\s*5_000_000/,
+    /pub fn merge_tables\(/,
+    /pub struct MergeOptions/,
+    /pub enum MergeAlign/,
+  ]) {
+    assert.match(engine, pattern);
+  }
+  assert.match(engine, /pub fn split_table_by_column\(/);
+  assert.match(engine, /SPLIT_TOO_MANY_GROUPS:/);
+  assert.match(engine, /pub fn safe_group_filename\(/);
+  assert.match(engine, /SPLIT_MAX_OPEN_FILES:\s*usize\s*=\s*16/);
+  assert.match(engine, /XLSX_MAX_DATA_ROWS:\s*u64\s*=\s*1_048_575/);
+  assert.match(engine, /pub fn row_matches_filters\(/);
+  // G1–G5 契约保持
+  assert.match(engine, /fn scan_chunk_streaming\(/);
+  assert.match(engine, /pub fn export_xlsx\(/);
+  assert.match(engine, /pub fn export_csv\(/);
+
+  const lib = await read("src-tauri/src/lib.rs");
+  for (const name of [
+    "async fn switch_sheet(",
+    "async fn set_header_row(",
+    "async fn set_view_transform(",
+    "fn cancel_view_transform(",
+    "async fn merge_tables(",
+    "async fn split_table_by_column(",
+    "fn open_output_folder(",
+  ]) {
+    assert.ok(lib.includes(name), `missing ${name}`);
+  }
+  for (const reg of [
+    "switch_sheet,",
+    "set_header_row,",
+    "set_view_transform,",
+    "cancel_view_transform,",
+    "merge_tables,",
+    "split_table_by_column,",
+    "open_output_folder,",
+  ]) {
+    assert.ok(lib.includes(reg), `missing command registration ${reg}`);
+  }
+  assert.match(lib, /view: Option<engine::ViewTransform>/);
+  assert.match(lib, /materialized_view_source\(/);
+  assert.match(lib, /ensure_pro_allowed/);
+
+  const api = await read("src/services/api.ts");
+  assert.match(api, /invoke<ViewStatus>\("set_view_transform"/);
+  assert.match(api, /invoke\("cancel_view_transform"\)/);
+  assert.match(api, /invoke<OpenResult>\("switch_sheet"/);
+  assert.match(api, /invoke<OpenResult>\("set_header_row"/);
+  assert.match(api, /invoke<MergeResult>\("merge_tables"/);
+  assert.match(api, /invoke<SplitResult>\("split_table_by_column"/);
+  assert.match(api, /invoke\("open_output_folder"/);
+  assert.match(api, /invoke<XlsxPlan>\("plan_xlsx_export"/);
+
+  const app = await read("src/App.tsx");
+  assert.match(app, /FilterPanel/);
+  assert.match(app, /ColumnsPanel/);
+  assert.match(app, /MergeSplitDialog/);
+  assert.match(app, /onSortClick=\{handleSortClick\}/);
+  assert.match(app, /onRowContextMenu/);
+  assert.match(app, /setViewTransform/);
+  assert.match(app, /setHeaderRow/);
+  const toolbar = await read("src/components/Toolbar.tsx");
+  assert.match(toolbar, /Showing \$\{formatCount\(matched\)\} \/ \$\{formatCount\(session\.totalRows\)\} rows/);
+  assert.match(toolbar, /Reset View/);
+  assert.match(toolbar, /zh \? "重置视图" : "Reset View"/);
+  assert.match(toolbar, /session\.sheets\.length > 1/);
+  assert.match(toolbar, /onOpenMergeSplit/);
+
+  const grid = await read("src/components/VirtualGrid.tsx");
+  assert.match(grid, /frozen/);
+  assert.match(grid, /computeVisibleColumns/);
+  assert.match(grid, /aria-sort/);
+  assert.match(grid, /onRowContextMenu/);
+  assert.match(grid, /t-head-profile/);
+  assert.match(grid, /onSortClick/);
+
+  const panels = await read("src/components/ViewPanels.tsx");
+  assert.match(panels, /TSelect/);
+  assert.match(panels, /export function FilterPanel/);
+  assert.match(panels, /export function ColumnsPanel/);
+  const mergeSplit = await read("src/components/MergeSplitDialog.tsx");
+  assert.match(mergeSplit, /mergeTables/);
+  assert.match(mergeSplit, /splitTableByColumn/);
+  assert.match(mergeSplit, /SPLIT_TOO_MANY_GROUPS/);
+  assert.match(mergeSplit, /onDragDropMany/);
+  assert.match(mergeSplit, /openOutputFolder/);
+
+  const dialog = await read("src/components/ExportDialog.tsx");
+  assert.match(dialog, /viewForExport/);
+  assert.match(dialog, /applyView/);
+  assert.match(dialog, /planXlsxExport\(effectiveScope, overrideList, viewForExport\)/);
+  assert.match(dialog, /view: viewForExport/);
+
+  const css = await read("src/styles.css");
+  const t1Idx = css.indexOf("T1: 视图工具栏");
+  assert.ok(t1Idx > 0, "T1 css section present");
+  const t1Css = css.slice(t1Idx);
+  assert.doesNotMatch(t1Css, /#[0-9A-Fa-f]{3,8}\b/, "T1 CSS must use tokens, no raw hex");
+  assert.doesNotMatch(t1Css, /border-radius:\s*(?!calc\(var\()\s*\d/);
+  assert.doesNotMatch(t1Css, /font-size:\s*(?:9|10|11)px/);
+});

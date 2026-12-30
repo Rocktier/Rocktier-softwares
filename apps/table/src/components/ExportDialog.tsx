@@ -9,16 +9,26 @@ import type {
   ExportResult,
   FilterOp,
   SessionInfo,
+  ViewTransform,
   XlsxPlan,
 } from "../types";
 import * as api from "../services/api";
 import { describeError } from "../lib/errors";
-import { canExportScope, defaultExportName, formatCount, xlsxVolumeCount } from "../lib/table-utils";
+import {
+  canExportScope,
+  computeVisibleColumns,
+  defaultExportName,
+  formatCount,
+  formatFilterSummary,
+  xlsxVolumeCount,
+} from "../lib/table-utils";
 import { TSelect } from "./TSelect";
 
 interface ExportDialogProps {
   lang: Lang;
   session: SessionInfo;
+  view?: ViewTransform | null;
+  viewActive?: boolean;
   onClose: () => void;
   onExported: (result: ExportResult) => void;
   onNeedLicense: () => void;
@@ -37,9 +47,10 @@ function reasonLabel(code: string, zh: boolean): string {
   return zh ? entry.zh : entry.en;
 }
 
-export function ExportDialog({ lang, session, onClose, onExported, onNeedLicense }: ExportDialogProps) {
+export function ExportDialog({ lang, session, view = null, viewActive = false, onClose, onExported, onNeedLicense }: ExportDialogProps) {
   const zh = lang === "zh";
   const [scope, setScope] = useState<"preview" | "all">("preview");
+  const [applyView, setApplyView] = useState(true);
   const [format, setFormat] = useState<ExportFormat>(() => (session.delimiter === "\t" ? "tsv" : "csv"));
   const [header, setHeader] = useState(true);
   const [formulaGuard, setFormulaGuard] = useState(true);
@@ -61,14 +72,29 @@ export function ExportDialog({ lang, session, onClose, onExported, onNeedLicense
   const allReady = session.complete;
   const effectiveScope: "preview" | "all" = scope === "all" && canAll && allReady ? "all" : "preview";
 
-  const columns = useMemo(
-    () =>
-      Array.from({ length: Math.max(1, session.columns) }, (_, c) => ({
-        index: c,
-        name: session.header[c] || (zh ? `列 ${c + 1}` : `Column ${c + 1}`),
-      })),
-    [session.columns, session.header, zh],
-  );
+  const syncView = applyView && viewActive && view !== null;
+  const viewForExport = syncView ? view : null;
+
+  const columns = useMemo(() => {
+    if (syncView && view) {
+      const visible = computeVisibleColumns(session.columns, view.hiddenCols, view.colOrder);
+      return visible.map((orig, idx) => ({
+        index: idx,
+        name: session.header[orig] || (zh ? `列 ${orig + 1}` : `Column ${orig + 1}`),
+      }));
+    }
+    return Array.from({ length: Math.max(1, session.columns) }, (_, c) => ({
+      index: c,
+      name: session.header[c] || (zh ? `列 ${c + 1}` : `Column ${c + 1}`),
+    }));
+  }, [session.columns, session.header, zh, syncView, view]);
+
+  useEffect(() => {
+    setFilterColumn(-1);
+    setFilterValue("");
+    setDedupeColumn(-1);
+    setOverrides({});
+  }, [applyView]);
 
   const cleanFilter = useMemo<ColumnFilter | null>(() => {
     if (filterColumn < 0) return null;
@@ -103,7 +129,7 @@ export function ExportDialog({ lang, session, onClose, onExported, onNeedLicense
     setPlanLoading(true);
     setPlanError(null);
     api
-      .planXlsxExport(effectiveScope, overrideList)
+      .planXlsxExport(effectiveScope, overrideList, viewForExport)
       .then((next) => {
         if (!cancelled) setPlan(next);
       })
@@ -119,7 +145,7 @@ export function ExportDialog({ lang, session, onClose, onExported, onNeedLicense
     return () => {
       cancelled = true;
     };
-  }, [isXlsx, effectiveScope, overrideList, lang]);
+  }, [isXlsx, effectiveScope, overrideList, lang, viewForExport]);
 
   const precisionRiskColumns = useMemo(() => {
     if (!plan) return [];
@@ -180,6 +206,7 @@ export function ExportDialog({ lang, session, onClose, onExported, onNeedLicense
         overrides: isXlsx ? overrideList : [],
         filter: cleanFilter,
         dedupeColumn: dedupeTarget,
+        view: viewForExport,
       });
       onExported(res);
       onClose();
@@ -267,6 +294,30 @@ export function ExportDialog({ lang, session, onClose, onExported, onNeedLicense
             </label>
           </div>
         </div>
+
+        {viewActive && view && (
+          <div className="export-section">
+            <div className="export-section-title">{zh ? "同步主视图" : "Current view"}</div>
+            <label className="t-check">
+              <input
+                type="checkbox"
+                checked={applyView}
+                onChange={(e) => setApplyView(e.target.checked)}
+                disabled={busy}
+              />
+              <span>
+                {zh ? "应用主网格当前的筛选、排序与可见列" : "Apply the main grid's filters, sort and visible columns"}
+              </span>
+            </label>
+            {syncView && (
+              <p className="export-note">
+                {zh
+                  ? `筛选：${formatFilterSummary(view.filters, view.logic, true)}${view.sort ? ` · 排序：${session.header[view.sort.col] || `列 ${view.sort.col + 1}`} ${view.sort.dir === "asc" ? "升序" : "降序"}` : ""}`
+                  : `Filters: ${formatFilterSummary(view.filters, view.logic, false)}${view.sort ? ` · Sort: ${session.header[view.sort.col] || `Column ${view.sort.col + 1}`} ${view.sort.dir}` : ""}`}
+              </p>
+            )}
+          </div>
+        )}
 
         <div className="export-section">
           <div className="export-section-title">{zh ? "按列筛选与去重" : "Filter & dedupe"}</div>

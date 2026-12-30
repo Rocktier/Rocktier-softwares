@@ -244,10 +244,7 @@ pub fn blocked_format(path: &Path) -> bool {
         .and_then(|e| e.to_str())
         .map(|s| s.to_ascii_lowercase())
         .unwrap_or_default();
-    matches!(
-        ext.as_str(),
-        "xlsx" | "xls" | "xlsb" | "ods" | "json" | "jsonl"
-    )
+    matches!(ext.as_str(), "xlsb" | "ods" | "json" | "jsonl")
 }
 
 impl Drop for Source {
@@ -378,6 +375,29 @@ pub fn prepare_source(
     let enc = detector.guess(None, true);
     drop(mmap);
     transcode_source(path, enc, forced_delimiter, cache_dir, job)
+}
+
+/// 为磁盘上的 UTF-8 临时缓存文件建立 mmap 源；`Drop` 时先释放映射再删临时文件。
+pub fn source_from_temp_file(path: &Path, delimiter: Option<u8>) -> Result<Source, String> {
+    let file = File::open(path).map_err(|e| format!("IO_ERROR: {e}"))?;
+    // SAFETY: 临时缓存文件写入已完成且句柄关闭后不再修改。
+    let mmap = unsafe { memmap2::Mmap::map(&file) }.map_err(|e| format!("MMAP_ERROR: {e}"))?;
+    if mmap.is_empty() {
+        drop(mmap);
+        let _ = fs::remove_file(path);
+        return Err("EMPTY_FILE".to_string());
+    }
+    let size = fs::metadata(path).map(|m| m.len()).unwrap_or(mmap.len() as u64);
+    let delimiter = delimiter.unwrap_or_else(|| sniff_delimiter(&mmap, None));
+    Ok(Source {
+        backing: Backing::Mmap(mmap),
+        skip: 0,
+        encoding: "UTF-8".to_string(),
+        delimiter,
+        size,
+        temp_path: Some(path.to_path_buf()),
+        scan_path: Some(path.to_path_buf()),
+    })
 }
 
 fn transcode_source(
@@ -1652,6 +1672,17 @@ pub enum FilterOp {
     Contains,
     Equals,
     NonEmpty,
+    #[serde(rename = "not_contains")]
+    NotContains,
+    #[serde(rename = "not_equals")]
+    NotEquals,
+    #[serde(rename = "starts_with")]
+    StartsWith,
+    Empty,
+    Gt,
+    Gte,
+    Lt,
+    Lte,
 }
 
 #[derive(Clone, Debug, serde::Deserialize)]
@@ -1663,26 +1694,61 @@ pub struct ColumnFilter {
     pub value: String,
 }
 
+fn contains_ci(value: &str, needle: &str, needle_lower: &str) -> bool {
+    if needle.is_empty() {
+        return true;
+    }
+    if value.is_ascii() && needle_lower.is_ascii() {
+        value.to_ascii_lowercase().contains(needle_lower)
+    } else {
+        value.to_lowercase().contains(needle_lower)
+    }
+}
+
+fn equals_ci(value: &str, needle: &str, needle_lower: &str) -> bool {
+    if value.is_ascii() && needle.is_ascii() {
+        value.eq_ignore_ascii_case(needle)
+    } else {
+        value.to_lowercase() == needle_lower
+    }
+}
+
+fn compare_filter_values(value: &str, needle: &str, needle_lower: &str) -> std::cmp::Ordering {
+    let left = value.trim();
+    let right = needle.trim();
+    if let (Some(a), Some(b)) = (parse_plain_number(left), parse_plain_number(right)) {
+        return a.partial_cmp(&b).unwrap_or(std::cmp::Ordering::Equal);
+    }
+    if value.is_ascii() && needle.is_ascii() {
+        value
+            .to_ascii_lowercase()
+            .cmp(&needle.to_ascii_lowercase())
+    } else {
+        value.to_lowercase().cmp(needle_lower)
+    }
+}
+
 fn filter_matches_field(value: &str, filter: &ColumnFilter, needle_lower: &str) -> bool {
     match filter.op {
         FilterOp::NonEmpty => !value.is_empty(),
-        FilterOp::Contains => {
+        FilterOp::Empty => value.is_empty(),
+        FilterOp::Contains => contains_ci(value, &filter.value, needle_lower),
+        FilterOp::NotContains => !contains_ci(value, &filter.value, needle_lower),
+        FilterOp::Equals => equals_ci(value, &filter.value, needle_lower),
+        FilterOp::NotEquals => !equals_ci(value, &filter.value, needle_lower),
+        FilterOp::StartsWith => {
             if filter.value.is_empty() {
-                return true;
-            }
-            if value.is_ascii() && needle_lower.is_ascii() {
-                value.to_ascii_lowercase().contains(needle_lower)
+                true
+            } else if value.is_ascii() && filter.value.is_ascii() {
+                value.to_ascii_lowercase().starts_with(needle_lower)
             } else {
-                value.to_lowercase().contains(needle_lower)
+                value.to_lowercase().starts_with(needle_lower)
             }
         }
-        FilterOp::Equals => {
-            if value.is_ascii() && filter.value.is_ascii() {
-                value.eq_ignore_ascii_case(&filter.value)
-            } else {
-                value.to_lowercase() == filter.value.to_lowercase()
-            }
-        }
+        FilterOp::Gt => compare_filter_values(value, &filter.value, needle_lower).is_gt(),
+        FilterOp::Gte => compare_filter_values(value, &filter.value, needle_lower).is_ge(),
+        FilterOp::Lt => compare_filter_values(value, &filter.value, needle_lower).is_lt(),
+        FilterOp::Lte => compare_filter_values(value, &filter.value, needle_lower).is_le(),
     }
 }
 
@@ -3039,6 +3105,1313 @@ pub fn sample_csv(rows: u64) -> Vec<u8> {
     out.into_bytes()
 }
 
+
+// ── T1-1 视图变换（排序 / 多条件筛选 / 列管理） ─────────────────────
+
+/// 视图物化行号索引的安全上限：超过后拒绝内存排序并给出清晰错误，避免 OOM。
+pub const VIEW_MAX_ROWS: usize = 5_000_000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum SortDir {
+    #[default]
+    Asc,
+    Desc,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SortSpec {
+    pub col: usize,
+    #[serde(default)]
+    pub dir: SortDir,
+    #[serde(default = "default_true")]
+    pub numeric_auto: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum FilterLogic {
+    #[default]
+    And,
+    Or,
+}
+
+#[derive(Clone, Debug, Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ViewTransform {
+    #[serde(default)]
+    pub sort: Option<SortSpec>,
+    #[serde(default)]
+    pub filters: Vec<ColumnFilter>,
+    #[serde(default)]
+    pub logic: FilterLogic,
+    #[serde(default)]
+    pub hidden_cols: Vec<usize>,
+    #[serde(default)]
+    pub col_order: Vec<usize>,
+    #[serde(default)]
+    pub frozen_cols: usize,
+    #[serde(default)]
+    pub header_row: u64,
+}
+
+impl ViewTransform {
+    pub fn has_row_transform(&self) -> bool {
+        self.sort.is_some() || !self.filters.is_empty()
+    }
+
+    pub fn is_identity(&self) -> bool {
+        !self.has_row_transform()
+            && self.hidden_cols.is_empty()
+            && self.col_order.is_empty()
+            && self.frozen_cols == 0
+    }
+
+    /// 应用列序（`col_order` 优先，缺失列追加在后）与隐藏列后的可见列索引。
+    pub fn effective_columns(&self, columns: usize) -> Vec<usize> {
+        if columns == 0 {
+            return Vec::new();
+        }
+        let hidden: HashSet<usize> = self
+            .hidden_cols
+            .iter()
+            .copied()
+            .filter(|c| *c < columns)
+            .collect();
+        let mut order: Vec<usize> = Vec::with_capacity(columns);
+        let mut seen: HashSet<usize> = HashSet::new();
+        for &c in &self.col_order {
+            if c < columns && seen.insert(c) {
+                order.push(c);
+            }
+        }
+        for c in 0..columns {
+            if seen.insert(c) {
+                order.push(c);
+            }
+        }
+        order.retain(|c| !hidden.contains(c));
+        order
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct CompiledFilter {
+    rule: ColumnFilter,
+    needle_lower: String,
+}
+
+impl CompiledFilter {
+    pub fn new(rule: &ColumnFilter) -> Self {
+        CompiledFilter {
+            rule: rule.clone(),
+            needle_lower: rule.value.to_lowercase(),
+        }
+    }
+
+    pub fn matches(&self, record: &[String]) -> bool {
+        let value = record.get(self.rule.column).map(String::as_str).unwrap_or("");
+        filter_matches_field(value, &self.rule, &self.needle_lower)
+    }
+}
+
+/// 单行按 AND / OR 组合规则判定是否命中（供单元测试与调用方复用）。
+pub fn row_matches_filters(record: &[String], filters: &[ColumnFilter], logic: FilterLogic) -> bool {
+    if filters.is_empty() {
+        return true;
+    }
+    let compiled: Vec<CompiledFilter> = filters.iter().map(CompiledFilter::new).collect();
+    let results = compiled.iter().map(|f| f.matches(record));
+    match logic {
+        FilterLogic::And => results.into_iter().all(|v| v),
+        FilterLogic::Or => results.into_iter().any(|v| v),
+    }
+}
+
+struct SortEntry {
+    row: u64,
+    value_lower: String,
+    num: Option<f64>,
+}
+
+fn compare_sort_entries(a: &SortEntry, b: &SortEntry, numeric_auto: bool) -> std::cmp::Ordering {
+    if numeric_auto {
+        match (a.num, b.num) {
+            (Some(x), Some(y)) => match x.partial_cmp(&y) {
+                Some(order) if order != std::cmp::Ordering::Equal => return order,
+                _ => {}
+            },
+            (Some(_), None) => return std::cmp::Ordering::Less,
+            (None, Some(_)) => return std::cmp::Ordering::Greater,
+            (None, None) => {}
+        }
+    }
+    a.value_lower.cmp(&b.value_lower)
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ViewOutcome {
+    pub row_ids: Vec<u64>,
+    pub matched: u64,
+    pub cancelled: bool,
+}
+
+/// 后台流式构建过滤/排序后的原始数据行号列表（`Vec<u64>`）。
+/// 无筛选无排序时返回空 `row_ids` 表示恒等视图；取消时 `cancelled = true`。
+pub fn build_view(
+    data: &[u8],
+    index: &IndexState,
+    delimiter: u8,
+    transform: &ViewTransform,
+    is_cancelled: &dyn Fn() -> bool,
+) -> Result<ViewOutcome, String> {
+    let compiled: Vec<CompiledFilter> =
+        transform.filters.iter().map(CompiledFilter::new).collect();
+    let logic = transform.logic;
+    let has_filters = !compiled.is_empty();
+    let sort = transform.sort.as_ref();
+    if !has_filters && sort.is_none() {
+        return Ok(ViewOutcome {
+            row_ids: Vec::new(),
+            matched: index.total_rows,
+            cancelled: false,
+        });
+    }
+    if index.total_rows > VIEW_MAX_ROWS as u64 {
+        return Err("VIEW_TOO_LARGE".to_string());
+    }
+    let mut ids: Vec<u64> = Vec::new();
+    let mut entries: Vec<SortEntry> = Vec::new();
+    let mut offset = index.data_offset.min(data.len());
+    let mut row = 0u64;
+    while row < index.total_rows && offset < data.len() {
+        if (row & 0x3FF) == 0 && is_cancelled() {
+            return Ok(ViewOutcome {
+                row_ids: Vec::new(),
+                matched: 0,
+                cancelled: true,
+            });
+        }
+        let Some((record, next)) = parse_record(data, offset, delimiter) else {
+            break;
+        };
+        if next <= offset {
+            break;
+        }
+        offset = next;
+        if is_blank_record(&record) {
+            continue;
+        }
+        let row_id = row;
+        row += 1;
+        let matches = if has_filters {
+            let mut iter = compiled.iter().map(|f| f.matches(&record));
+            match logic {
+                FilterLogic::And => iter.all(|v| v),
+                FilterLogic::Or => iter.any(|v| v),
+            }
+        } else {
+            true
+        };
+        if !matches {
+            continue;
+        }
+        if let Some(spec) = sort {
+            let raw = record.get(spec.col).map(String::as_str).unwrap_or("");
+            let num = if spec.numeric_auto {
+                parse_plain_number(raw.trim())
+            } else {
+                None
+            };
+            entries.push(SortEntry {
+                row: row_id,
+                value_lower: raw.to_lowercase(),
+                num,
+            });
+        } else {
+            ids.push(row_id);
+        }
+    }
+    if let Some(spec) = sort {
+        let numeric_auto = spec.numeric_auto;
+        let desc = spec.dir == SortDir::Desc;
+        entries.sort_by(|a, b| {
+            let a_empty = a.value_lower.is_empty();
+            let b_empty = b.value_lower.is_empty();
+            if a_empty != b_empty {
+                return if a_empty {
+                    std::cmp::Ordering::Greater
+                } else {
+                    std::cmp::Ordering::Less
+                };
+            }
+            let mut order = compare_sort_entries(a, b, numeric_auto);
+            if desc {
+                order = order.reverse();
+            }
+            if order == std::cmp::Ordering::Equal {
+                a.row.cmp(&b.row)
+            } else {
+                order
+            }
+        });
+        ids.reserve(entries.len());
+        for entry in entries {
+            ids.push(entry.row);
+        }
+    }
+    let matched = ids.len() as u64;
+    Ok(ViewOutcome {
+        row_ids: ids,
+        matched,
+        cancelled: false,
+    })
+}
+
+/// 按视图行号映射读取 `[start, start + count)`：`view_ids = None` 即恒等视图。
+pub fn get_rows_view(
+    data: &[u8],
+    index: &IndexState,
+    delimiter: u8,
+    view_ids: Option<&[u64]>,
+    start: u64,
+    count: usize,
+) -> Vec<Vec<String>> {
+    let Some(ids) = view_ids else {
+        return get_rows(data, index, delimiter, start, count);
+    };
+    if count == 0 || start >= ids.len() as u64 {
+        return Vec::new();
+    }
+    let end = start.saturating_add(count as u64).min(ids.len() as u64);
+    let mut rows: Vec<Vec<String>> = Vec::with_capacity((end - start) as usize);
+    let mut cursor_offset = 0usize;
+    let mut cursor_row = u64::MAX;
+    for &id in &ids[start as usize..end as usize] {
+        let (mut offset, mut row) = if cursor_row == u64::MAX || id < cursor_row || id - cursor_row > 64 {
+            locate(index, data.len(), id)
+        } else {
+            (cursor_offset, cursor_row)
+        };
+        let mut found: Option<Vec<String>> = None;
+        while row <= id && offset < data.len() {
+            let Some((record, next)) = parse_record(data, offset, delimiter) else {
+                break;
+            };
+            if next <= offset {
+                break;
+            }
+            offset = next;
+            if is_blank_record(&record) {
+                continue;
+            }
+            if row == id {
+                found = Some(pad_row(record, index.columns));
+                row += 1;
+                break;
+            }
+            row += 1;
+        }
+        cursor_offset = offset;
+        cursor_row = row;
+        rows.push(found.unwrap_or_else(|| vec![String::new(); index.columns]));
+    }
+    rows
+}
+
+/// 把当前视图（筛选/排序/列序/隐藏列）流式物化为 UTF-8 CSV 临时文件，
+/// 复用现有导出/预检管线以保证精度锁文本、公式加固与分卷逻辑一致。
+/// 返回写入的数据行数（不含表头）。
+#[allow(clippy::too_many_arguments)]
+pub fn materialize_view_csv_file(
+    data: &[u8],
+    index: &IndexState,
+    delimiter: u8,
+    transform: &ViewTransform,
+    dest: &Path,
+    max_rows: Option<u64>,
+    is_cancelled: &dyn Fn() -> bool,
+) -> Result<u64, String> {
+    let columns = transform.effective_columns(index.columns);
+    if columns.is_empty() && index.columns > 0 {
+        return Err("NO_VISIBLE_COLUMNS".to_string());
+    }
+    let file = File::create(dest).map_err(|e| format!("IO_ERROR: {e}"))?;
+    let mut writer = BufWriter::new(file);
+    let header: Vec<String> = columns
+        .iter()
+        .map(|&c| index.header.get(c).cloned().unwrap_or_default())
+        .collect();
+    write_csv_row(&mut writer, &header, b',', false).map_err(|e| format!("IO_ERROR: {e}"))?;
+
+    let write_selected = |writer: &mut BufWriter<File>, row: &[String]| -> Result<(), String> {
+        let selected: Vec<String> = columns
+            .iter()
+            .map(|&c| row.get(c).cloned().unwrap_or_default())
+            .collect();
+        write_csv_row(writer, &selected, b',', false).map_err(|e| format!("IO_ERROR: {e}"))
+    };
+
+    let mut written = 0u64;
+    if transform.has_row_transform() {
+        let outcome = build_view(data, index, delimiter, transform, is_cancelled)?;
+        if outcome.cancelled {
+            return Err("CANCELLED".to_string());
+        }
+        let ids = outcome.row_ids;
+        let total = ids.len() as u64;
+        let mut start = 0u64;
+        while start < total {
+            if max_rows.is_some_and(|limit| written >= limit) {
+                break;
+            }
+            if is_cancelled() {
+                return Err("CANCELLED".to_string());
+            }
+            let chunk = 1024u64;
+            let rows = get_rows_view(data, index, delimiter, Some(&ids), start, chunk as usize);
+            if rows.is_empty() {
+                break;
+            }
+            for row in &rows {
+                if max_rows.is_some_and(|limit| written >= limit) {
+                    break;
+                }
+                write_selected(&mut writer, row)?;
+                written += 1;
+            }
+            start += rows.len() as u64;
+        }
+    } else {
+        let mut offset = index.data_offset.min(data.len());
+        let mut row = 0u64;
+        while offset < data.len() {
+            if max_rows.is_some_and(|limit| written >= limit) {
+                break;
+            }
+            if (row & 0x3FF) == 0 && is_cancelled() {
+                return Err("CANCELLED".to_string());
+            }
+            let Some((record, next)) = parse_record(data, offset, delimiter) else {
+                break;
+            };
+            if next <= offset {
+                break;
+            }
+            offset = next;
+            if is_blank_record(&record) {
+                continue;
+            }
+            let padded = pad_row(record, index.columns);
+            row += 1;
+            write_selected(&mut writer, &padded)?;
+            written += 1;
+        }
+    }
+    writer.flush().map_err(|e| format!("IO_ERROR: {e}"))?;
+    Ok(written)
+}
+
+// ── T1-2 脏表入口：指定表头行 + 多 Sheet 导出缓存 ───────────────────
+
+/// 从绝对记录号 `header_row`（0 起，跳过空记录）作为真表头重建索引种子。
+pub fn build_seed_from_row(
+    data: &[u8],
+    delimiter: u8,
+    header_row: u64,
+    limit: Option<u64>,
+) -> Result<Seed, String> {
+    if data.is_empty() {
+        return Err("EMPTY_FILE".to_string());
+    }
+    let mut scan = 0usize;
+    let mut record_idx = 0u64;
+    let (header, data_offset) = loop {
+        if scan >= data.len() {
+            return Err(if header_row == 0 {
+                "EMPTY_FILE".to_string()
+            } else {
+                "INVALID_HEADER_ROW".to_string()
+            });
+        }
+        let Some((row, next)) = parse_record(data, scan, delimiter) else {
+            return Err("INVALID_HEADER_ROW".to_string());
+        };
+        if next <= scan {
+            return Err("INVALID_HEADER_ROW".to_string());
+        }
+        scan = next;
+        if is_blank_record(&row) {
+            continue;
+        }
+        if record_idx == header_row {
+            break (row, scan);
+        }
+        record_idx += 1;
+    };
+
+    let mut head_rows: Vec<Vec<String>> = Vec::new();
+    let mut anchors: Vec<Anchor> = Vec::new();
+    let mut total_rows = 0u64;
+    let mut warnings = 0u64;
+    let mut columns = header.len().max(1);
+    let mut offset = data_offset;
+    let mut complete = false;
+    let mut capped = false;
+
+    loop {
+        if offset >= data.len() {
+            complete = true;
+            break;
+        }
+        if let Some(cap) = limit {
+            if total_rows >= cap {
+                if has_more_records(data, offset, delimiter) {
+                    capped = true;
+                } else {
+                    complete = true;
+                }
+                break;
+            }
+        }
+        if head_rows.len() >= HEAD_ROWS {
+            break;
+        }
+        let record_start = offset;
+        let Some((row, next)) = parse_record(data, offset, delimiter) else {
+            complete = true;
+            break;
+        };
+        if next <= offset {
+            complete = true;
+            break;
+        }
+        offset = next;
+        if is_blank_record(&row) {
+            continue;
+        }
+        if total_rows.is_multiple_of(ANCHOR_STRIDE) {
+            anchors.push(Anchor {
+                row: total_rows,
+                offset: record_start as u64,
+            });
+        }
+        if row.len() != header.len() {
+            warnings += 1;
+        }
+        if row.len() > columns {
+            columns = row.len();
+        }
+        total_rows += 1;
+        if head_rows.len() < HEAD_ROWS {
+            head_rows.push(row);
+        }
+    }
+
+    Ok(Seed {
+        header,
+        head_rows,
+        anchors,
+        total_rows,
+        columns,
+        warnings,
+        complete,
+        capped,
+        resume_offset: offset,
+        resume_row: total_rows,
+        data_offset,
+    })
+}
+
+fn calamine_cell_text(value: &Data) -> String {
+    match value {
+        Data::Empty => String::new(),
+        Data::String(text) => text.clone(),
+        Data::Float(v) => {
+            if v.fract() == 0.0 && v.abs() < 1e15 {
+                format!("{v:.0}")
+            } else {
+                format!("{v}")
+            }
+        }
+        Data::Int(v) => v.to_string(),
+        Data::Bool(v) => {
+            if *v {
+                "true".to_string()
+            } else {
+                "false".to_string()
+            }
+        }
+        Data::DateTimeIso(text) => text.clone(),
+        Data::DurationIso(text) => text.clone(),
+        other => format!("{other:?}"),
+    }
+}
+
+/// 列出 `.xlsx` / `.xls` 的全部工作表名（保持工作簿顺序）。
+pub fn list_workbook_sheets(path: &Path) -> Result<Vec<String>, String> {
+    let workbook = calamine::open_workbook_auto(path).map_err(|_| "NOT_XLSX".to_string())?;
+    let sheets = workbook.sheet_names();
+    if sheets.is_empty() {
+        return Err("NO_WORKSHEET".to_string());
+    }
+    Ok(sheets)
+}
+
+/// 把指定工作表（默认第一张）流式转换为 UTF-8 CSV 缓存文件，返回 (全部工作表名, 当前表名)。
+/// `xlsx`/`xls` 统一经 calamine 读入后以磁盘缓存 + mmap + 稀疏锚点索引打开，
+/// 后续排序/筛选/查找/导出全部复用 CSV 流式管线。
+pub fn convert_sheet_to_csv(
+    path: &Path,
+    sheet: Option<&str>,
+    dest: &Path,
+) -> Result<(Vec<String>, String), String> {
+    let mut workbook = calamine::open_workbook_auto(path).map_err(|_| "NOT_XLSX".to_string())?;
+    let sheets = workbook.sheet_names();
+    if sheets.is_empty() {
+        return Err("NO_WORKSHEET".to_string());
+    }
+    let active = match sheet {
+        Some(name) => {
+            if sheets.iter().any(|s| s == name) {
+                name.to_string()
+            } else {
+                return Err("NO_SHEET".to_string());
+            }
+        }
+        None => sheets[0].clone(),
+    };
+    let range = workbook
+        .worksheet_range(&active)
+        .map_err(|e| format!("MALFORMED: {e}"))?;
+    let (_, start_col) = range.start().unwrap_or((0, 0));
+    let (height, width) = range.get_size();
+    let pad_cols = start_col as usize;
+    let full_width = pad_cols + width;
+    if let Some(parent) = dest.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent).map_err(|e| format!("IO_ERROR: {e}"))?;
+    }
+    let file = File::create(dest).map_err(|e| format!("IO_ERROR: {e}"))?;
+    let mut writer = BufWriter::new(file);
+    for r in 0..height {
+        let mut row: Vec<String> = vec![String::new(); full_width];
+        for c in 0..width {
+            if let Some(data) = range.get((r, c)) {
+                row[pad_cols + c] = calamine_cell_text(data);
+            }
+        }
+        write_csv_row(&mut writer, &row, b',', false).map_err(|e| format!("IO_ERROR: {e}"))?;
+    }
+    writer.flush().map_err(|e| format!("IO_ERROR: {e}"))?;
+    Ok((sheets, active))
+}
+
+// ── T1-3 多表合并 / 按列拆表 ────────────────────────────────────────
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum MergeAlign {
+    #[default]
+    UnionByHeader,
+    ByPosition,
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MergeOptions {
+    #[serde(default)]
+    pub align: MergeAlign,
+    #[serde(default)]
+    pub include_source: bool,
+}
+
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MergeResult {
+    pub path: String,
+    pub files: Vec<String>,
+    pub rows: u64,
+    pub sources: usize,
+    pub bytes: u64,
+    pub cancelled: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TableOutFormat {
+    Csv,
+    Tsv,
+    Xlsx,
+}
+
+pub fn output_format_for(dest: &Path) -> Result<TableOutFormat, String> {
+    let ext = dest
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    match ext.as_str() {
+        "csv" => Ok(TableOutFormat::Csv),
+        "tsv" | "tab" => Ok(TableOutFormat::Tsv),
+        "xlsx" => Ok(TableOutFormat::Xlsx),
+        _ => Err("INVALID_FORMAT".to_string()),
+    }
+}
+
+fn is_xlsx_path(path: &Path) -> bool {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    matches!(ext.as_str(), "xlsx" | "xls")
+}
+
+/// 展开文件夹输入为其中的表格文件（非递归，按文件名排序）。
+pub fn expand_input_paths(paths: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
+    let mut out: Vec<PathBuf> = Vec::new();
+    for path in paths {
+        if path.is_dir() {
+            let mut entries: Vec<PathBuf> = fs::read_dir(path)
+                .map_err(|e| format!("IO_ERROR: {e}"))?
+                .filter_map(|entry| entry.ok().map(|e| e.path()))
+                .filter(|p| {
+                    p.is_file()
+                        && p.extension()
+                            .and_then(|e| e.to_str())
+                            .map(|e| e.to_ascii_lowercase())
+                            .is_some_and(|e| matches!(e.as_str(), "csv" | "tsv" | "tab" | "xlsx" | "xls"))
+                })
+                .collect();
+            entries.sort();
+            out.extend(entries);
+        } else {
+            out.push(path.clone());
+        }
+    }
+    if out.is_empty() {
+        return Err("NO_INPUTS".to_string());
+    }
+    Ok(out)
+}
+
+enum TableInput {
+    Delimited {
+        source: Source,
+        offset: usize,
+        delimiter: u8,
+    },
+    Memory {
+        rows: std::vec::IntoIter<Vec<String>>,
+    },
+}
+
+impl TableInput {
+    fn open(path: &Path, cache_dir: &Path, job: u64) -> Result<(Vec<String>, Self), String> {
+        if is_xlsx_path(path) {
+            let mut workbook =
+                calamine::open_workbook_auto(path).map_err(|_| "NOT_XLSX".to_string())?;
+            let range = workbook
+                .worksheet_range_at(0)
+                .ok_or_else(|| "NO_WORKSHEET".to_string())?
+                .map_err(|e| format!("MALFORMED: {e}"))?;
+            let (_, start_col) = range.start().unwrap_or((0, 0));
+            let (height, width) = range.get_size();
+            let pad_cols = start_col as usize;
+            let mut rows: Vec<Vec<String>> = Vec::with_capacity(height);
+            for r in 0..height {
+                let mut row: Vec<String> = vec![String::new(); pad_cols + width];
+                for c in 0..width {
+                    if let Some(data) = range.get((r, c)) {
+                        row[pad_cols + c] = calamine_cell_text(data);
+                    }
+                }
+                rows.push(row);
+            }
+            let mut iter = rows.into_iter();
+            let header = iter.next().unwrap_or_default();
+            return Ok((header, TableInput::Memory { rows: iter }));
+        }
+        let source = prepare_source(path, None, None, cache_dir, job)?;
+        let data = source.data();
+        let (header, offset) = parse_record(data, 0, source.delimiter)
+            .ok_or_else(|| "EMPTY_FILE".to_string())?;
+        let delimiter = source.delimiter;
+        Ok((
+            header,
+            TableInput::Delimited {
+                source,
+                offset,
+                delimiter,
+            },
+        ))
+    }
+
+    fn next_row(&mut self) -> Option<Vec<String>> {
+        match self {
+            TableInput::Memory { rows } => rows.next(),
+            TableInput::Delimited {
+                source,
+                offset,
+                delimiter,
+            } => {
+                let data = source.data();
+                loop {
+                    if *offset >= data.len() {
+                        return None;
+                    }
+                    let (record, next) = parse_record(data, *offset, *delimiter)?;
+                    if next <= *offset {
+                        return None;
+                    }
+                    *offset = next;
+                    if is_blank_record(&record) {
+                        continue;
+                    }
+                    return Some(record);
+                }
+            }
+        }
+    }
+}
+
+/// 多表合并：支持混选 CSV/TSV/XLSX/XLS，按表头并集或按列位置对齐，可选 `_source_file`。
+/// 流式写入临时 CSV 后复用现有 CSV/XLSX 导出（含精度锁文本、公式加固、超百万行分卷与回读校验）。
+pub fn merge_tables(
+    paths: &[PathBuf],
+    dest: &Path,
+    opts: &MergeOptions,
+    cache_dir: &Path,
+    job: u64,
+    is_cancelled: &dyn Fn() -> bool,
+) -> Result<MergeResult, String> {
+    if paths.is_empty() {
+        return Err("NO_INPUTS".to_string());
+    }
+    let format = output_format_for(dest)?;
+    fs::create_dir_all(cache_dir).map_err(|e| format!("IO_ERROR: {e}"))?;
+    let work_dir = cache_dir.join(format!("merge-{job}"));
+    let _ = fs::remove_dir_all(&work_dir);
+    fs::create_dir_all(&work_dir).map_err(|e| format!("IO_ERROR: {e}"))?;
+    let tmp_csv = work_dir.join("merged.csv");
+
+    let result = (|| -> Result<MergeResult, String> {
+        // 第一遍：读取各文件表头，决定并集列 / 最大列数。
+        let mut headers: Vec<Vec<String>> = Vec::with_capacity(paths.len());
+        for path in paths {
+            if is_cancelled() {
+                return Ok(MergeResult {
+                    path: dest.to_string_lossy().into_owned(),
+                    files: Vec::new(),
+                    rows: 0,
+                    sources: paths.len(),
+                    bytes: 0,
+                    cancelled: true,
+                });
+            }
+            let (header, _input) = TableInput::open(path, cache_dir, job)?;
+            headers.push(header);
+        }
+        let union_header: Vec<String> = match opts.align {
+            MergeAlign::UnionByHeader => {
+                let mut seen: HashSet<String> = HashSet::new();
+                let mut out: Vec<String> = Vec::new();
+                for header in &headers {
+                    for name in header {
+                        if seen.insert(name.clone()) {
+                            out.push(name.clone());
+                        }
+                    }
+                }
+                out
+            }
+            MergeAlign::ByPosition => {
+                let max_cols = headers.iter().map(|h| h.len()).max().unwrap_or(0);
+                let mut out = headers.first().cloned().unwrap_or_default();
+                out.resize(max_cols, String::new());
+                out
+            }
+        };
+        let mut out_header = union_header.clone();
+        if opts.include_source {
+            out_header.push("_source_file".to_string());
+        }
+
+        let file = File::create(&tmp_csv).map_err(|e| format!("IO_ERROR: {e}"))?;
+        let mut writer = BufWriter::new(file);
+        write_csv_row(&mut writer, &out_header, b',', false)
+            .map_err(|e| format!("IO_ERROR: {e}"))?;
+        let ncols = union_header.len();
+        let mut total_rows = 0u64;
+        for path in paths {
+            if is_cancelled() {
+                break;
+            }
+            let (header, mut input) = TableInput::open(path, cache_dir, job)?;
+            let source_name = path
+                .file_name()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let field_map: Vec<usize> = match opts.align {
+                MergeAlign::UnionByHeader => {
+                    let index_map: std::collections::HashMap<&str, usize> = union_header
+                        .iter()
+                        .enumerate()
+                        .map(|(i, name)| (name.as_str(), i))
+                        .collect();
+                    header
+                        .iter()
+                        .map(|name| index_map.get(name.as_str()).copied().unwrap_or(usize::MAX))
+                        .collect()
+                }
+                MergeAlign::ByPosition => (0..ncols).collect(),
+            };
+            while let Some(row) = input.next_row() {
+                if (total_rows & 0x3FF) == 0 && is_cancelled() {
+                    break;
+                }
+                let mut out = vec![String::new(); ncols];
+                match opts.align {
+                    MergeAlign::UnionByHeader => {
+                        for (src_col, target) in field_map.iter().enumerate() {
+                            if *target != usize::MAX && *target < ncols {
+                                if let Some(value) = row.get(src_col) {
+                                    out[*target] = value.clone();
+                                }
+                            }
+                        }
+                    }
+                    MergeAlign::ByPosition => {
+                        let take = row.len().min(ncols);
+                        out[..take].clone_from_slice(&row[..take]);
+                    }
+                }
+                if opts.include_source {
+                    out.push(source_name.clone());
+                }
+                write_csv_row(&mut writer, &out, b',', false)
+                    .map_err(|e| format!("IO_ERROR: {e}"))?;
+                total_rows += 1;
+            }
+            if is_cancelled() {
+                break;
+            }
+        }
+        writer.flush().map_err(|e| format!("IO_ERROR: {e}"))?;
+        if is_cancelled() {
+            return Ok(MergeResult {
+                path: dest.to_string_lossy().into_owned(),
+                files: Vec::new(),
+                rows: 0,
+                sources: paths.len(),
+                bytes: 0,
+                cancelled: true,
+            });
+        }
+        let out = {
+            let source = prepare_source(&tmp_csv, Some("utf-8"), Some(b','), cache_dir, job)?;
+            match format {
+                TableOutFormat::Csv | TableOutFormat::Tsv => {
+                    let delim = if format == TableOutFormat::Tsv {
+                        b'\t'
+                    } else {
+                        b','
+                    };
+                    export_csv(source.data(), b',', dest, delim, true, None, true)?
+                }
+                TableOutFormat::Xlsx => {
+                    export_xlsx(source.data(), b',', dest, true, None, &[])?
+                }
+            }
+        };
+        let files = if out.files.is_empty() {
+            vec![out.path.clone()]
+        } else {
+            out.files.clone()
+        };
+        Ok(MergeResult {
+            path: out.path,
+            files,
+            rows: out.rows,
+            sources: paths.len(),
+            bytes: out.bytes,
+            cancelled: false,
+        })
+    })();
+    let _ = fs::remove_dir_all(&work_dir);
+    result
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum SplitFormat {
+    #[default]
+    Csv,
+    Xlsx,
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SplitOptions {
+    #[serde(default)]
+    pub format: SplitFormat,
+    #[serde(default)]
+    pub confirmed: bool,
+}
+
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SplitResult {
+    pub out_dir: String,
+    pub files: Vec<String>,
+    pub file_count: usize,
+    pub rows: u64,
+    pub skipped_empty: u64,
+    pub cancelled: bool,
+}
+
+/// 清洗文件名非法字符 `/\:*?"<>|` 与控制字符，并处理 Windows 保留名与长度上限。
+pub fn safe_group_filename(value: &str, fallback: &str) -> String {
+    let mut out = String::new();
+    for ch in value.chars() {
+        let bad = matches!(ch, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
+            || ch.is_control();
+        out.push(if bad { '_' } else { ch });
+    }
+    let trimmed = out.trim().trim_matches('.').trim().to_string();
+    let mut name = if trimmed.is_empty() {
+        fallback.to_string()
+    } else {
+        trimmed
+    };
+    let upper = name.to_ascii_uppercase();
+    let reserved = matches!(
+        upper.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL"
+            | "COM1" | "COM2" | "COM3" | "COM4" | "COM5" | "COM6" | "COM7" | "COM8" | "COM9"
+            | "LPT1" | "LPT2" | "LPT3" | "LPT4" | "LPT5" | "LPT6" | "LPT7" | "LPT8" | "LPT9"
+    );
+    if reserved || upper.is_empty() {
+        name = format!("{fallback}_");
+    }
+    if name.chars().count() > 80 {
+        name = name.chars().take(80).collect();
+    }
+    name
+}
+
+fn unique_group_filename(base: &str, ext: &str, used: &mut HashSet<String>) -> String {
+    let first = format!("{base}.{ext}");
+    if used.insert(first.to_lowercase()) {
+        return first;
+    }
+    let mut n = 2usize;
+    loop {
+        let candidate = format!("{base}-{n}.{ext}");
+        if used.insert(candidate.to_lowercase()) {
+            return candidate;
+        }
+        n += 1;
+    }
+}
+
+const SPLIT_MAX_OPEN_FILES: usize = 16;
+
+struct LruWriters {
+    limit: usize,
+    writers: std::collections::HashMap<usize, BufWriter<File>>,
+    order: std::collections::VecDeque<usize>,
+}
+
+impl LruWriters {
+    fn new(limit: usize) -> Self {
+        LruWriters {
+            limit: limit.max(1),
+            writers: std::collections::HashMap::new(),
+            order: std::collections::VecDeque::new(),
+        }
+    }
+
+    #[allow(clippy::map_entry)]
+    fn write_row(
+        &mut self,
+        group: usize,
+        path: &Path,
+        first_time: bool,
+        header: &[String],
+        row: &[String],
+        formula_guard: bool,
+    ) -> Result<(), String> {
+        if !self.writers.contains_key(&group) {
+            if self.writers.len() >= self.limit {
+                if let Some(old) = self.order.pop_front() {
+                    if let Some(mut writer) = self.writers.remove(&old) {
+                        writer.flush().map_err(|e| format!("IO_ERROR: {e}"))?;
+                    }
+                }
+            }
+            let file = if first_time {
+                File::create(path).map_err(|e| format!("IO_ERROR: {e}"))?
+            } else {
+                std::fs::OpenOptions::new()
+                    .append(true)
+                    .open(path)
+                    .map_err(|e| format!("IO_ERROR: {e}"))?
+            };
+            let mut writer = BufWriter::new(file);
+            if first_time {
+                write_csv_row(&mut writer, header, b',', formula_guard)
+                    .map_err(|e| format!("IO_ERROR: {e}"))?;
+            }
+            self.writers.insert(group, writer);
+        } else if let Some(pos) = self.order.iter().position(|g| *g == group) {
+            self.order.remove(pos);
+        }
+        self.order.push_back(group);
+        let writer = self
+            .writers
+            .get_mut(&group)
+            .ok_or_else(|| "IO_ERROR: writer missing".to_string())?;
+        write_csv_row(writer, row, b',', formula_guard).map_err(|e| format!("IO_ERROR: {e}"))
+    }
+
+    fn finish(&mut self) -> Result<(), String> {
+        for (_, mut writer) in self.writers.drain() {
+            writer.flush().map_err(|e| format!("IO_ERROR: {e}"))?;
+        }
+        self.order.clear();
+        Ok(())
+    }
+}
+
+/// 按指定列的值流式分桶写出独立文件：
+/// 预扫描唯一值数量，超过 500 个且未确认时返回 `SPLIT_TOO_MANY_GROUPS: N`；
+/// LRU 文件句柄池（16 个）防止小基数大文件场景触发 EMFILE；
+/// 每个分表保留完整表头、公式加固，XLSX 输出复用 `export_xlsx` 精度锁文本与分卷校验。
+#[allow(clippy::too_many_arguments)]
+pub fn split_table_by_column(
+    data: &[u8],
+    index: &IndexState,
+    delimiter: u8,
+    column: usize,
+    out_dir: &Path,
+    opts: &SplitOptions,
+    cache_dir: &Path,
+    job: u64,
+    is_cancelled: &dyn Fn() -> bool,
+) -> Result<SplitResult, String> {
+    if data.is_empty() {
+        return Err("EMPTY_FILE".to_string());
+    }
+    if column >= index.columns {
+        return Err("INVALID_COLUMN".to_string());
+    }
+    let header = index.header.clone();
+    let mut group_index: std::collections::HashMap<String, usize> =
+        std::collections::HashMap::new();
+    let mut values: Vec<String> = Vec::new();
+    let mut skipped_empty = 0u64;
+
+    // 第一遍：基数保护预扫描。
+    {
+        let mut offset = index.data_offset.min(data.len());
+        let mut row = 0u64;
+        while row < index.total_rows && offset < data.len() {
+            if (row & 0x3FF) == 0 && is_cancelled() {
+                return Ok(SplitResult {
+                    out_dir: out_dir.to_string_lossy().into_owned(),
+                    files: Vec::new(),
+                    file_count: 0,
+                    rows: 0,
+                    skipped_empty: 0,
+                    cancelled: true,
+                });
+            }
+            let Some((record, next)) = parse_record(data, offset, delimiter) else {
+                break;
+            };
+            if next <= offset {
+                break;
+            }
+            offset = next;
+            if is_blank_record(&record) {
+                continue;
+            }
+            row += 1;
+            let value = record.get(column).map(String::as_str).unwrap_or("");
+            if value.is_empty() {
+                skipped_empty += 1;
+                continue;
+            }
+            if let Some(&idx) = group_index.get(value) {
+                let _ = idx;
+            } else {
+                if values.len() >= 500 && !opts.confirmed {
+                    return Err(format!("SPLIT_TOO_MANY_GROUPS: {}", values.len() + 1));
+                }
+                let idx = values.len();
+                group_index.insert(value.to_string(), idx);
+                values.push(value.to_string());
+            }
+        }
+    }
+
+    fs::create_dir_all(out_dir).map_err(|e| format!("IO_ERROR: {e}"))?;
+    fs::create_dir_all(cache_dir).map_err(|e| format!("IO_ERROR: {e}"))?;
+    let ext = if opts.format == SplitFormat::Xlsx {
+        "xlsx"
+    } else {
+        "csv"
+    };
+    let tmp_dir = out_dir.join(format!(".rocktier-split-tmp-{}-{job}", std::process::id()));
+    if opts.format == SplitFormat::Xlsx {
+        let _ = fs::remove_dir_all(&tmp_dir);
+        fs::create_dir_all(&tmp_dir).map_err(|e| format!("IO_ERROR: {e}"))?;
+    }
+    let mut used: HashSet<String> = HashSet::new();
+    let mut final_paths: Vec<PathBuf> = Vec::with_capacity(values.len());
+    let mut write_paths: Vec<PathBuf> = Vec::with_capacity(values.len());
+    for (i, value) in values.iter().enumerate() {
+        let base = safe_group_filename(value, "group");
+        let file_name = unique_group_filename(&base, ext, &mut used);
+        let final_path = out_dir.join(&file_name);
+        let write_path = if opts.format == SplitFormat::Xlsx {
+            tmp_dir.join(format!("g{i}.csv"))
+        } else {
+            final_path.clone()
+        };
+        final_paths.push(final_path);
+        write_paths.push(write_path);
+    }
+    let mut created: Vec<bool> = vec![false; values.len()];
+    let mut written_rows = 0u64;
+    let mut cancelled = false;
+    let mut writers = LruWriters::new(SPLIT_MAX_OPEN_FILES);
+
+    let write_result = (|| -> Result<(), String> {
+        let mut offset = index.data_offset.min(data.len());
+        let mut row = 0u64;
+        while row < index.total_rows && offset < data.len() {
+            if (row & 0x3FF) == 0 && is_cancelled() {
+                cancelled = true;
+                break;
+            }
+            let Some((record, next)) = parse_record(data, offset, delimiter) else {
+                break;
+            };
+            if next <= offset {
+                break;
+            }
+            offset = next;
+            if is_blank_record(&record) {
+                continue;
+            }
+            row += 1;
+            let value = record.get(column).map(String::as_str).unwrap_or("");
+            if value.is_empty() {
+                continue;
+            }
+            let Some(&gi) = group_index.get(value) else {
+                continue;
+            };
+            let first = !created[gi];
+            let mut padded = record;
+            padded.resize(index.columns, String::new());
+            writers.write_row(
+                gi,
+                &write_paths[gi],
+                first,
+                &header,
+                &padded,
+                opts.format == SplitFormat::Csv,
+            )?;
+            if first {
+                created[gi] = true;
+            }
+            written_rows += 1;
+        }
+        writers.finish()
+    })();
+    if let Err(error) = write_result {
+        let _ = fs::remove_dir_all(&tmp_dir);
+        return Err(error);
+    }
+
+    let mut files: Vec<String> = Vec::new();
+    if cancelled {
+        let _ = fs::remove_dir_all(&tmp_dir);
+        return Ok(SplitResult {
+            out_dir: out_dir.to_string_lossy().into_owned(),
+            files,
+            file_count: 0,
+            rows: written_rows,
+            skipped_empty,
+            cancelled: true,
+        });
+    }
+    match opts.format {
+        SplitFormat::Csv => {
+            for (i, path) in final_paths.iter().enumerate() {
+                if created[i] {
+                    files.push(path.to_string_lossy().into_owned());
+                }
+            }
+        }
+        SplitFormat::Xlsx => {
+            let mut failed: Option<String> = None;
+            for (i, path) in final_paths.iter().enumerate() {
+                if !created[i] {
+                    continue;
+                }
+                if is_cancelled() {
+                    cancelled = true;
+                    break;
+                }
+                let tmp_csv = &write_paths[i];
+                let outcome = (|| -> Result<ExportResult, String> {
+                    let source = prepare_source(
+                        tmp_csv,
+                        Some("utf-8"),
+                        Some(b','),
+                        cache_dir,
+                        job.saturating_add(i as u64 + 1),
+                    )?;
+                    export_xlsx(source.data(), b',', path, true, None, &[])
+                })();
+                match outcome {
+                    Ok(res) => {
+                        if res.files.is_empty() {
+                            files.push(res.path);
+                        } else {
+                            files.extend(res.files);
+                        }
+                    }
+                    Err(error) => {
+                        failed = Some(error);
+                        break;
+                    }
+                }
+            }
+            let _ = fs::remove_dir_all(&tmp_dir);
+            if let Some(error) = failed {
+                return Err(error);
+            }
+        }
+    }
+    Ok(SplitResult {
+        out_dir: out_dir.to_string_lossy().into_owned(),
+        file_count: files.len(),
+        files,
+        rows: written_rows,
+        skipped_empty,
+        cancelled,
+    })
+}
+
 // ── 单元测试 ────────────────────────────────────────────────────────
 
 #[cfg(test)]
@@ -3843,6 +5216,452 @@ mod tests {
         fs::write(&bad, b"just text").unwrap();
         let err = rescue_sheet(&bad, &dir.join("bad-out.xlsx")).unwrap_err();
         assert_eq!(err, "NOT_XLSX");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn index_from_seed(seed: &Seed) -> IndexState {
+        IndexState {
+            header: seed.header.clone(),
+            anchors: seed.anchors.clone(),
+            total_rows: seed.total_rows,
+            columns: seed.columns,
+            warnings: seed.warnings,
+            complete: seed.complete,
+            capped: seed.capped,
+            data_offset: seed.data_offset,
+        }
+    }
+
+    fn rule(column: usize, op: FilterOp, value: &str) -> ColumnFilter {
+        ColumnFilter {
+            column,
+            op,
+            value: value.to_string(),
+        }
+    }
+
+    #[test]
+    fn filter_operators_cover_extended_set_and_and_or_logic() {
+        let row: Vec<String> = ["Alice", "Paid", "10", "2025-01-02"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        assert!(row_matches_filter(&row, &rule(0, FilterOp::NotContains, "zz")));
+        assert!(!row_matches_filter(&row, &rule(0, FilterOp::NotContains, "LIC")));
+        assert!(row_matches_filter(&row, &rule(1, FilterOp::NotEquals, "Unpaid")));
+        assert!(row_matches_filter(&row, &rule(0, FilterOp::StartsWith, "ali")));
+        assert!(!row_matches_filter(&row, &rule(0, FilterOp::Empty, "")));
+        assert!(row_matches_filter(&row, &rule(0, FilterOp::NonEmpty, "")));
+        assert!(row_matches_filter(&row, &rule(2, FilterOp::Gt, "9")));
+        assert!(row_matches_filter(&row, &rule(2, FilterOp::Gte, "10")));
+        assert!(row_matches_filter(&row, &rule(2, FilterOp::Lt, "11")));
+        assert!(row_matches_filter(&row, &rule(2, FilterOp::Lte, "10")));
+        // 数值自动比较：9 不大于 10（不能按字典序比较）。
+        let row9: Vec<String> = ["a", "b", "9", ""].iter().map(|s| s.to_string()).collect();
+        assert!(!row_matches_filter(&row9, &rule(2, FilterOp::Gt, "10")));
+        // 非数值回退字典序比较。
+        assert!(row_matches_filter(&row, &rule(3, FilterOp::Gt, "2024")));
+        let and_filters = vec![
+            rule(0, FilterOp::StartsWith, "ali"),
+            rule(1, FilterOp::Equals, "paid"),
+        ];
+        assert!(row_matches_filters(&row, &and_filters, FilterLogic::And));
+        let or_filters = vec![
+            rule(0, FilterOp::Equals, "bob"),
+            rule(1, FilterOp::Equals, "paid"),
+        ];
+        assert!(row_matches_filters(&row, &or_filters, FilterLogic::Or));
+        let or_none = vec![
+            rule(0, FilterOp::Equals, "bob"),
+            rule(1, FilterOp::Equals, "unpaid"),
+        ];
+        assert!(!row_matches_filters(&row, &or_none, FilterLogic::Or));
+        assert!(row_matches_filters(&row, &[], FilterLogic::And));
+    }
+
+    #[test]
+    fn view_transform_filters_sorts_columns_and_maps_rows() {
+        let data = b"name,amount,group\nAlice,10,B\nBob,2,A\nCara,30,B\nDan,,A\n";
+        let seed = build_seed(data, b',', None).unwrap();
+        let index = index_from_seed(&seed);
+
+        let filtered = ViewTransform {
+            filters: vec![rule(2, FilterOp::Equals, "b")],
+            logic: FilterLogic::And,
+            ..Default::default()
+        };
+        let outcome = build_view(data, &index, b',', &filtered, &|| false).unwrap();
+        assert!(!outcome.cancelled);
+        assert_eq!(outcome.matched, 2);
+        assert_eq!(outcome.row_ids, vec![0, 2]);
+        let rows = get_rows_view(data, &index, b',', Some(&outcome.row_ids), 0, 10);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0][0], "Alice");
+        assert_eq!(rows[1][0], "Cara");
+
+        let sorted = ViewTransform {
+            sort: Some(SortSpec {
+                col: 1,
+                dir: SortDir::Asc,
+                numeric_auto: true,
+            }),
+            ..Default::default()
+        };
+        let outcome = build_view(data, &index, b',', &sorted, &|| false).unwrap();
+        assert_eq!(outcome.row_ids, vec![1, 0, 2, 3], "数值升序且空值置后");
+        let desc = ViewTransform {
+            sort: Some(SortSpec {
+                col: 1,
+                dir: SortDir::Desc,
+                numeric_auto: true,
+            }),
+            ..Default::default()
+        };
+        let outcome = build_view(data, &index, b',', &desc, &|| false).unwrap();
+        assert_eq!(outcome.row_ids, vec![2, 0, 1, 3], "数值降序且空值仍置后");
+
+        let combined = ViewTransform {
+            sort: Some(SortSpec {
+                col: 1,
+                dir: SortDir::Desc,
+                numeric_auto: true,
+            }),
+            filters: vec![rule(2, FilterOp::Equals, "a")],
+            logic: FilterLogic::Or,
+            hidden_cols: vec![2],
+            col_order: vec![2, 0, 1],
+            frozen_cols: 1,
+            ..Default::default()
+        };
+        let outcome = build_view(data, &index, b',', &combined, &|| false).unwrap();
+        assert_eq!(outcome.row_ids, vec![1, 3]);
+        assert_eq!(combined.effective_columns(3), vec![0, 1]);
+        let hidden_only = ViewTransform {
+            hidden_cols: vec![2],
+            ..Default::default()
+        };
+        assert_eq!(hidden_only.effective_columns(3), vec![0, 1]);
+
+        let identity = build_view(data, &index, b',', &ViewTransform::default(), &|| false).unwrap();
+        assert_eq!(identity.matched, 4);
+        assert!(identity.row_ids.is_empty());
+        let cancelled = build_view(data, &index, b',', &sorted, &|| true).unwrap();
+        assert!(cancelled.cancelled);
+    }
+
+    #[test]
+    fn view_materialization_orders_and_hides_columns() {
+        let dir = temp_dir("view-materialize");
+        let data = b"a,b,c\n1,x,p\n2,y,q\n";
+        let seed = build_seed(data, b',', None).unwrap();
+        let index = index_from_seed(&seed);
+        let transform = ViewTransform {
+            filters: vec![rule(0, FilterOp::Gte, "2")],
+            hidden_cols: vec![1],
+            col_order: vec![2, 0, 1],
+            ..Default::default()
+        };
+        let dest = dir.join("view.csv");
+        let written = materialize_view_csv_file(data, &index, b',', &transform, &dest, None, &|| false).unwrap();
+        assert_eq!(written, 1);
+        assert_eq!(fs::read_to_string(&dest).unwrap(), "c,a\nq,2\n");
+        let limited = dir.join("limited.csv");
+        let written = materialize_view_csv_file(data, &index, b',', &transform, &limited, Some(0), &|| false).unwrap();
+        assert_eq!(written, 0);
+        assert_eq!(fs::read_to_string(&limited).unwrap(), "c,a\n");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn header_row_skips_metadata_rows_and_rebuilds_seed() {
+        let data = b"Monthly Report\nGenerated 2026-12-30\nname,amount\nAlice,10\nBob,20\n";
+        let seed = build_seed_from_row(data, b',', 2, None).unwrap();
+        assert_eq!(seed.header, vec!["name", "amount"]);
+        assert_eq!(seed.total_rows, 2);
+        assert_eq!(seed.head_rows[0], vec!["Alice", "10"]);
+        let index = index_from_seed(&seed);
+        let rows = get_rows(data, &index, b',', 1, 1);
+        assert_eq!(rows[0][1], "20");
+        assert_eq!(
+            build_seed_from_row(data, b',', 9, None).unwrap_err(),
+            "INVALID_HEADER_ROW"
+        );
+        let dir = temp_dir("header-row");
+        let csv = dir.join("dirty.csv");
+        fs::write(&csv, data).unwrap();
+        let sheets = list_workbook_sheets(&csv);
+        assert_eq!(sheets.unwrap_err(), "NOT_XLSX");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn workbook_sheet_conversion_lists_and_switches_sheets() {
+        let dir = temp_dir("sheet-convert");
+        let path = dir.join("multi.xlsx");
+        let mut workbook = Workbook::new();
+        {
+            let ws = workbook.add_worksheet();
+            ws.write_string(0, 0, "first_header").unwrap();
+            ws.write_string(1, 0, "first_value").unwrap();
+        }
+        {
+            let ws = workbook.add_worksheet();
+            ws.write_string(0, 0, "id").unwrap();
+            ws.write_string(0, 1, "city").unwrap();
+            ws.write_string(1, 0, "001").unwrap();
+            ws.write_string(1, 1, "Paris").unwrap();
+        }
+        workbook.save(&path).unwrap();
+        let sheets = list_workbook_sheets(&path).unwrap();
+        assert_eq!(sheets.len(), 2);
+        let second = sheets[1].clone();
+        let csv = dir.join("second.csv");
+        let (all, active) = convert_sheet_to_csv(&path, Some(&second), &csv).unwrap();
+        assert_eq!(all.len(), 2);
+        assert_eq!(active, second);
+        let text = fs::read_to_string(&csv).unwrap();
+        assert!(text.starts_with("id,city\n001,Paris\n"), "unexpected csv: {text}");
+        assert!(convert_sheet_to_csv(&path, Some("missing"), &csv).is_err());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn merge_tables_mixes_formats_union_header_and_precision_locks() {
+        let dir = temp_dir("merge");
+        let csv = dir.join("a.csv");
+        fs::write(&csv, "id,name,code\n1,Alice,00123\n2,Bob,00456\n").unwrap();
+        let tsv = dir.join("b.tsv");
+        fs::write(&tsv, "id\tcity\n3\tParis\n4\tBerlin\n").unwrap();
+        let xlsx = dir.join("c.xlsx");
+        let mut workbook = Workbook::new();
+        {
+            let ws = workbook.add_worksheet();
+            ws.write_string(0, 0, "id").unwrap();
+            ws.write_string(0, 1, "name").unwrap();
+            ws.write_string(1, 0, "5").unwrap();
+            ws.write_string(1, 1, "Cara").unwrap();
+        }
+        workbook.save(&xlsx).unwrap();
+
+        let dest = dir.join("merged.xlsx");
+        let opts = MergeOptions {
+            align: MergeAlign::UnionByHeader,
+            include_source: true,
+        };
+        let res = merge_tables(
+            &[csv.clone(), tsv.clone(), xlsx.clone()],
+            &dest,
+            &opts,
+            &dir.join("cache"),
+            1,
+            &|| false,
+        )
+        .unwrap();
+        assert_eq!(res.rows, 5);
+        assert_eq!(res.sources, 3);
+        assert!(res.files.len() >= 1);
+        let range = read_sheet(&dest);
+        let header: Vec<String> = (0..5)
+            .map(|c| match range.get((0, c)) {
+                Some(Data::String(s)) => s.clone(),
+                _ => String::new(),
+            })
+            .collect();
+        assert_eq!(header, vec!["id", "name", "code", "city", "_source_file"]);
+        // 精度锁文本：前导零编号必须保持为字符串。
+        assert_eq!(
+            range.get((1, 2)).cloned(),
+            Some(Data::String("00123".to_string()))
+        );
+        assert_eq!(
+            range.get((3, 3)).cloned(),
+            Some(Data::String("Paris".to_string()))
+        );
+        assert_eq!(
+            range.get((4, 3)).cloned(),
+            Some(Data::String("Berlin".to_string()))
+        );
+        // by_position 输出 CSV。
+        let csv_dest = dir.join("merged.csv");
+        let pos_opts = MergeOptions {
+            align: MergeAlign::ByPosition,
+            include_source: false,
+        };
+        let res = merge_tables(
+            &[csv.clone(), tsv.clone()],
+            &csv_dest,
+            &pos_opts,
+            &dir.join("cache"),
+            2,
+            &|| false,
+        )
+        .unwrap();
+        assert_eq!(res.rows, 4);
+        let text = fs::read_to_string(&csv_dest).unwrap();
+        assert!(text.starts_with("id,name,code\n1,Alice,00123\n2,Bob,00456\n3,Paris,\n4,Berlin,\n"));
+        let expanded = expand_input_paths(&[dir.clone()]).unwrap();
+        assert!(expanded.contains(&csv) && expanded.contains(&tsv) && expanded.contains(&xlsx));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn split_by_column_streams_groups_safe_names_and_skips_empty() {
+        let dir = temp_dir("split");
+        let data = "id,region\n1,A/B\n2,A:B\n3,\n4,A/B\n5,CON\n".as_bytes();
+        let seed = build_seed(data, b',', None).unwrap();
+        let index = index_from_seed(&seed);
+        let out = dir.join("out");
+        let opts = SplitOptions {
+            format: SplitFormat::Csv,
+            confirmed: false,
+        };
+        let res = split_table_by_column(
+            data,
+            &index,
+            b',',
+            1,
+            &out,
+            &opts,
+            &dir.join("cache"),
+            1,
+            &|| false,
+        )
+        .unwrap();
+        assert!(!res.cancelled);
+        assert_eq!(res.rows, 4);
+        assert_eq!(res.skipped_empty, 1);
+        assert_eq!(res.file_count, 3);
+        assert_eq!(res.files.len(), 3);
+        assert!(out.join("A_B.csv").exists(), "slash sanitized");
+        assert!(out.join("A_B-2.csv").exists(), "collision gets suffix");
+        assert!(out.join("group_.csv").exists(), "reserved name escaped");
+        let a = fs::read_to_string(out.join("A_B.csv")).unwrap();
+        assert_eq!(a, "id,region\n1,A/B\n4,A/B\n");
+        assert_eq!(
+            fs::read_to_string(out.join("A_B-2.csv")).unwrap(),
+            "id,region\n2,A:B\n"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn split_warns_over_500_groups_and_handles_many_files() {
+        let dir = temp_dir("split-many");
+        let mut text = String::from("id,group\n");
+        for round in 0..2 {
+            for i in 0..60 {
+                text.push_str(&format!("{}-{round},g{i}\n", i * 2 + round));
+            }
+        }
+        let data = text.as_bytes();
+        let seed = build_seed(data, b',', None).unwrap();
+        let index = index_from_seed(&seed);
+        let out = dir.join("out");
+        let opts = SplitOptions {
+            format: SplitFormat::Csv,
+            confirmed: false,
+        };
+        // 60 组超过 LRU 打开上限 16，验证句柄轮转后仍能写全。
+        let res = split_table_by_column(
+            data,
+            &index,
+            b',',
+            1,
+            &out,
+            &opts,
+            &dir.join("cache"),
+            1,
+            &|| false,
+        )
+        .unwrap();
+        assert_eq!(res.file_count, 60);
+        for i in [0usize, 17, 33, 59] {
+            let file = out.join(format!("g{i}.csv"));
+            let text = fs::read_to_string(&file).unwrap();
+            assert!(text.contains(&format!("{}-0,g{i}", i * 2)), "missing row {i}");
+            assert!(text.contains(&format!("{}-1,g{i}", i * 2 + 1)), "missing reopened row {i}");
+        }
+
+        let mut many = String::from("id,group\n");
+        for i in 0..502 {
+            many.push_str(&format!("{i},v{i}\n"));
+        }
+        let many_data = many.as_bytes();
+        let many_seed = build_seed(many_data, b',', None).unwrap();
+        let many_index = index_from_seed(&many_seed);
+        let err = split_table_by_column(
+            many_data,
+            &many_index,
+            b',',
+            1,
+            &dir.join("many"),
+            &opts,
+            &dir.join("cache"),
+            2,
+            &|| false,
+        )
+        .unwrap_err();
+        assert_eq!(err, "SPLIT_TOO_MANY_GROUPS: 501");
+        let confirmed = SplitOptions {
+            format: SplitFormat::Csv,
+            confirmed: true,
+        };
+        let res = split_table_by_column(
+            many_data,
+            &many_index,
+            b',',
+            1,
+            &dir.join("many"),
+            &confirmed,
+            &dir.join("cache"),
+            3,
+            &|| false,
+        )
+        .unwrap();
+        assert_eq!(res.file_count, 502);
+        assert_eq!(res.rows, 502);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn split_to_xlsx_keeps_header_and_text_precision() {
+        let dir = temp_dir("split-xlsx");
+        let data = "id,region,code\n1,North,00123\n2,South,00456\n".as_bytes();
+        let seed = build_seed(data, b',', None).unwrap();
+        let index = index_from_seed(&seed);
+        let out = dir.join("out");
+        let opts = SplitOptions {
+            format: SplitFormat::Xlsx,
+            confirmed: false,
+        };
+        let res = split_table_by_column(
+            data,
+            &index,
+            b',',
+            1,
+            &out,
+            &opts,
+            &dir.join("cache"),
+            1,
+            &|| false,
+        )
+        .unwrap();
+        assert_eq!(res.file_count, 2);
+        let north = out.join("North.xlsx");
+        let range = read_sheet(&north);
+        assert_eq!(
+            range.get((0, 1)).cloned(),
+            Some(Data::String("region".to_string()))
+        );
+        assert_eq!(
+            range.get((1, 2)).cloned(),
+            Some(Data::String("00123".to_string()))
+        );
+        assert_eq!(
+            safe_group_filename("a/b:c*?\"<>|", "group"),
+            "a_b_c______"
+        );
+        assert_eq!(safe_group_filename("  . ", "group"), "group");
         let _ = fs::remove_dir_all(&dir);
     }
 

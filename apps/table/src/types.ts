@@ -18,11 +18,15 @@ export interface SessionInfo {
   warnings: number;
   fullAccess: boolean;
   previewLimit: number;
+  sheets: string[];
+  activeSheet: string;
+  headerRow: number;
 }
 
 export interface RowsPage {
   start: number;
   rows: string[][];
+  rowIds: number[];
   totalRows: number;
   columns: number;
   complete: boolean;
@@ -71,12 +75,51 @@ export interface XlsxPlan {
   maxDataRows: number;
 }
 
-export type FilterOp = "contains" | "equals" | "nonempty";
+export type FilterOp =
+  | "contains"
+  | "not_contains"
+  | "equals"
+  | "not_equals"
+  | "starts_with"
+  | "empty"
+  | "nonempty"
+  | "gt"
+  | "gte"
+  | "lt"
+  | "lte";
 
 export interface ColumnFilter {
   column: number;
   op: FilterOp;
   value: string;
+}
+
+export type SortDir = "asc" | "desc";
+
+export interface SortSpec {
+  col: number;
+  dir: SortDir;
+  numericAuto: boolean;
+}
+
+export type FilterLogic = "and" | "or";
+
+export interface ViewTransform {
+  sort?: SortSpec | null;
+  filters: ColumnFilter[];
+  logic: FilterLogic;
+  hiddenCols: number[];
+  colOrder: number[];
+  frozenCols: number;
+  headerRow: number;
+}
+
+export interface ViewStatus {
+  active: boolean;
+  matchedRows: number;
+  totalRows: number;
+  cancelled: boolean;
+  building: boolean;
 }
 
 export interface ExportOptions {
@@ -88,6 +131,35 @@ export interface ExportOptions {
   overrides: ColumnOverride[];
   filter?: ColumnFilter | null;
   dedupeColumn?: number | null;
+  view?: ViewTransform | null;
+}
+
+export interface MergeOptions {
+  align: "union_by_header" | "by_position";
+  includeSource: boolean;
+}
+
+export interface MergeResult {
+  path: string;
+  files: string[];
+  rows: number;
+  sources: number;
+  bytes: number;
+  cancelled: boolean;
+}
+
+export interface SplitOptions {
+  format: "csv" | "xlsx";
+  confirmed: boolean;
+}
+
+export interface SplitResult {
+  outDir: string;
+  files: string[];
+  fileCount: number;
+  rows: number;
+  skippedEmpty: number;
+  cancelled: boolean;
 }
 
 export interface ColumnProfile {

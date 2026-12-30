@@ -1,11 +1,22 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
 import { getInitialLang, storeLang, type Lang } from "./i18n";
-import type { IndexProgress, LicenseInfo, OpenResult, SearchHit, SessionInfo } from "./types";
+import type {
+  ColumnFilter,
+  FilterLogic,
+  IndexProgress,
+  LicenseInfo,
+  OpenResult,
+  SearchHit,
+  SessionInfo,
+  SortSpec,
+  ViewStatus,
+  ViewTransform,
+} from "./types";
 import * as api from "./services/api";
 import { describeError } from "./lib/errors";
-import { formatBytes, formatCount, isSpreadsheetPath } from "./lib/table-utils";
+import { computeVisibleColumns, cycleSort, formatBytes, formatCount, isSpreadsheetPath } from "./lib/table-utils";
 import { EmptyState } from "./components/EmptyState";
 import { StatusBar, Toolbar } from "./components/Toolbar";
 import { FindBar } from "./components/FindBar";
@@ -14,8 +25,20 @@ import { ExportDialog } from "./components/ExportDialog";
 import { LicenseDialog } from "./components/LicenseDialog";
 import { ColumnProfiler } from "./components/ColumnProfiler";
 import { SheetRescueDialog } from "./components/SheetRescueDialog";
+import { FilterPanel, ColumnsPanel } from "./components/ViewPanels";
+import { MergeSplitDialog } from "./components/MergeSplitDialog";
 
 type Theme = "dark" | "light";
+
+const EMPTY_VIEW: ViewTransform = {
+  sort: null,
+  filters: [],
+  logic: "and",
+  hiddenCols: [],
+  colOrder: [],
+  frozenCols: 0,
+  headerRow: 0,
+};
 
 function getInitialTheme(): Theme {
   try {
@@ -55,9 +78,17 @@ export default function App() {
   const [delimiterChoice, setDelimiterChoice] = useState("auto");
   const [findOpen, setFindOpen] = useState(false);
   const [findHits, setFindHits] = useState<SearchHit[]>([]);
+  const [rawFindHits, setRawFindHits] = useState<SearchHit[]>([]);
   const [gotoTarget, setGotoTarget] = useState<GotoTarget | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [licenseOpen, setLicenseOpen] = useState(false);
+  const [mergeSplitOpen, setMergeSplitOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const [viewTransform, setViewTransform] = useState<ViewTransform>(EMPTY_VIEW);
+  const [viewStatus, setViewStatus] = useState<ViewStatus | null>(null);
+  const [viewVersion, setViewVersion] = useState(0);
+  const [rowMenu, setRowMenu] = useState<{ origRow: number; x: number; y: number } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [profileColumn, setProfileColumn] = useState<number | null>(null);
@@ -72,6 +103,12 @@ export default function App() {
   const topRowRef = useRef(0);
   const gotoNonceRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
+  const viewTransformRef = useRef<ViewTransform>(EMPTY_VIEW);
+  const viewStatusRef = useRef<ViewStatus | null>(null);
+  viewStatusRef.current = viewStatus;
+  const viewNonceRef = useRef(0);
+  const mergeSplitOpenRef = useRef(false);
+  mergeSplitOpenRef.current = mergeSplitOpen;
 
   const zh = lang === "zh";
 
@@ -105,28 +142,88 @@ export default function App() {
     api.setMenuLanguage(lang).catch(() => {});
   }, [lang]);
 
-  const applyOpen = useCallback((res: OpenResult, resetChoices: boolean) => {
-    setSession(res.info);
-    sessionRef.current = res.info;
-    setSeed({ job: res.info.job, rows: res.rows.rows });
-    setProgress(null);
-    setFindHits([]);
-    setFindOpen(false);
-    setProfileColumn(null);
-    setRescuePath(null);
-    topRowRef.current = 0;
-    if (resetChoices) {
-      setEncodingChoice("auto");
-      setDelimiterChoice("auto");
-    }
+  const resetViewLocal = useCallback((headerRow: number) => {
+    viewNonceRef.current += 1;
+    api.cancelViewTransform().catch(() => {});
+    const next = { ...EMPTY_VIEW, headerRow };
+    viewTransformRef.current = next;
+    setViewTransform(next);
+    setViewStatus(null);
+    setViewVersion(0);
+    setFilterOpen(false);
+    setColumnsOpen(false);
+    setRowMenu(null);
   }, []);
+
+  const applyOpen = useCallback(
+    (res: OpenResult, resetChoices: boolean) => {
+      setSession(res.info);
+      sessionRef.current = res.info;
+      setSeed({ job: res.info.job, rows: res.rows.rows });
+      setProgress(null);
+      setFindHits([]);
+      setRawFindHits([]);
+      setFindOpen(false);
+      setProfileColumn(null);
+      setRescuePath(null);
+      resetViewLocal(res.info.headerRow);
+      topRowRef.current = 0;
+      if (resetChoices) {
+        setEncodingChoice("auto");
+        setDelimiterChoice("auto");
+      }
+    },
+    [resetViewLocal],
+  );
+
+  const applyViewTransform = useCallback(
+    async (next: ViewTransform) => {
+      const nonce = viewNonceRef.current + 1;
+      viewNonceRef.current = nonce;
+      viewTransformRef.current = next;
+      setViewTransform(next);
+      const wasActive = viewStatusRef.current?.active ?? false;
+      setViewStatus({
+        active: wasActive,
+        matchedRows: viewStatusRef.current?.matchedRows ?? 0,
+        totalRows: sessionRef.current?.totalRows ?? 0,
+        cancelled: false,
+        building: true,
+      });
+      try {
+        const res = await api.setViewTransform(next);
+        if (nonce !== viewNonceRef.current) return;
+        if (res.cancelled) {
+          const cancelledStatus: ViewStatus = {
+            active: wasActive,
+            matchedRows: viewStatusRef.current?.matchedRows ?? 0,
+            totalRows: sessionRef.current?.totalRows ?? 0,
+            cancelled: true,
+            building: false,
+          };
+          viewStatusRef.current = cancelledStatus;
+          setViewStatus(cancelledStatus);
+          return;
+        }
+        const status: ViewStatus = { ...res, building: false };
+        viewStatusRef.current = status;
+        setViewStatus(status);
+        if (res.active || wasActive) setViewVersion((v) => v + 1);
+      } catch (e) {
+        if (nonce !== viewNonceRef.current) return;
+        setViewStatus((prev) => (prev ? { ...prev, building: false } : null));
+        showToast(describeError(e, langRef.current));
+      }
+    },
+    [showToast],
+  );
+
+  const resetView = useCallback(() => {
+    void applyViewTransform({ ...EMPTY_VIEW, headerRow: sessionRef.current?.headerRow ?? 0 });
+  }, [applyViewTransform]);
 
   const openPath = useCallback(
     async (path: string) => {
-      if (isSpreadsheetPath(path)) {
-        setRescuePath(path);
-        return;
-      }
       setOpening(true);
       try {
         const res = await api.openFile(path);
@@ -156,10 +253,9 @@ export default function App() {
     try {
       const selected = await pickPath({
         multiple: false,
-        title: langRef.current === "zh" ? "打开 CSV / TSV 或修复 Excel" : "Open CSV / TSV or repair Excel",
+        title: langRef.current === "zh" ? "打开 CSV / TSV / Excel" : "Open CSV / TSV / Excel",
         filters: [
-          { name: "CSV / TSV", extensions: ["csv", "tsv", "tab", "txt"] },
-          { name: "Excel (Sheet Rescue)", extensions: ["xlsx", "xls"] },
+          { name: "Tables", extensions: ["csv", "tsv", "tab", "txt", "xlsx", "xls"] },
         ],
       });
       if (typeof selected === "string" && selected) await openPath(selected);
@@ -195,6 +291,46 @@ export default function App() {
     if (value === "auto" && encodingChoice === "auto") return;
     void reopen(encodingChoice, value);
   };
+
+  const onSheetChange = useCallback(
+    async (sheet: string) => {
+      if (!sessionRef.current || sheet === sessionRef.current.activeSheet) return;
+      setOpening(true);
+      try {
+        const res = await api.switchSheet(sheet);
+        applyOpen(res, false);
+      } catch (e) {
+        showToast(describeError(e, langRef.current));
+      } finally {
+        setOpening(false);
+      }
+    },
+    [applyOpen, showToast],
+  );
+
+  const setHeaderRowFromGrid = useCallback(
+    async (origRow: number) => {
+      const cur = sessionRef.current;
+      setRowMenu(null);
+      if (!cur) return;
+      const target = cur.headerRow + 1 + origRow;
+      setOpening(true);
+      try {
+        const res = await api.setHeaderRow(target);
+        applyOpen(res, false);
+        showToast(
+          langRef.current === "zh"
+            ? `已跳过上方 ${formatCount(target)} 行，设为表头`
+            : `Skipped ${formatCount(target)} row(s) above — set as header`,
+        );
+      } catch (e) {
+        showToast(describeError(e, langRef.current));
+      } finally {
+        setOpening(false);
+      }
+    },
+    [applyOpen, showToast],
+  );
 
   const applyLicense = useCallback(
     async (next: LicenseInfo) => {
@@ -268,6 +404,12 @@ export default function App() {
   const openPathRef = useRef(openPath);
   openPathRef.current = openPath;
 
+  const reapplyViewRef = useRef<() => void>(() => {});
+  reapplyViewRef.current = () => {
+    const t = viewTransformRef.current;
+    if (t.sort || t.filters.length > 0) void applyViewTransform(t);
+  };
+
   useEffect(() => {
     let disposed = false;
     const unsubs: Array<() => void> = [];
@@ -326,8 +468,8 @@ export default function App() {
     keep(
       api.onDragDrop((path) => {
         setDragging(false);
-        if (isSpreadsheetPath(path)) setRescuePath(path);
-        else void openPathRef.current(path);
+        if (mergeSplitOpenRef.current) return;
+        void openPathRef.current(path);
       }),
     );
     keep(api.onDragEnter(() => setDragging(true)));
@@ -338,17 +480,139 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (session?.complete) reapplyViewRef.current();
+  }, [session?.job, session?.complete]);
+
+  useEffect(() => {
+    if (!rowMenu) return;
+    const close = () => setRowMenu(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setRowMenu(null);
+    };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [rowMenu]);
+
   const handleTopRow = useCallback((row: number) => {
     topRowRef.current = row;
   }, []);
 
-  const handleFindGoTo = useCallback((row: number, col: number) => {
+  const handleFindGoTo = useCallback(async (row: number, col: number) => {
+    let targetRow = row;
+    let targetCol = col;
+    if (viewStatusRef.current?.active) {
+      try {
+        const mapped = await api.mapRowsToView([row]);
+        const vr = mapped[0];
+        if (vr === null || vr === undefined) return;
+        targetRow = vr;
+        const cur = sessionRef.current;
+        if (cur) {
+          const vt = viewTransformRef.current;
+          const visible = computeVisibleColumns(cur.columns, vt.hiddenCols, vt.colOrder);
+          const idx = visible.indexOf(col);
+          targetCol = idx >= 0 ? idx : 0;
+        }
+      } catch {
+        return;
+      }
+    }
     gotoNonceRef.current += 1;
-    setGotoTarget({ row, col, nonce: gotoNonceRef.current });
+    setGotoTarget({ row: targetRow, col: targetCol, nonce: gotoNonceRef.current });
   }, []);
+
+  useEffect(() => {
+    if (rawFindHits.length === 0) {
+      setFindHits([]);
+      return;
+    }
+    if (!viewStatus?.active) {
+      setFindHits(rawFindHits);
+      return;
+    }
+    let cancelled = false;
+    api
+      .mapRowsToView(rawFindHits.map((h) => h.row))
+      .then((mapped) => {
+        if (cancelled) return;
+        const next: SearchHit[] = [];
+        rawFindHits.forEach((hit, i) => {
+          const vr = mapped[i];
+          if (vr === null || vr === undefined) return;
+          next.push({ ...hit, row: vr });
+        });
+        setFindHits(next);
+      })
+      .catch(() => {
+        if (!cancelled) setFindHits([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [rawFindHits, viewStatus?.active, viewVersion, session?.job]);
+
+  const handleSortClick = useCallback(
+    (col: number) => {
+      const cur = viewTransformRef.current;
+      const nextSort: SortSpec | null = cycleSort(cur.sort ?? null, col);
+      void applyViewTransform({
+        ...cur,
+        sort: nextSort,
+        headerRow: sessionRef.current?.headerRow ?? cur.headerRow,
+      });
+    },
+    [applyViewTransform],
+  );
+
+  const handleFiltersChange = useCallback(
+    (filters: ColumnFilter[], logic: FilterLogic) => {
+      const cur = viewTransformRef.current;
+      void applyViewTransform({
+        ...cur,
+        filters,
+        logic,
+        headerRow: sessionRef.current?.headerRow ?? cur.headerRow,
+      });
+    },
+    [applyViewTransform],
+  );
+
+  const handleColumnsChange = useCallback(
+    (hiddenCols: number[], colOrder: number[], frozenCols: number) => {
+      const cur = viewTransformRef.current;
+      void applyViewTransform({
+        ...cur,
+        hiddenCols,
+        colOrder,
+        frozenCols,
+        headerRow: sessionRef.current?.headerRow ?? cur.headerRow,
+      });
+    },
+    [applyViewTransform],
+  );
 
   const indexing = !!session && !!progress && progress.job === session.job && !progress.complete && !progress.capped;
   const progressPercent = progress?.percent ?? 0;
+
+  const viewDirty =
+    viewTransform.filters.length > 0 ||
+    !!viewTransform.sort ||
+    viewTransform.hiddenCols.length > 0 ||
+    viewTransform.colOrder.length > 0 ||
+    viewTransform.frozenCols > 0;
+  const displayedRows = viewStatus?.active ? viewStatus.matchedRows : session?.totalRows ?? 0;
+  const visibleColumnCount = useMemo(
+    () =>
+      session
+        ? computeVisibleColumns(session.columns, viewTransform.hiddenCols, viewTransform.colOrder).length
+        : 0,
+    [session, viewTransform.hiddenCols, viewTransform.colOrder],
+  );
 
   return (
     <div className="app">
@@ -360,6 +624,7 @@ export default function App() {
           {session && (
             <span className="titlebar-doc" data-tauri-drag-region title={session.path ?? session.name}>
               {session.name}
+              {session.sheets.length > 1 && session.activeSheet ? ` · ${session.activeSheet}` : ""}
             </span>
           )}
         </div>
@@ -397,14 +662,58 @@ export default function App() {
             onDelimiterChange={onDelimiterChange}
             onToggleFind={() => setFindOpen((v) => !v)}
             onExport={() => setExportOpen(true)}
+            onSheetChange={(sheet) => void onSheetChange(sheet)}
+            filterCount={viewTransform.filters.length}
+            filterOpen={filterOpen}
+            onToggleFilter={() => {
+              setFilterOpen((v) => !v);
+              if (!filterOpen) setColumnsOpen(false);
+            }}
+            columnsOpen={columnsOpen}
+            onToggleColumns={() => {
+              setColumnsOpen((v) => !v);
+              if (!columnsOpen) setFilterOpen(false);
+            }}
+            hiddenCount={Math.max(0, session.columns - visibleColumnCount)}
+            frozenCols={viewTransform.frozenCols}
+            onOpenMergeSplit={() => setMergeSplitOpen(true)}
+            onOpenRescue={() => {
+              const path = sessionRef.current?.path;
+              if (path && (isSpreadsheetPath(path) || /\.(csv|tsv|tab|txt)$/i.test(path))) {
+                setRescuePath(path);
+              }
+            }}
           />
+          {filterOpen && (
+            <FilterPanel
+              lang={lang}
+              session={session}
+              filters={viewTransform.filters}
+              logic={viewTransform.logic}
+              busy={opening || !!viewStatus?.building}
+              onChange={handleFiltersChange}
+              onClose={() => setFilterOpen(false)}
+            />
+          )}
+          {columnsOpen && (
+            <ColumnsPanel
+              lang={lang}
+              session={session}
+              hiddenCols={viewTransform.hiddenCols}
+              colOrder={viewTransform.colOrder}
+              frozenCols={viewTransform.frozenCols}
+              busy={opening}
+              onChange={handleColumnsChange}
+              onClose={() => setColumnsOpen(false)}
+            />
+          )}
           {findOpen && (
             <FindBar
               lang={lang}
-              getFromRow={() => topRowRef.current}
+              getFromRow={() => (viewStatusRef.current?.active ? 0 : topRowRef.current)}
               onClose={() => setFindOpen(false)}
-              onGoTo={handleFindGoTo}
-              onHitsChange={setFindHits}
+              onGoTo={(row, col) => void handleFindGoTo(row, col)}
+              onHitsChange={setRawFindHits}
               onError={showToast}
             />
           )}
@@ -412,13 +721,23 @@ export default function App() {
             <VirtualGrid
               lang={lang}
               session={session}
-              seed={seed}
+              seed={viewVersion === 0 ? seed : null}
               goto={gotoTarget}
               hits={findHits}
               onTopRowChange={handleTopRow}
               onToast={showToast}
               onColumnClick={setProfileColumn}
               activeProfileColumn={profileColumn}
+              hiddenCols={viewTransform.hiddenCols}
+              colOrder={viewTransform.colOrder}
+              frozenCols={viewTransform.frozenCols}
+              sort={viewTransform.sort ?? null}
+              onSortClick={handleSortClick}
+              onRowContextMenu={(origRow, x, y) => {
+                setRowMenu({ origRow, x: Math.min(x, window.innerWidth - 240), y: Math.min(y, window.innerHeight - 100) });
+              }}
+              rowCount={displayedRows}
+              viewKey={viewVersion}
             />
             {profileColumn !== null && profileColumn < Math.max(1, session.columns) && (
               <ColumnProfiler
@@ -437,6 +756,9 @@ export default function App() {
             progressPercent={progressPercent}
             license={license}
             onUpgrade={openLicenseDialog}
+            viewStatus={viewStatus}
+            canResetView={viewDirty || !!viewStatus?.active}
+            onResetView={resetView}
           />
         </>
       ) : (
@@ -459,6 +781,8 @@ export default function App() {
         <ExportDialog
           lang={lang}
           session={session}
+          view={viewTransform}
+          viewActive={viewDirty}
           onClose={() => setExportOpen(false)}
           onExported={(res) => {
             requestReviewOnce();
@@ -470,6 +794,14 @@ export default function App() {
             );
           }}
           onNeedLicense={openLicenseDialog}
+        />
+      )}
+      {mergeSplitOpen && (
+        <MergeSplitDialog
+          lang={lang}
+          session={session}
+          onClose={() => setMergeSplitOpen(false)}
+          onDone={showToast}
         />
       )}
       {rescuePath && (
@@ -499,12 +831,31 @@ export default function App() {
           onLicense={(info) => void applyLicense(info)}
         />
       )}
+      {rowMenu && session && (
+        <div
+          className="t-context-menu"
+          role="menu"
+          style={{ left: rowMenu.x, top: rowMenu.y }}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            className="t-context-item"
+            onClick={() => void setHeaderRowFromGrid(rowMenu.origRow)}
+          >
+            {zh
+              ? `设为表头行（跳过上方 ${formatCount(session.headerRow + 1 + rowMenu.origRow)} 行）`
+              : `Set as header row (skip ${formatCount(session.headerRow + 1 + rowMenu.origRow)} row(s) above)`}
+          </button>
+        </div>
+      )}
       {toast && (
         <div className="toast" role="status">
           {toast}
         </div>
       )}
-      {dragging && <div className="t-drop-overlay">{zh ? "松开以打开文件" : "Drop to open"}</div>}
+      {dragging && !mergeSplitOpen && <div className="t-drop-overlay">{zh ? "松开以打开文件" : "Drop to open"}</div>}
     </div>
   );
 }
