@@ -20,8 +20,8 @@ concurrency:
 jobs:
   cad-pack:
     name: Build MAS-channel universal .app
-    # macos-latest（arm64）容量紧张且出现过运行中被回收的情况，改用 Intel 池
-    runs-on: macos-15
+    # macOS arm64 池偶发长时间排队；macos-latest 原生 arm64 与 LibreDWG sidecar 架构一致
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
