@@ -20,9 +20,11 @@ jobs:
     # macOS, not ubuntu: cargo test/clippy compile the Tauri crate, which on Linux
     # needs glib/gtk/webkit system libraries the bare runner does not have. Here it
     # compiles against the same platform the shipping build uses.
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -51,21 +53,27 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-latest
+          - runner: macos-15-intel
             arch: aarch64
+            target: aarch64-apple-darwin
             filearch: arm64
           - runner: macos-15-intel
             arch: x64
+            target: x86_64-apple-darwin
             filearch: x86_64
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: 'npm'
           cache-dependency-path: apps/markdown/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: "apps/markdown/src-tauri -> target"
@@ -74,7 +82,7 @@ jobs:
         working-directory: apps/markdown
         run: |
           npm ci
-          npm run tauri build
+          npm run tauri build -- --target ${{ matrix.target }}
       # Tauri leaves the bundle with only the linker's ad-hoc signature, which
       # Gatekeeper reports as "code has no resources" and blocks as malware.
       - name: Sign the app bundle, notarize it, and repack the DMG
@@ -90,8 +98,8 @@ jobs:
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: |
           set -euo pipefail
-          app=$(find apps/markdown/src-tauri/target/release/bundle/macos -maxdepth 1 -name '*.app' | head -1)
-          dmg=$(find apps/markdown/src-tauri/target/release/bundle/dmg -name '*.dmg' | head -1)
+          app=$(find apps/markdown/src-tauri/target/${{ matrix.target }}/release/bundle/macos -maxdepth 1 -name '*.app' | head -1)
+          dmg=$(find apps/markdown/src-tauri/target/${{ matrix.target }}/release/bundle/dmg -name '*.dmg' | head -1)
           [ -n "$app" ] && [ -n "$dmg" ] || { echo "::error::bundle output not found"; exit 1; }
 
           sign_id="-"   # ad-hoc 兜底：没配证书时不假装已签名
@@ -149,7 +157,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: markdown-macos-${{ matrix.arch }}
-          path: apps/markdown/src-tauri/target/release/bundle/dmg/*.dmg
+          path: apps/markdown/src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
       - name: Ensure Release Exists
         if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
         run: |
@@ -164,7 +172,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
         run: |
           for i in {1..10}; do
-            gh release upload ${{ inputs.release_tag || github.ref_name }} apps/markdown/src-tauri/target/release/bundle/dmg/*.dmg --clobber && break || sleep 5
+            gh release upload ${{ inputs.release_tag || github.ref_name }} apps/markdown/src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg --clobber && break || sleep 5
           done
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -172,7 +180,7 @@ jobs:
       - name: Package + upload app.zip to Release
         if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
         run: |
-          APP=$(find apps/markdown/src-tauri/target/release/bundle/macos -maxdepth 1 -name '*.app' | head -1)
+          APP=$(find apps/markdown/src-tauri/target/${{ matrix.target }}/release/bundle/macos -maxdepth 1 -name '*.app' | head -1)
           [ -z "$APP" ] && { echo "::error::.app not found"; exit 1; }
           file "$APP/Contents/MacOS/"* | tee /dev/stderr | grep -q '${{ matrix.filearch }}'
           ditto -c -k --keepParent "$APP" "Rocktier.Markdown_${{ matrix.arch }}.app.zip"
@@ -190,6 +198,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
       - uses: actions/setup-node@v4
         with:
           # 20, matching the two family projects whose MSIX actually packs. Only the
@@ -319,6 +329,8 @@ jobs:
       # 选 checkout 是因为它一次解决全部 gh 子命令（view/edit/upload），
       # 而 `--repo` 漏写一处就又坏。
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
       - name: Verify assets then publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -25,7 +25,11 @@ APP_NAME="Rocktier Pic2WebP.app"
 
 DMG_RW="/tmp/pic2webp-rw.dmg"
 DMG_OUT="/tmp/pic2webp-signed.dmg"
-SIGNED_APP="${SCRIPT_DIR}/src-tauri/target/release/bundle/macos/${APP_NAME}"
+TARGET_DIR="${SCRIPT_DIR}/src-tauri/target"
+if [ -n "${TAURI_TARGET:-}" ]; then
+    TARGET_DIR="${TARGET_DIR}/${TAURI_TARGET}"
+fi
+SIGNED_APP="${TARGET_DIR}/release/bundle/macos/${APP_NAME}"
 
 echo "=============================================="
 echo "  Rocktier Pic2WebP 构建 + ad-hoc 签名"
@@ -34,11 +38,15 @@ echo ""
 
 # ── Step 1: Tauri build ────────────────────────────────────────
 echo "📦 Tauri build..."
-npm run tauri build
+if [ -n "${TAURI_TARGET:-}" ]; then
+    npm run tauri build -- --target "$TAURI_TARGET"
+else
+    npm run tauri build
+fi
 echo ""
 
 # ── Step 2: 找到 DMG ───────────────────────────────────────────
-DMG_IN=$(find "${SCRIPT_DIR}/src-tauri/target/release/bundle/dmg/" -name "*.dmg" -type f -print -quit 2>/dev/null)
+DMG_IN=$(find "${TARGET_DIR}/release/bundle/dmg/" -name "*.dmg" -type f -print -quit 2>/dev/null)
 if [ -z "$DMG_IN" ]; then
     echo "❌ 找不到 DMG 文件"
     ls -la src-tauri/target/release/bundle/dmg/ 2>/dev/null || echo "DMG 目录不存在"

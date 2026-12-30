@@ -9,6 +9,11 @@ on:
   push:
     tags: ["journal/v*"]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag to attach artifacts to (e.g. journal/v0.2.28)'
+        required: false
+        type: string
 
 # 组名必须**每款唯一**：`github.workflow` 是工作流名而不是文件名，而八款的
 # 名字都叫「Build & Release」—— 于是它们共用一个组，同 ref 下并发触发会互相
@@ -26,17 +31,21 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-latest
+          - runner: macos-15-intel
             arch: aarch64
+            target: aarch64-apple-darwin
             filearch: arm64
           - runner: macos-15-intel
             arch: x64
+            target: x86_64-apple-darwin
             filearch: x86_64
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
 
       - uses: actions/setup-node@v4
         with:
@@ -45,6 +54,8 @@ jobs:
           cache-dependency-path: apps/journal/package-lock.json
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
 
       - uses: swatinem/rust-cache@v2
         with:
@@ -57,7 +68,7 @@ jobs:
 
       - name: Build DMG
         working-directory: apps/journal
-        run: npm run tauri build
+        run: npm run tauri build -- --target ${{ matrix.target }}
 
       # Journal 是八款里最后一个补签名的：此前 npm run tauri build 直接出 dmg 就发布，
       # 产物是 ARM64 链接器给的 ad-hoc 签名，下载副本一律被 Gatekeeper 拦。
@@ -78,10 +89,10 @@ jobs:
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: |
           set -euo pipefail
-          app=$(find "apps/journal/src-tauri/target/release/bundle/macos" \
+          app=$(find "apps/journal/src-tauri/target/${{ matrix.target }}/release/bundle/macos" \
             -maxdepth 1 -name '*.app' -print -quit)
           [ -n "$app" ] || { echo "::error::.app not found"; exit 1; }
-          dmg=$(find "apps/journal/src-tauri/target/release/bundle/dmg" \
+          dmg=$(find "apps/journal/src-tauri/target/${{ matrix.target }}/release/bundle/dmg" \
             -name '*.dmg' -print -quit)
           [ -n "$dmg" ] || { echo "::error::.dmg not found"; exit 1; }
 
@@ -162,7 +173,7 @@ jobs:
       - name: Package app.zip
         run: |
           set -e
-          APP=$(find apps/journal/src-tauri/target/release/bundle/macos -maxdepth 1 -name '*.app' | head -1)
+          APP=$(find apps/journal/src-tauri/target/${{ matrix.target }}/release/bundle/macos -maxdepth 1 -name '*.app' | head -1)
           [ -z "$APP" ] && { echo "::error::.app not found"; exit 1; }
           file "$APP/Contents/MacOS/"* | tee /dev/stderr | grep -q '${{ matrix.filearch }}'
           ditto -c -k --keepParent "$APP" "Rocktier.Journal_${{ matrix.arch }}.app.zip"
@@ -173,25 +184,25 @@ jobs:
         with:
           name: Rocktier-Journal-macos-${{ matrix.arch }}
           path: |
-            apps/journal/src-tauri/target/release/bundle/dmg/*.dmg
+            apps/journal/src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
             Rocktier.Journal_${{ matrix.arch }}.app.zip
           if-no-files-found: error
 
       - name: Resolve release title
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
         shell: bash
         run: |
-          echo "RELEASE_TITLE=$(bash scripts/release-title.sh "${{ github.ref_name }}")" >> "$GITHUB_ENV"
+          echo "RELEASE_TITLE=$(bash scripts/release-title.sh "${{ inputs.release_tag || github.ref_name }}")" >> "$GITHUB_ENV"
 
       - name: Release (tag push)
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
           name: ${{ env.RELEASE_TITLE }}
           draft: true
           files: |
-            apps/journal/src-tauri/target/release/bundle/dmg/*.dmg
+            apps/journal/src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
             Rocktier.Journal_${{ matrix.arch }}.app.zip
           generate_release_notes: true
 
@@ -202,6 +213,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
 
       - uses: actions/setup-node@v4
         with:
@@ -275,16 +288,16 @@ jobs:
           if-no-files-found: error
 
       - name: Resolve release title
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
         shell: bash
         run: |
-          echo "RELEASE_TITLE=$(bash scripts/release-title.sh "${{ github.ref_name }}")" >> "$GITHUB_ENV"
+          echo "RELEASE_TITLE=$(bash scripts/release-title.sh "${{ inputs.release_tag || github.ref_name }}")" >> "$GITHUB_ENV"
 
       - name: Release (tag push)
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
           name: ${{ env.RELEASE_TITLE }}
           draft: true
           files: |
@@ -297,7 +310,7 @@ jobs:
   # 不齐就保留草稿并让 job 失败 —— 用户永远不会拿到残缺包。
   journal-publish:
     name: Verify & Publish Release
-    if: startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
     needs: [journal-build-macos, journal-build-windows]
     runs-on: ubuntu-latest
     permissions:
@@ -323,10 +336,12 @@ jobs:
       # 选 checkout 是因为它一次解决全部 gh 子命令（view/edit/upload），
       # 而 `--repo` 漏写一处就又坏。
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
       - name: Verify assets then publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
           set -euo pipefail
           echo "Verifying release $TAG"

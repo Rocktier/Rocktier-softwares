@@ -9,6 +9,11 @@ on:
   # 手动出测试包：特性分支也能产出 artifact，不必先把 main 弄脏。
   # 只上传 artifact，不创建 release（release 仍只认 tag）。
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag to attach artifacts to (e.g. pic2webp/v1.10.13)'
+        required: false
+        type: string
 
 # crates.io 直连偶发超时，留重试余量
 env:
@@ -28,12 +33,14 @@ jobs:
       matrix:
         include:
           - os: macos
-            platform: macos-latest
+            platform: macos-15-intel
             arch: aarch64
+            target: aarch64-apple-darwin
             filearch: arm64
           - os: macos
             platform: macos-15-intel
             arch: x64
+            target: x86_64-apple-darwin
             filearch: x86_64
           - os: windows
             platform: windows-latest
@@ -57,12 +64,18 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Setup Rust target (macOS cross-compile)
+        if: matrix.os == 'macos'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
       # rav1e（AVIF 编码，ravif 的底层）在 x86_64 上走汇编优化，构建脚本没有
       # nasm 会 **panic**（exit 101，报错信息只在 build script 的 stderr 里）。
       # arm64 不需要；Windows runner 自带。所以只有 Intel mac 与 universal 交叉
       # 编译这两条腿要装。2026-11-25 首次跑 AVIF 时踩到，bench 直接红在编译。
       - name: Ensure nasm (rav1e x86 asm)
-        if: matrix.arch == 'x64'
+        if: matrix.os == 'macos'
         run: command -v nasm >/dev/null 2>&1 || brew install nasm
 
       - name: Cache Rust build
@@ -81,6 +94,7 @@ jobs:
       - name: Build & Sign (macOS)
         if: matrix.os == 'macos'
         env:
+          TAURI_TARGET: ${{ matrix.target }}
           APPLE_CERT_P12: ${{ secrets.APPLE_CERT_P12 }}
           APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -117,14 +131,14 @@ jobs:
             echo "::notice::ad-hoc build: DMG authority/timestamp assertions skipped (by design)."
           fi
 
-          APP=$(find apps/pic2webp/src-tauri/target/release/bundle/macos -maxdepth 1 -name '*.app' | head -1)
+          APP=$(find apps/pic2webp/src-tauri/target/${{ matrix.target }}/release/bundle/macos -maxdepth 1 -name '*.app' | head -1)
           [ -z "$APP" ] && { echo "::error::.app not found"; exit 1; }
           file "$APP/Contents/MacOS/"* | tee /dev/stderr | grep -q '${{ matrix.filearch }}'
 
       - name: Package app.zip (macOS)
-        if: startsWith(github.ref, 'refs/tags/') && matrix.os == 'macos'
+        if: (startsWith(github.ref, 'refs/tags/') || inputs.release_tag != '') && matrix.os == 'macos'
         run: |
-          APP=$(find apps/pic2webp/src-tauri/target/release/bundle/macos -maxdepth 1 -name '*.app' | head -1)
+          APP=$(find apps/pic2webp/src-tauri/target/${{ matrix.target }}/release/bundle/macos -maxdepth 1 -name '*.app' | head -1)
           [ -z "$APP" ] && { echo "::error::.app not found"; exit 1; }
           ditto -c -k --keepParent "$APP" "Rocktier.Pic2WebP_${{ matrix.arch }}.app.zip"
 
@@ -216,15 +230,16 @@ jobs:
       #  GitHub Release (tag 推送时)
       # ──────────────────────────────────────────────
       - name: Resolve release title
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
         shell: bash
         run: |
-          echo "RELEASE_TITLE=$(bash scripts/release-title.sh "${{ github.ref_name }}")" >> "$GITHUB_ENV"
+          echo "RELEASE_TITLE=$(bash scripts/release-title.sh "${{ inputs.release_tag || github.ref_name }}")" >> "$GITHUB_ENV"
 
       - name: Release (macOS)
-        if: startsWith(github.ref, 'refs/tags/') && matrix.os == 'macos'
+        if: (startsWith(github.ref, 'refs/tags/') || inputs.release_tag != '') && matrix.os == 'macos'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
           name: ${{ env.RELEASE_TITLE }}
           draft: true
           files: |
@@ -265,9 +280,10 @@ jobs:
           fi
 
       - name: Release (Windows)
-        if: startsWith(github.ref, 'refs/tags/') && matrix.os == 'windows'
+        if: (startsWith(github.ref, 'refs/tags/') || inputs.release_tag != '') && matrix.os == 'windows'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
           name: ${{ env.RELEASE_TITLE }}
           draft: true
           files: |
@@ -281,7 +297,7 @@ jobs:
   # 仅 tag 推送时运行（main 推送不创建 release，跳过）。
   pic2webp-publish:
     name: Verify & Publish Release
-    if: startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
     needs: [pic2webp-build]
     runs-on: ubuntu-latest
     permissions:
@@ -311,7 +327,7 @@ jobs:
       - name: Verify assets then publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
           set -euo pipefail
           echo "Verifying release $TAG"
