@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-30T17:29:32.059Z",
+  "generated": "2026-12-30T17:48:56.089Z",
   "note": "SHA-256 digests as published by GitHub for each release asset. Verify with: Get-FileHash <file> -Algorithm SHA256  |  shasum -a 256 <file>",
   "products": {
     "pdf": {
@@ -70,23 +70,23 @@
     },
     "cad-viewer": {
       "repo": "Rocktier/Rocktier-softwares",
-      "version": "cad-viewer/v0.2.27",
-      "published": "2026-12-16T16:57:21Z",
+      "version": "cad-viewer/v0.2.28",
+      "published": "2026-12-30T17:48:18Z",
       "windows": {
-        "name": "Rocktier.CAD.Viewer_0.2.27_x64-setup.exe",
-        "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/cad-viewer/v0.2.27/Rocktier.CAD.Viewer_0.2.27_x64-setup.exe",
-        "sha256": "d6362c412ba88e1fc160a3d0b79fe4ff5d01d0f898501cfa0fe25ed4adeba965"
+        "name": "Rocktier.CAD.Viewer_0.2.28_x64-setup.exe",
+        "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/cad-viewer/v0.2.28/Rocktier.CAD.Viewer_0.2.28_x64-setup.exe",
+        "sha256": "69454f51a3e5db008b53f968239bdef9c96e333d130c457e32062d2625a012ce"
       },
       "macos": {
         "aarch64": {
-          "name": "Rocktier-CAD-Viewer_0.2.27_aarch64.dmg",
-          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/cad-viewer/v0.2.27/Rocktier-CAD-Viewer_0.2.27_aarch64.dmg",
-          "sha256": "9c7be29d1da1eae5064389eb200270146eab576f003a2cc9638e5ea2d9d35d08"
+          "name": "Rocktier-CAD-Viewer_0.2.28_aarch64.dmg",
+          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/cad-viewer/v0.2.28/Rocktier-CAD-Viewer_0.2.28_aarch64.dmg",
+          "sha256": "1c74b46c0d2fb1892bffe0b5d90a7174e100c71a6a20c568d0e7949b6a6eb955"
         },
         "x64": {
-          "name": "Rocktier-CAD-Viewer_0.2.27_x64.dmg",
-          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/cad-viewer/v0.2.27/Rocktier-CAD-Viewer_0.2.27_x64.dmg",
-          "sha256": "8536140cf8354451b1137628071c2d05c40ebac264fbccada021cac5c19487f9"
+          "name": "Rocktier-CAD-Viewer_0.2.28_x64.dmg",
+          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/cad-viewer/v0.2.28/Rocktier-CAD-Viewer_0.2.28_x64.dmg",
+          "sha256": "3bb4ac0ed996a6f83d7ed3d18147e73ca8ac8c1c7139e1b768f32ed531329ce5"
         }
       }
     },
