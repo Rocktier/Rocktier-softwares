@@ -41,8 +41,12 @@ fn now_secs() -> i64 {
 
 fn current_license() -> crate::license::Status {
     let Some(dir) = LICENSE_DIR.get() else {
-        return crate::license::Status::Trialing { days_left: crate::license::TRIAL_DAYS };
+        return crate::license::Status::Trialing { days_left: crate::license::trial_days() };
     };
+    // MAS：内购解锁优先于试用计时。缓存由 setup 预热、购买/恢复后刷新。
+    if crate::license::channel() == "mas" && crate::license::mas_unlocked() {
+        return crate::license::Status::Licensed { product: "MAS".to_string() };
+    }
     let now = now_secs();
     let started = crate::trial::ensure_started(
         dir,
@@ -50,8 +54,13 @@ fn current_license() -> crate::license::Status {
         now,
         &crate::trial::machine_fingerprint(),
     );
-    let receipt = crate::license::read_valid_receipt(dir, crate::license::PUBLIC_KEY_B64)
-        .filter(crate::license::accepts);
+    // MAS 不读回执：该渠道的授权只来自 StoreKit。
+    let receipt = if crate::license::channel() == "mas" {
+        None
+    } else {
+        crate::license::read_valid_receipt(dir, crate::license::PUBLIC_KEY_B64)
+            .filter(crate::license::accepts)
+    };
     crate::license::status_from(Some(started), receipt.as_ref(), now)
 }
 
@@ -85,6 +94,9 @@ pub struct LicenseInfo {
 }
 
 fn receipt_txn() -> Option<String> {
+    if crate::license::channel() == "mas" {
+        return None;
+    }
     let dir = LICENSE_DIR.get()?;
     crate::license::read_valid_receipt(dir, crate::license::PUBLIC_KEY_B64).map(|r| r.txn)
 }

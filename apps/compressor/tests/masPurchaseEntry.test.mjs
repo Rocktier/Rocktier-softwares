@@ -29,3 +29,9 @@ test("Help 菜单只在直发轨出现（2.4.5(vii)）", () => {
   const lib = read("src-tauri/src/lib.rs");
   assert.match(lib, /license::channel\(\) == "direct"/, "Help 菜单的渠道分支丢了");
 });
+
+test("MAS 授权状态读取 StoreKit 权益，而不是只读本地回执（2.1(b)）", () => {
+  const lib = read("src-tauri/src/lib.rs");
+  assert.match(lib, /channel\(\) == "mas" && crate::license::mas_unlocked\(\)/,
+    "current_license 没查 StoreKit 缓存 —— 付款成功后仍判未购买");
+});

@@ -47,9 +47,13 @@ fn now_secs() -> i64 {
 pub fn current_license() -> crate::license::Status {
     let Some(dir) = LICENSE_DIR.get() else {
         return crate::license::Status::Trialing {
-            days_left: crate::license::TRIAL_DAYS,
+            days_left: crate::license::trial_days(),
         };
     };
+    // MAS：内购解锁优先于试用计时。缓存由 setup 预热、购买/恢复后刷新。
+    if crate::license::channel() == "mas" && crate::license::mas_unlocked() {
+        return crate::license::Status::Licensed { product: "MAS".to_string() };
+    }
     let now = now_secs();
     /* 试用起点双写（AppData + 副存储）并按机器指纹判定，
        见 trial.rs 的模块说明。app_key 用 bundle identifier ——
@@ -61,8 +65,13 @@ pub fn current_license() -> crate::license::Status {
         &crate::trial::machine_fingerprint(),
     );
     // 只认本单品与全家桶的回执：别人的回执即使验签通过，也不是本应用的授权。
-    let receipt = crate::license::read_valid_receipt(dir, crate::license::PUBLIC_KEY_B64)
-        .filter(crate::license::accepts);
+    // MAS 不读回执：该渠道的授权只来自 StoreKit。
+    let receipt = if crate::license::channel() == "mas" {
+        None
+    } else {
+        crate::license::read_valid_receipt(dir, crate::license::PUBLIC_KEY_B64)
+            .filter(crate::license::accepts)
+    };
     crate::license::status_from(Some(started), receipt.as_ref(), now)
 }
 
@@ -167,6 +176,9 @@ pub struct LicenseInfo {
 
 /// 回执里的交易号（吊销复检用）。无有效回执时为 None。
 fn receipt_txn() -> Option<String> {
+    if crate::license::channel() == "mas" {
+        return None;
+    }
     let dir = LICENSE_DIR.get()?;
     crate::license::read_valid_receipt(dir, crate::license::PUBLIC_KEY_B64).map(|r| r.txn)
 }

@@ -30,3 +30,9 @@ test("Help 菜单仍只在直发轨出现（2.4.5(vii) 不得回流）", () => {
   assert.match(menu, /license::channel\(\) == "direct"/, "Help 菜单的渠道分支丢了");
   assert.match(menu, /check-updates/, "check-updates 项仍定义在 direct 分支内");
 });
+
+test("MAS 授权状态读取 StoreKit 权益，而不是只读本地回执（2.1(b)）", () => {
+  const cmd = read("src-tauri/src/commands.rs");
+  assert.match(cmd, /channel\(\) == "mas" && crate::license::mas_unlocked\(\)/,
+    "current_license 没查 StoreKit 缓存 —— 付款成功后仍判未购买");
+});
