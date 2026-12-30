@@ -21,7 +21,7 @@
         "ext": [
           "png"
         ],
-        "name": "RocktierImagePNG",
+        "name": "Rocktier OCR PNG",
         "description": "Image to recognize",
         "role": "Editor",
         "mimeType": "image/png"
@@ -31,7 +31,7 @@
           "jpg",
           "jpeg"
         ],
-        "name": "RocktierImageJPEG",
+        "name": "Rocktier OCR JPEG",
         "description": "Image to recognize",
         "role": "Editor",
         "mimeType": "image/jpeg"
@@ -40,7 +40,7 @@
         "ext": [
           "pdf"
         ],
-        "name": "RocktierScanPDF",
+        "name": "Rocktier Scanned PDF",
         "description": "Scanned PDF to recognize",
         "role": "Editor",
         "mimeType": "application/pdf"

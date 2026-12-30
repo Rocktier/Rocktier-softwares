@@ -137,13 +137,13 @@ jobs:
             if (!exts.length) { console.error("no fileAssociations declared"); process.exit(1); }
             console.log(exts.join("\n"));
           ' > artifacts/expected-exts.txt
-          echo "--- manifest FileType lines ---"
-          grep -F "FileType" artifacts/AppxManifest.xml || true
-          echo "--- expected exts ---"
-          cat artifacts/expected-exts.txt
+          # 清单里是元素形式 <uap:FileType>.png</uap:FileType>，不是属性形式
+          # FileType=".png"（后者是 2026-11-25 的过期断言，从未匹配过）。
           while IFS= read -r ext; do
-            grep -Fq "FileType=\".${ext}\"" artifacts/AppxManifest.xml || {
-              echo "::error::AppxManifest 缺 .${ext} 关联 —— 配置声明了，包里没有"; exit 1; }
+            grep -q "<uap:FileType>\.${ext}</uap:FileType>" artifacts/AppxManifest.xml || {
+              echo "::error::AppxManifest 缺 .${ext} 关联 —— 配置声明了，包里没有"
+              grep -o "<uap:FileType>[^<]*</uap:FileType>" artifacts/AppxManifest.xml | sed 's/^/    /' | head -20
+              exit 1; }
           done < artifacts/expected-exts.txt
           echo "file associations in manifest: $(wc -l < artifacts/expected-exts.txt)"
 
