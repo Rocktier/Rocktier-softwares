@@ -1,6 +1,6 @@
 [package]
 name = "rocktier-cad-viewer"
-version = "0.2.27"
+version = "0.2.28"
 description = "Fast, private CAD viewer. No internet needed."
 authors = ["Rocktier"]
 license = "MIT"
