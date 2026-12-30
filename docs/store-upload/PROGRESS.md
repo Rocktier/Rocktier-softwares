@@ -193,3 +193,22 @@
 - **Rocktier Compressor 新商品 `9NC925Q7HLCK`**：状态「在 Microsoft Store 中」，Submission 1 已发布；`poster.png`（9:16）仍为可选项，未补。
 - **待后续**：无。2026-12-17 复查 Partner Center：Markdown Submission 6 已发布，产品页显示 “Your latest product is now available on Microsoft Store.”（7 款换图/图标 + Markdown 图标更新全部上线）。
 
+---
+
+## 2026-12-28 ~ 12-30 · Table 首次建档 + 9 款 ASO 全面更新 + 攒批升级备货
+
+### Table 首次建档（P0-1）
+- **Product ID `9MXSPCFNXV8K`**；**Submission 1 = `1152921505702865725`**（2026-12-28 提交，**In certification**）。
+- 定价/可用性：USD `$14.99`，240 市场（剔除中国大陆口径），1 天试用 `TimedAccess` / `1440` / `Everyone`，禁止组织批量购置；类别 Utilities + tools；隐私 `https://rocktier.com/privacy`；支持 `https://rocktier.com/table`；IARC 全否生成绿色评级；en-us / es-mx / zh-tw 三语 Listing Complete；5 条截图 Caption UI 逐张填写。
+- 首次包 `Rocktier Table_1.0.0.0.msixbundle`（含 `468f582` 自绘 TSelect 深色下拉修复，3,916,187 B，SHA-256 `e2b431fcf73bad37979bcfb47a8c4f632e60135baa4cc8623e58f921b6b71184`）Validated。
+- **已知缺陷**：en-us Desktop 截图误多传 `store-tile-300.png` 共 6 张且顺序为 `win-01 → win-03 → win-02 → win-05 → win-04 → tile`；须待 Sub 1 认证结束后下个草稿清理第 6 张并重排，同时核对 Caption1..5 对应顺序。清单已落库 `docs/store-upload/listing/table-listing.csv`。
+
+### 9 款 ASO 更新（P0-2）
+- 口径：`docs/windows-store-plan-2026-12-27.md` §二 9 款 7 项独立 Search Terms + `content.json` 新亮点首段 + 5 张英文 UI 截图；es-mx + zh-tw 全语言。
+- **已认证上线（7 款）**：Compressor Sub 2（`1152921505702866489`）、OCR Sub 8（`1152921505702867110`）、Pic2WebP Sub 8、Markdown Sub 7、Write Sub 7、PDF Sub 6、CAD Viewer Sub 9。
+- **认证中（2 款）**：Journal Sub 5（`1152921505702880284`）、Table Sub 1。
+
+### 攒批升级备货（2026-12-30 晚用户批准发版后）
+- 最新 main 派发 8 款 `*-store-msix.yml`（`ROCKTIER_CHANNEL=store`），PDF `52765003231` / CAD `52765012291` / OCR `52765019154` / Pic2WebP `52765026466` / Markdown `52765035415` / Write `52765041892` / Journal `52765047086` / Table `52765052445`。
+- PDF 新草稿 Sub 7、CAD 新草稿 Sub 10 已开（In draft），待 store MSIX 产物出件后上传并提交；Table/Journal 当前认证结束前不动其包与截图。
+
