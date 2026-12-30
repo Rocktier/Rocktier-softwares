@@ -17,9 +17,11 @@ permissions:
 jobs:
   compressor-checks:
     name: Tests & Lints
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
       - uses: actions/setup-go@v5
         with:
           go-version: 'stable'
@@ -65,7 +67,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-latest
+          - runner: macos-15-intel
             arch: aarch64
             target: aarch64-apple-darwin
             goarch: arm64
@@ -78,6 +80,8 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
       - uses: actions/setup-go@v5
         with:
           go-version: 'stable'
@@ -203,6 +207,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
       - uses: actions/setup-go@v5
         with:
           go-version: 'stable'
@@ -288,7 +294,7 @@ jobs:
     name: Publish release
     # 只在 tag 上发布 —— workflow_dispatch 的 GITHUB_REF_NAME 是分支名，
     # 照它建 Release 会建出一个叫 main 的草稿（OCR 真的这样建过一个）。
-    if: startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
     needs: [compressor-build-macos, compressor-build-windows]
     runs-on: ubuntu-latest
     permissions:
@@ -297,6 +303,8 @@ jobs:
       REQUIRED_ASSETS: '_aarch64\.dmg$ _x64\.dmg$ _aarch64\.app\.zip$ _x64\.app\.zip$ \.msi$ \.exe$ \.msix$ \.msixbundle$'
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
