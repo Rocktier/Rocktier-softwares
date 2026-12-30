@@ -1,4 +1,4 @@
-name: Release
+name: Rocktier PDF · Build & Release
 
 on:
   push:
@@ -408,6 +408,7 @@ jobs:
           # outright as well, so the intent survives any future reshuffle of steps.
           REPO="$GITHUB_REPOSITORY"
           TAG="${GITHUB_REF_NAME}"
+          TITLE="$(bash scripts/release-title.sh "$TAG")"
           echo "Publishing $TAG to $REPO"
           # The product name contains a space ("Rocktier PDF_1.0.7_x64.msix"), so the
           # list must never be joined into one space-separated string: word splitting
@@ -425,7 +426,7 @@ jobs:
           tr '\0' '\n' < installers.nul | sed 's/^/  /'
 
           if ! gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
-            gh release create "$TAG" --repo "$REPO" --draft --title "$TAG" --notes "Automated build for $TAG"
+            gh release create "$TAG" --repo "$REPO" --draft --title "$TITLE" --notes "Automated build for $TAG"
           fi
           # This loop used to swallow its own failure: `cmd && break || sleep` leaves the
           # exit status at 0 when every attempt fails, so the job would report success

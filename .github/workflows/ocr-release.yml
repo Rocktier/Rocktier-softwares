@@ -1,4 +1,4 @@
-name: Release
+name: Rocktier OCR · Build & Release
 
 # 打 tag 即发布：构建 macOS 安装包并挂到对应的 GitHub Release。
 #
@@ -346,9 +346,10 @@ jobs:
             echo "::error::nothing to publish - refusing to create an empty release" >&2
             exit 1
           fi
+          TITLE="$(bash scripts/release-title.sh "$GITHUB_REF_NAME")"
           if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft \
-              --title "$GITHUB_REF_NAME" --generate-notes
+              --title "$TITLE" --generate-notes
           fi
           # 上传失败不能被吞掉：每次都失败时退出码必须不是 0，
           # 否则 job 报绿而 Release 里空无一物。

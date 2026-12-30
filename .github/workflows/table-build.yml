@@ -2,7 +2,7 @@
 # macOS dmg for Apple Silicon and Intel; Windows MSI (WiX) + NSIS for direct download.
 # Table 的 MSIX 商店打包与发布产品化留到 M4，这里先覆盖直链安装包。
 
-name: Table Build & Release
+name: Rocktier Table · Build & Release
 
 on:
   push:
@@ -213,6 +213,7 @@ jobs:
           TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
           set -euo pipefail
+          TITLE="$(bash scripts/release-title.sh "$TAG")"
           find artifacts -type f \
             \( -name '*.dmg' -o -name '*.msi' -o -name '*.exe' -o -name '*.zip' \) -print0 > installers.nul
           count=$(tr -cd '\0' < installers.nul | wc -c)
@@ -223,7 +224,7 @@ jobs:
           fi
           tr '\0' '\n' < installers.nul | sed 's/^/  /'
           if ! gh release view "$TAG" > /dev/null 2>&1; then
-            gh release create "$TAG" --draft --title "$TAG" --notes "Automated build for $TAG"
+            gh release create "$TAG" --draft --title "$TITLE" --notes "Automated build for $TAG"
           fi
           uploaded=0
           for i in $(seq 1 10); do

@@ -1,4 +1,4 @@
-name: Build & Release
+name: Rocktier CAD Viewer · Build & Release
 
 on:
   # 只在发版 tag 与手动触发时打包。2026-11-23 实测：main push 会同时拉起
@@ -234,11 +234,19 @@ jobs:
           "$APP/Contents/MacOS/dwg2dxf" --version >/dev/null
           ditto -c -k --keepParent "$APP" "Rocktier.CAD.Viewer_${{ matrix.arch }}.app.zip"
 
+      - name: Resolve release title
+        if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
+        shell: bash
+        run: |
+          TAG="${{ inputs.release_tag || github.ref_name }}"
+          echo "RELEASE_TITLE=$(bash scripts/release-title.sh "$TAG")" >> "$GITHUB_ENV"
+
       - name: Release (tag push)
         if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.release_tag || github.ref_name }}
+          name: ${{ env.RELEASE_TITLE }}
           draft: true
           files: |
             Rocktier-CAD-Viewer_*_${{ matrix.arch }}.dmg
@@ -340,11 +348,19 @@ jobs:
             apps/cad-viewer/src-tauri/target/msix/*.msix*
           if-no-files-found: error
 
+      - name: Resolve release title
+        if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
+        shell: bash
+        run: |
+          TAG="${{ inputs.release_tag || github.ref_name }}"
+          echo "RELEASE_TITLE=$(bash scripts/release-title.sh "$TAG")" >> "$GITHUB_ENV"
+
       - name: Release (tag push)
         if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.release_tag || github.ref_name }}
+          name: ${{ env.RELEASE_TITLE }}
           draft: true
           files: |
             apps/cad-viewer/src-tauri/target/release/bundle/msi/*.msi

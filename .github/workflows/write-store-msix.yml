@@ -1,4 +1,4 @@
-name: Store MSIX (Microsoft Store)
+name: Rocktier Write · Store MSIX
 
 # 只在需要出商店提交包时手动触发（Actions → Run workflow）。
 #

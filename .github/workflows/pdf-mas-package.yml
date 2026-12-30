@@ -1,4 +1,4 @@
-name: MAS Package (Mac App Store)
+name: Rocktier PDF · MAS Package
 
 # 只产「商店渠道的 .app」，签名与出 .pkg 在本机做（apps/pdf/scripts/build-appstore.sh sign）。
 #

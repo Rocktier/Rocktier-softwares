@@ -11,7 +11,7 @@
 #   ⚠️ 分支构建不许产出可下载资产：tauri-action 的 tagName 必须保持
 #   `github.ref_type == 'tag' && github.ref_name || ''` 这个形状，否则 main 会覆盖线上资产。
 
-name: Build & Release
+name: Rocktier Write · Build & Release
 
 on:
   # 只在发版 tag 与手动触发时打包。main push 叠加 checks.yml 会打爆账号的

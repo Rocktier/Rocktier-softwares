@@ -1,0 +1,18 @@
+name: Release tag convention
+
+on:
+  push:
+    tags:
+      - '**'
+
+permissions:
+  contents: read
+
+jobs:
+  validate-tag:
+    name: Validate release tag
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate <slug>/vX.Y.Z
+        run: bash scripts/release-title.sh "${{ github.ref_name }}"

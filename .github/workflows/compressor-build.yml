@@ -1,4 +1,4 @@
-name: Build & Release
+name: Rocktier Compressor · Build & Release
 
 on:
   push:
@@ -307,6 +307,7 @@ jobs:
           set -euo pipefail
           REPO="$GITHUB_REPOSITORY"
           TAG="${{ inputs.release_tag || github.ref_name }}"
+          TITLE="$(bash scripts/release-title.sh "$TAG")"
           echo "Publishing $TAG to $REPO"
 
           # NUL-delimited list: the product name contains spaces, so the path list
@@ -324,7 +325,7 @@ jobs:
           tr '\0' '\n' < installers.nul | sed 's/^/  /'
 
           if ! gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
-            gh release create "$TAG" --repo "$REPO" --draft --title "$TAG" --notes "Automated build for $TAG"
+            gh release create "$TAG" --repo "$REPO" --draft --title "$TITLE" --notes "Automated build for $TAG"
           fi
           # This loop used to swallow its own failure: `cmd && break || sleep`
           # leaves exit status 0 when every attempt fails, so the job reported

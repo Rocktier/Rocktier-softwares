@@ -1,4 +1,4 @@
-name: Table Devil Benchmark
+name: Rocktier Table · Benchmark
 
 # Table M2 五组魔鬼压测（1GB/1000 万行、脏 CSV、混合编码、XLSX 文本保护回读、极端边界）。
 # 同 Pic2WebP bench：只在手动与每周定时跑，不挂在 main push 上挤占 checks 的并发槽位；

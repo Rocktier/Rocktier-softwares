@@ -1,4 +1,4 @@
-name: Sheet Rescue WASM
+name: Rocktier Sheet Rescue · WASM
 
 # 把共享内核 `crates/sheet-rescue` 编成浏览器能加载的 wasm 产物，并**用真产物**验一遍
 # 边界（加载胶水 + 逐字段解帧 + 一次完整修复 + 一次幂等回跑），产物是 `dist/web` 那一对

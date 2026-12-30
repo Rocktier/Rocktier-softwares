@@ -1,4 +1,4 @@
-name: Build & Release
+name: Rocktier Markdown · Build & Release
 
 on:
   push:
@@ -153,8 +153,10 @@ jobs:
       - name: Ensure Release Exists
         if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
         run: |
-          if ! gh release view ${{ inputs.release_tag || github.ref_name }} > /dev/null 2>&1; then
-            gh release create ${{ inputs.release_tag || github.ref_name }} --draft --title ${{ inputs.release_tag || github.ref_name }} --notes "Automated build for ${{ inputs.release_tag || github.ref_name }}"
+          TAG="${{ inputs.release_tag || github.ref_name }}"
+          TITLE="$(bash scripts/release-title.sh "$TAG")"
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --draft --title "$TITLE" --notes "Automated build for $TAG"
           fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -217,8 +219,10 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
         shell: bash
         run: |
-          if ! gh release view ${{ inputs.release_tag || github.ref_name }} > /dev/null 2>&1; then
-            gh release create ${{ inputs.release_tag || github.ref_name }} --draft --title ${{ inputs.release_tag || github.ref_name }} --notes "Automated build for ${{ inputs.release_tag || github.ref_name }}"
+          TAG="${{ inputs.release_tag || github.ref_name }}"
+          TITLE="$(bash scripts/release-title.sh "$TAG")"
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --draft --title "$TITLE" --notes "Automated build for $TAG"
           fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

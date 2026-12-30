@@ -1,4 +1,4 @@
-name: Pic2WebP Encoding Benchmark
+name: Rocktier Pic2WebP · Encoding Benchmark
 
 # 只在手动触发与每周定时跑：这套要编 Tauri 才会拿到被测二进制，占 macOS 并发槽位，
 # 而且它是「观测」不是「门禁」——main push 上再加一条会挤掉构建与 checks。

@@ -1,4 +1,4 @@
-name: MAS Package (Mac App Store)
+name: Rocktier Table · MAS Package
 
 # 只产「商店渠道的 .app」，签名与出 .pkg 在本机做（apps/table/scripts/build-appstore.sh sign）。
 # 私钥不出本机；CI 不需要证书 secrets。手动触发，不跟 tag 自动跑。

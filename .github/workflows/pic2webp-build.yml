@@ -1,4 +1,4 @@
-name: Build & Release
+name: Rocktier Pic2WebP · Build & Release
 
 on:
   # 只在发版 tag 与手动触发时打包。main push 叠加 checks.yml 会打爆账号的
@@ -215,10 +215,17 @@ jobs:
       # ──────────────────────────────────────────────
       #  GitHub Release (tag 推送时)
       # ──────────────────────────────────────────────
+      - name: Resolve release title
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          echo "RELEASE_TITLE=$(bash scripts/release-title.sh "${{ github.ref_name }}")" >> "$GITHUB_ENV"
+
       - name: Release (macOS)
         if: startsWith(github.ref, 'refs/tags/') && matrix.os == 'macos'
         uses: softprops/action-gh-release@v2
         with:
+          name: ${{ env.RELEASE_TITLE }}
           draft: true
           files: |
             Pic2WebP_*_${{ matrix.arch }}.dmg
@@ -261,6 +268,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/') && matrix.os == 'windows'
         uses: softprops/action-gh-release@v2
         with:
+          name: ${{ env.RELEASE_TITLE }}
           draft: true
           files: |
             artifacts/*.msi
