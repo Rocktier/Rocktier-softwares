@@ -31,3 +31,21 @@ test("状态栏摘要可省略，窄窗隐藏次要计数与布局标签滚动",
   assert.match(app, /class="status-item mono status-opt"/);
   assert.match(app, /class="badge-license"/);
 });
+
+test("弹窗高度不超过视口且 About 加宽，矮窗下不截断正文", () => {
+  const css = read("../src/app.css");
+  const about = read("../src/components/AboutDialog.svelte");
+  assert.match(css, /\.modal\s*\{[^}]*max-height:\s*calc\(100vh - 48px\)/s);
+  assert.match(css, /\.modal\s*\{[^}]*overflow-y:\s*auto/s);
+  assert.match(css, /\.about-modal\s*\{[^}]*width:\s*460px/s);
+  assert.match(about, /class="modal about-modal"/);
+  assert.match(css, /@media \(max-height:\s*680px\)/);
+});
+
+test("测量/校准横幅允许换行且限制在画布宽度内，状态栏与空态矮窗不截字", () => {
+  const css = read("../src/app.css");
+  assert.match(css, /\.measure-banner\s*\{[^}]*max-width:\s*calc\(100% - 24px\)/s);
+  assert.match(css, /\.measure-banner\s*\{[^}]*white-space:\s*normal/s);
+  assert.match(css, /\.empty\s*\{[^}]*overflow-y:\s*auto/s);
+  assert.match(css, /@media \(max-width:\s*1040px\)/);
+});

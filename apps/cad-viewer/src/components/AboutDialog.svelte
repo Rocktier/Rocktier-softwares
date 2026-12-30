@@ -37,7 +37,7 @@
     onclick={() => (app.aboutOpen = false)}
     onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") app.aboutOpen = false; }}
   >
-    <div class="modal" role="dialog" aria-modal="true" aria-label={t("about")} tabindex="0" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
+    <div class="modal about-modal" role="dialog" aria-modal="true" aria-label={t("about")} tabindex="0" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
       <button class="ghost modal-close" onclick={() => (app.aboutOpen = false)} aria-label={t("close")}>✕</button>
       <div class="about-brand">
         <BrandMark />
