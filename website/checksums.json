@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-24T07:28:49.483Z",
+  "generated": "2026-12-30T16:13:32.804Z",
   "note": "SHA-256 digests as published by GitHub for each release asset. Verify with: Get-FileHash <file> -Algorithm SHA256  |  shasum -a 256 <file>",
   "products": {
     "pdf": {
@@ -178,23 +178,23 @@
     },
     "table": {
       "repo": "Rocktier/Rocktier-softwares",
-      "version": "table/v1.0.0",
-      "published": "2026-12-23T17:30:08Z",
+      "version": "table/v1.0.1",
+      "published": "2026-12-30T16:13:17Z",
       "windows": {
-        "name": "Rocktier.Table_1.0.0_x64-setup.exe",
-        "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/table/v1.0.0/Rocktier.Table_1.0.0_x64-setup.exe",
-        "sha256": "60730e4cdbf6ee5e6b7d59fae614f2fbfcf9db2e40d4a1a6a1ff4ea0067a60f7"
+        "name": "Rocktier.Table_1.0.1_x64-setup.exe",
+        "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/table/v1.0.1/Rocktier.Table_1.0.1_x64-setup.exe",
+        "sha256": "e4e5bb09d30110b6dbe2d57387314315c1cbd18b9634c7fbc90b74da992acd34"
       },
       "macos": {
         "aarch64": {
-          "name": "Rocktier.Table_1.0.0_aarch64.dmg",
-          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/table/v1.0.0/Rocktier.Table_1.0.0_aarch64.dmg",
-          "sha256": "eb273da9bed1c80db04fac210fbb74926e1f6eb8c470aabee332248b81d05369"
+          "name": "Rocktier.Table_1.0.1_aarch64.dmg",
+          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/table/v1.0.1/Rocktier.Table_1.0.1_aarch64.dmg",
+          "sha256": "238f425a089fdbff1f7017e5d7f60539aecabff9b3cd7b1f114f74ac2cc1837b"
         },
         "x64": {
-          "name": "Rocktier.Table_1.0.0_x64.dmg",
-          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/table/v1.0.0/Rocktier.Table_1.0.0_x64.dmg",
-          "sha256": "d1a0d04831707be1dd675fc0b38f192d65fa772a70e70220f9047e0d7d6350b4"
+          "name": "Rocktier.Table_1.0.1_x64.dmg",
+          "url": "https://github.com/Rocktier/Rocktier-softwares/releases/download/table/v1.0.1/Rocktier.Table_1.0.1_x64.dmg",
+          "sha256": "e9652fe40e982f78c8a4f1c3a256580f63144738f3ac5f2f408ad49b89403b1c"
         }
       }
     }
