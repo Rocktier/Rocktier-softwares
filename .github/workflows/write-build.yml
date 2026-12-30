@@ -9,7 +9,7 @@
 #   ⚠️ 若本仓改回 private：立刻删掉下面的 `branches: [main]`。私有仓 macOS 倍率 10×，
 #   一次全平台构建就能吃掉几天配额，还会挤掉真正的发版。
 #   ⚠️ 分支构建不许产出可下载资产：tauri-action 的 tagName 必须保持
-#   `github.ref_type == 'tag' && github.ref_name || ''` 这个形状，否则 main 会覆盖线上资产。
+#   `inputs.release_tag || (github.ref_type == 'tag' && github.ref_name) || ''` 这个形状，否则 main 会覆盖线上资产。
 
 name: Rocktier Write · Build & Release
 
@@ -20,6 +20,11 @@ on:
   push:
     tags: ["write/v*"]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag to attach artifacts to (e.g. write/v1.5.10)'
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -36,7 +41,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-latest
+          - runner: macos-15-intel
             arch: aarch64
             target: aarch64-apple-darwin
             filearch: arm64
@@ -51,6 +56,8 @@ jobs:
       APPLE_SIGNING_IDENTITY: "-"
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
 
       - uses: actions/setup-node@v4
         with:
@@ -91,7 +98,7 @@ jobs:
           # Inherit ad-hoc signing env from job level
         with:
           projectPath: apps/write
-          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          tagName: ${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
           releaseName: "Rocktier Write v__VERSION__"
           releaseBody: "Rocktier Write release."
           releaseDraft: true
@@ -134,7 +141,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         with:
           projectPath: apps/write
-          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          tagName: ${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
           releaseName: "Rocktier Write v__VERSION__"
           releaseBody: "Rocktier Write release."
           releaseDraft: true
@@ -287,7 +294,7 @@ jobs:
         #（实测 e00dae3 的 build-macos 就是这样失败的）。而它存在的意义仅为
         # tag 发版时把产物搬到工作目录供 attach 用 —— 分支 push 不需要。
         # 必须与下面的 Attach 保持同样的条件，否则就是「一边传一边不传」。
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
         run: |
           set -e
           APP=$(find "apps/write/src-tauri/target/${{ matrix.target }}/release/bundle/macos" -name "*.app" -print -quit)
@@ -322,10 +329,10 @@ jobs:
       # Q8（本仓早先定案：暂不做代码签名）本轮按用户要求推翻 —— 证书配齐后
       # 上面那步会走 Developer ID + 公证。
       - name: Attach macOS artifacts to release (tag push)
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
           draft: true
           # softprops v2 默认 overwrite_files: true —— 这里会覆盖 tauri-action
           # 同一 job 早先传上去的未重签 dmg（GitHub 把空格规整成点，名字一致）。
@@ -339,7 +346,7 @@ jobs:
       # tauri-action 在重签之前就把 ad-hoc dmg 传进了 draft release，
       # 只靠 softprops 同名覆盖的假设，出问题时不留任何痕迹。
       - name: Assert published DMG matches the signed one (tag push)
-        if: startsWith(github.ref, 'refs/tags/') && env.HAS_CERT == 'true'
+        if: (startsWith(github.ref, 'refs/tags/') || inputs.release_tag != '') && env.HAS_CERT == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -347,11 +354,11 @@ jobs:
           size=$(stat -f%z "$DMG_NAME")
           found=""
           for n in "$DMG_NAME" "${DMG_NAME// /.}"; do
-            got=$(gh release view "${{ github.ref_name }}" --json assets \
+            got=$(gh release view "${{ inputs.release_tag || github.ref_name }}" --json assets \
               --jq ".assets[] | select(.name == \"$n\") | .size" || true)
             if [ -n "$got" ]; then found="$got"; break; fi
           done
-          [ -n "$found" ] || { echo "::error::$DMG_NAME not found in release ${{ github.ref_name }}"; exit 1; }
+          [ -n "$found" ] || { echo "::error::$DMG_NAME not found in release ${{ inputs.release_tag || github.ref_name }}"; exit 1; }
           [ "$found" = "$size" ] || { echo "::error::published dmg size $found != signed size $size"; exit 1; }
           echo "::notice::published $DMG_NAME size=$found matches the signed copy"
 
@@ -360,6 +367,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
 
       - uses: actions/setup-node@v4
         with:
@@ -386,7 +395,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         with:
           projectPath: apps/write
-          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          tagName: ${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
           releaseName: "Rocktier Write v__VERSION__"
           releaseBody: "Rocktier Write release."
           releaseDraft: true
@@ -459,10 +468,10 @@ jobs:
           if-no-files-found: warn
 
       - name: Attach MSIX to release (tag push)
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
           draft: true
           files: apps/write/src-tauri/target/msix/*.msix*
           generate_release_notes: false
@@ -471,7 +480,7 @@ jobs:
   # 不齐就保留草稿并让 job 失败 —— 用户永远不会拿到残缺包。
   write-publish:
     name: Verify & Publish Release
-    if: startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
     needs: [write-build-macos, write-build-windows]
     runs-on: ubuntu-latest
     permissions:
@@ -482,7 +491,7 @@ jobs:
       - name: Verify assets then publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.release_tag || github.ref_name }}
           # 必须显式指定仓库：这个 job **没有 actions/checkout**（它不需要源码，
           # 只需要读 Release 状态）。没有 checkout 就没有 git remote，gh 无从推断
           # 仓库，会直接报「不是 Git 仓库」并退出非 0。
