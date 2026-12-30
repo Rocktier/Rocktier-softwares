@@ -13,6 +13,10 @@ test("空态按钮经 Stage 透传", () => {
   const empty = read("src/components/EmptyState.svelte");
   assert.match(empty, /onTrySample/);
   assert.match(empty, /onclick=\{onTrySample\}/);
+  // 次按钮须用 .btn.ghosty（自适应文字宽度），不得用 40×40 的图标类 .ghost：
+  // 否则德语/中文长标签被挤进 40px 方框，与主 CTA 视觉重叠（2026-12-30 实机截图）。
+  assert.match(empty, /<button class="btn ghosty" onclick=\{onTrySample\}>/);
+  assert.doesNotMatch(empty, /class="btn ghost"/);
   const stage = read("src/components/Stage.svelte");
   assert.match(stage, /<EmptyState \{onOpen\} \{onTrySample\} \/>/);
 });
