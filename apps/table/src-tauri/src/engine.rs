@@ -1724,7 +1724,7 @@ fn compare_filter_values(value: &str, needle: &str, needle_lower: &str) -> std::
             .to_ascii_lowercase()
             .cmp(&needle.to_ascii_lowercase())
     } else {
-        value.to_lowercase().cmp(needle_lower)
+        value.to_lowercase().as_str().cmp(needle_lower)
     }
 }
 
