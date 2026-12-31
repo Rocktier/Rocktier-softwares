@@ -4220,7 +4220,8 @@ pub fn split_table_by_column(
     {
         let mut offset = index.data_offset.min(data.len());
         let mut row = 0u64;
-        while row < index.total_rows && offset < data.len() {
+        // 索引可能只是 HEAD_ROWS 预览种子（后台续扫未完成），分表按真实文件流式扫到底。
+        while offset < data.len() {
             if (row & 0x3FF) == 0 && is_cancelled() {
                 return Ok(SplitResult {
                     out_dir: out_dir.to_string_lossy().into_owned(),
@@ -4295,7 +4296,8 @@ pub fn split_table_by_column(
     let write_result = (|| -> Result<(), String> {
         let mut offset = index.data_offset.min(data.len());
         let mut row = 0u64;
-        while row < index.total_rows && offset < data.len() {
+        // 索引可能只是 HEAD_ROWS 预览种子（后台续扫未完成），分表按真实文件流式扫到底。
+        while offset < data.len() {
             if (row & 0x3FF) == 0 && is_cancelled() {
                 cancelled = true;
                 break;
