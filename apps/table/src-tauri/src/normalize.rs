@@ -321,10 +321,10 @@ fn load_styles(zip: &mut zip::ZipArchive<File>) -> Vec<(Option<String>, bool)> {
                     }
                 }
                 // `<strike/>` 与 `<strike val="1"/>` 都是删除线；`val="0"`/`"false"` 才是关。
-                "strike" => {
-                    if !matches!(attr_text(&node, "val").as_deref(), Some("0") | Some("false")) {
-                        pending_strike = true;
-                    }
+                "strike"
+                    if !matches!(attr_text(&node, "val").as_deref(), Some("0") | Some("false")) =>
+                {
+                    pending_strike = true;
                 }
                 _ => {}
             },
