@@ -179,21 +179,178 @@ fn split_range_ref(text: &str) -> Option<(u32, u32, u32, u32)> {
 }
 
 /// `FFFFFF00`（ARGB）或 `FFFF00` → `#FFFF00`；拿不到 rgb 就返回 None。
-///
-/// 只认 `rgb`：`theme` / `indexed` 指向主题色板，脱离 `theme1.xml` 无法还原成确定色值，
-/// 与其猜一个不如留空——填错的颜色比没有颜色更容易骗人。
 fn normalise_rgb(text: &str) -> Option<String> {
     let hex = text.trim();
+    // 非 ASCII 的 8 字节串按字节切会落在字符中间，先挡掉。
+    if !hex.is_ascii() {
+        return None;
+    }
     let digits = match hex.len() {
         8 => &hex[2..],
         6 => hex,
         _ => return None,
     };
-    if !digits.chars().all(|c| c.is_ascii_hexdigit()) {
+    parse_hex_rgb(digits).map(format_rgb)
+}
+
+fn parse_hex_rgb(text: &str) -> Option<[u8; 3]> {
+    if text.len() != 6 || !text.chars().all(|c| c.is_ascii_hexdigit()) {
         return None;
     }
-    let upper = digits.to_ascii_uppercase();
-    Some(format!("#{upper}"))
+    let byte = |at: usize| u8::from_str_radix(&text[at..at + 2], 16).ok();
+    Some([byte(0)?, byte(2)?, byte(4)?])
+}
+
+fn format_rgb(rgb: [u8; 3]) -> String {
+    format!("#{:02X}{:02X}{:02X}", rgb[0], rgb[1], rgb[2])
+}
+
+/// Excel 传统 56 色板（`<fgColor indexed="N"/>` 用的那套）；64/65 是系统前景 / 背景色，不猜。
+const INDEXED_PALETTE: [&str; 64] = [
+    "000000", "FFFFFF", "FF0000", "00FF00", "0000FF", "FFFF00", "FF00FF", "00FFFF", "000000", "FFFFFF", "FF0000",
+    "00FF00", "0000FF", "FFFF00", "FF00FF", "00FFFF", "800000", "008000", "000080", "808000", "800080", "008080",
+    "C0C0C0", "808080", "9999FF", "993366", "FFFFCC", "CCFFFF", "660066", "FF8080", "0066CC", "CCCCFF", "000080",
+    "FF00FF", "FFFF00", "00FFFF", "800080", "800000", "008080", "0000FF", "00CCFF", "CCFFFF", "CCFFCC", "FFFF99",
+    "99CCFF", "FF99CC", "CC99FF", "FFCC99", "3366FF", "33CCCC", "99CC00", "FFCC00", "FF9900", "FF6600", "666699",
+    "969696", "003366", "339966", "003300", "333300", "993300", "993366", "333399", "333333",
+];
+
+fn indexed_color(index: u32) -> Option<String> {
+    INDEXED_PALETTE.get(index as usize).map(|hex| format!("#{hex}"))
+}
+
+/// `xl/theme/theme1.xml` 的 12 个主题色，按 `<fgColor theme="N"/>` 的下标存放：
+/// 0=lt1、1=dk1、2=lt2、3=dk2、4..=9=accent1..6、10=hlink、11=folHlink。
+/// `clrScheme` 的文档序是 dk1/lt1/dk2/lt2，前四个要换位才对得上 theme 下标。
+#[derive(Default)]
+struct ThemePalette {
+    colors: [Option<[u8; 3]>; 12],
+}
+
+impl ThemePalette {
+    fn color(&self, index: u32) -> Option<[u8; 3]> {
+        self.colors.get(index as usize).copied().flatten()
+    }
+}
+
+fn theme_slot(tag: &str) -> Option<usize> {
+    Some(match tag {
+        "lt1" => 0,
+        "dk1" => 1,
+        "lt2" => 2,
+        "dk2" => 3,
+        "accent1" => 4,
+        "accent2" => 5,
+        "accent3" => 6,
+        "accent4" => 7,
+        "accent5" => 8,
+        "accent6" => 9,
+        "hlink" => 10,
+        "folHlink" => 11,
+        _ => return None,
+    })
+}
+
+fn parse_theme(text: &str) -> ThemePalette {
+    let mut palette = ThemePalette::default();
+    let mut slot: Option<usize> = None;
+    let mut reader = Reader::from_str(text);
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(node)) | Ok(Event::Empty(node)) => {
+                let name = node.name();
+                let tag = tag_local(name.as_ref());
+                if let Some(found) = theme_slot(tag) {
+                    slot = Some(found);
+                } else if tag == "srgbClr" || tag == "sysClr" {
+                    // dk1/lt1 在 Office 默认主题里是 sysClr，真正的色值在 lastClr。
+                    let key = if tag == "srgbClr" { "val" } else { "lastClr" };
+                    let rgb = attr_text(&node, key).as_deref().and_then(parse_hex_rgb);
+                    if let (Some(at), Some(rgb)) = (slot, rgb) {
+                        palette.colors[at] = Some(rgb);
+                    }
+                }
+            }
+            Ok(Event::End(node)) => {
+                if theme_slot(tag_local(node.name().as_ref())).is_some() {
+                    slot = None;
+                }
+            }
+            Ok(Event::Eof) => break,
+            Err(_) => break,
+            _ => {}
+        }
+    }
+    palette
+}
+
+/// 主题色的 `tint` 调整：ECMA-376 规定在 HSL 空间里改亮度，正值变亮、负值变暗。
+fn tint_rgb(rgb: [u8; 3], tint: f64) -> [u8; 3] {
+    if !tint.is_finite() || tint == 0.0 {
+        return rgb;
+    }
+    let (r, g, b) = (f64::from(rgb[0]) / 255.0, f64::from(rgb[1]) / 255.0, f64::from(rgb[2]) / 255.0);
+    let max = r.max(g).max(b);
+    let min = r.min(g).min(b);
+    let lightness = (max + min) / 2.0;
+    let adjusted = if tint < 0.0 { lightness * (1.0 + tint) } else { lightness * (1.0 - tint) + tint };
+    if (max - min).abs() < f64::EPSILON {
+        let gray = to_channel(adjusted);
+        return [gray, gray, gray];
+    }
+    let delta = max - min;
+    let saturation = if lightness > 0.5 { delta / (2.0 - max - min) } else { delta / (max + min) };
+    let mut hue = if max == r {
+        (g - b) / delta + if g < b { 6.0 } else { 0.0 }
+    } else if max == g {
+        (b - r) / delta + 2.0
+    } else {
+        (r - g) / delta + 4.0
+    };
+    hue /= 6.0;
+    let q = if adjusted < 0.5 { adjusted * (1.0 + saturation) } else { adjusted + saturation - adjusted * saturation };
+    let p = 2.0 * adjusted - q;
+    let channel = |offset: f64| {
+        let mut t = hue + offset;
+        if t < 0.0 {
+            t += 1.0;
+        }
+        if t > 1.0 {
+            t -= 1.0;
+        }
+        let value = if t < 1.0 / 6.0 {
+            p + (q - p) * 6.0 * t
+        } else if t < 0.5 {
+            q
+        } else if t < 2.0 / 3.0 {
+            p + (q - p) * (2.0 / 3.0 - t) * 6.0
+        } else {
+            p
+        };
+        to_channel(value)
+    };
+    [channel(1.0 / 3.0), channel(0.0), channel(-1.0 / 3.0)]
+}
+
+fn to_channel(value: f64) -> u8 {
+    (value.clamp(0.0, 1.0) * 255.0).round() as u8
+}
+
+/// `<fgColor>` 的三种写法统一成一个确定的 `#RRGGBB`：显式 `rgb` 优先，其次 `theme`+`tint`，再次 `indexed`。
+fn fill_color(node: &BytesStart, theme: &ThemePalette) -> Option<String> {
+    if let Some(rgb) = attr_text(node, "rgb").as_deref().and_then(normalise_rgb) {
+        return Some(rgb);
+    }
+    if let Some(base) = theme_color(node, theme) {
+        let tint = attr_text(node, "tint").and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
+        return Some(format_rgb(tint_rgb(base, tint)));
+    }
+    attr_text(node, "indexed").and_then(|v| v.parse::<u32>().ok()).and_then(indexed_color)
+}
+
+fn theme_color(node: &BytesStart, theme: &ThemePalette) -> Option<[u8; 3]> {
+    let index = attr_text(node, "theme").and_then(|v| v.parse::<u32>().ok())?;
+    theme.color(index)
 }
 
 // ── xlsx 部件定位 ───────────────────────────────────────────────────
@@ -277,13 +434,22 @@ enum StyleSection {
 }
 
 /// `xl/styles.xml` → 每条 `cellXfs` 的 (底色, 删除线)，按 `s` 属性下标取用。
+/// 主题色要先拿 `xl/theme/theme1.xml` 的色板，缺这份部件时主题色留空。
 fn load_styles(zip: &mut zip::ZipArchive<File>) -> Vec<(Option<String>, bool)> {
+    let theme = read_part(zip, "xl/theme/theme1.xml")
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .map(|text| parse_theme(&text))
+        .unwrap_or_default();
     let Some(xml) = read_part(zip, "xl/styles.xml") else {
         return Vec::new();
     };
     let Ok(text) = std::str::from_utf8(&xml) else {
         return Vec::new();
     };
+    parse_styles(text, &theme)
+}
+
+fn parse_styles(text: &str, theme: &ThemePalette) -> Vec<(Option<String>, bool)> {
     let mut fills: Vec<Option<String>> = Vec::new();
     let mut strikes: Vec<bool> = Vec::new();
     let mut xfs: Vec<(u32, u32)> = Vec::new();
@@ -341,8 +507,8 @@ fn load_styles(zip: &mut zip::ZipArchive<File>) -> Vec<(Option<String>, bool)> {
                     }
                 }
                 "fgColor" => {
-                    if let Some(rgb) = attr_text(&node, "rgb").as_deref().and_then(normalise_rgb) {
-                        pending_fill = Some(rgb);
+                    if let Some(color) = fill_color(&node, theme) {
+                        pending_fill = Some(color);
                     }
                 }
                 _ => {}
@@ -738,6 +904,34 @@ mod tests {
         assert_eq!(normalise_rgb("auto"), None);
         assert_eq!(tag_local("x:cellXfs"), "cellXfs");
         assert_eq!(tag_local("sheet"), "sheet");
+    }
+
+    const OFFICE_THEME: &str = r#"<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:themeElements><a:clrScheme name="Office"><a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1><a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="44546A"/></a:dk2><a:lt2><a:srgbClr val="E7E6E6"/></a:lt2><a:accent1><a:srgbClr val="4472C4"/></a:accent1><a:accent2><a:srgbClr val="ED7D31"/></a:accent2><a:accent3><a:srgbClr val="A5A5A5"/></a:accent3><a:accent4><a:srgbClr val="FFC000"/></a:accent4><a:accent5><a:srgbClr val="5B9BD5"/></a:accent5><a:accent6><a:srgbClr val="70AD47"/></a:accent6><a:hlink><a:srgbClr val="0563C1"/></a:hlink><a:folHlink><a:srgbClr val="954F72"/></a:folHlink></a:clrScheme></a:themeElements></a:theme>"#;
+
+    #[test]
+    fn theme_indexed_and_tinted_fills_resolve_to_rgb() {
+        let palette = parse_theme(OFFICE_THEME);
+        assert_eq!(palette.color(0), Some([0xFF, 0xFF, 0xFF]), "theme 0 is lt1");
+        assert_eq!(palette.color(1), Some([0x00, 0x00, 0x00]), "theme 1 is dk1");
+        assert_eq!(palette.color(4), Some([0x44, 0x72, 0xC4]), "theme 4 is accent1");
+        assert_eq!(palette.color(11), Some([0x95, 0x4F, 0x72]), "theme 11 is folHlink");
+        assert_eq!(palette.color(12), None);
+
+        assert_eq!(indexed_color(13).as_deref(), Some("#FFFF00"));
+        assert_eq!(indexed_color(64), None, "64/65 are system colours");
+
+        assert_eq!(tint_rgb([0xFF, 0x00, 0x00], 0.25), [0xFF, 0x40, 0x40]);
+        assert_eq!(tint_rgb([0x00, 0x00, 0x00], 0.5), [0x80, 0x80, 0x80]);
+        assert_eq!(tint_rgb([0xFF, 0xFF, 0xFF], -0.5), [0x80, 0x80, 0x80]);
+        assert_eq!(tint_rgb([0x44, 0x72, 0xC4], 0.0), [0x44, 0x72, 0xC4]);
+
+        let styles_xml = r#"<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/></font><font><strike/><sz val="11"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="solid"><fgColor theme="4"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor indexed="13"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDAE3F3"/><bgColor indexed="64"/></patternFill></fill></fills><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/><xf numFmtId="0" fontId="1" fillId="1" borderId="0"/><xf numFmtId="0" fontId="0" fillId="2" borderId="0"/><xf numFmtId="0" fontId="0" fillId="3" borderId="0"/></cellXfs></styleSheet>"#;
+        let styles = parse_styles(styles_xml, &palette);
+        assert_eq!(styles.len(), 4);
+        assert_eq!(styles[0], (None, false));
+        assert_eq!(styles[1], (Some("#4472C4".to_string()), true), "theme fill + strike font");
+        assert_eq!(styles[2], (Some("#FFFF00".to_string()), false), "indexed fill");
+        assert_eq!(styles[3], (Some("#DAE3F3".to_string()), false), "explicit rgb still wins");
     }
 
     #[test]
