@@ -4931,7 +4931,7 @@ pub fn diff_tables(
                 return Ok(report);
             }
 
-            let (mut left_again, _) = TableInput::open(left, cache_dir, jobs[0])?;
+            let (_, mut left_again) = TableInput::open(left, cache_dir, jobs[0])?;
             let mut ordinal = 0u64;
             while let Some(row) = left_again.next_row() {
                 if row_cap.is_some_and(|cap| ordinal >= cap) {
@@ -6925,7 +6925,7 @@ mod tests {
 
         let mut workbook = calamine::open_workbook_auto(&dest).unwrap();
         assert_eq!(workbook.sheet_names(), vec!["Summary", "Changes"]);
-        let summary = workbook.worksheet_range("Summary").unwrap().unwrap();
+        let summary = workbook.worksheet_range("Summary").unwrap();
         let cell = |r: usize, c: usize| -> String {
             match summary.get((r, c)) {
                 Some(Data::String(s)) => s.clone(),
@@ -6941,7 +6941,7 @@ mod tests {
         assert_eq!(cell(label_row("Modified"), 1), "1");
         assert_eq!(cell(label_row("Key columns"), 1), "sku");
 
-        let changes = workbook.worksheet_range("Changes").unwrap().unwrap();
+        let changes = workbook.worksheet_range("Changes").unwrap();
         assert_eq!(cell_at(&changes, 0, 0), "status");
         // status / key / left_row / right_row / sku / qty / changes
         assert_eq!(cell_at(&changes, 0, 4), "sku");
