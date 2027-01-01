@@ -1891,3 +1891,157 @@ body {
 .t-context-item:hover {
   background: var(--t-menu-hover);
 }
+
+/* ── 双表差异比对 ─────────────────────────────────────────────────── */
+
+.diff-dialog {
+  width: min(980px, 100%);
+}
+
+.diff-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.diff-keylist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  max-height: 148px;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-10);
+  background: var(--bg-input);
+}
+
+.diff-result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.diff-capsules {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.diff-capsules.diff-clean {
+  color: var(--success);
+}
+
+.diff-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.diff-total {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg-card);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.diff-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.diff-table th,
+.diff-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diff-table th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.diff-col-kind {
+  width: 34px;
+}
+
+.diff-col-key,
+.diff-col-num {
+  width: 96px;
+}
+
+.diff-col-num {
+  width: 48px;
+  color: var(--text-tertiary);
+}
+
+.diff-badge {
+  display: inline-block;
+  width: 20px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.diff-row-added .diff-badge,
+.diff-row-added .diff-col-key {
+  color: var(--success);
+}
+
+.diff-row-removed .diff-badge,
+.diff-row-removed .diff-col-key {
+  color: var(--danger);
+}
+
+.diff-row-modified .diff-badge,
+.diff-row-modified .diff-col-key {
+  color: var(--warning);
+}
+
+.diff-row-added td {
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+}
+
+.diff-row-removed td {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+.diff-cell-changed {
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+}
+
+.diff-old {
+  color: var(--text-tertiary);
+  text-decoration: line-through;
+}
+
+.diff-arrow {
+  margin: 0 4px;
+  color: var(--text-tertiary);
+}
+
+.diff-new {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.diff-delta {
+  margin-left: 6px;
+  font-size: var(--fs-xs);
+  color: var(--warning);
+}

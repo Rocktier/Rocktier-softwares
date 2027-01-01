@@ -405,3 +405,35 @@ export function cleanRows(
 export function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
+
+/** 带符号的差异值，用于差额与涨跌幅。整数走千分位，小数保留 digits 位。 */
+export function formatSigned(value: number | null, digits = 2): string {
+  if (value === null || !Number.isFinite(value)) return "—";
+  const rounded = Number(value.toFixed(Math.abs(value) >= 1_000 ? 0 : digits));
+  const sign = rounded > 0 ? "+" : rounded < 0 ? "-" : "";
+  const magnitude = Math.abs(rounded);
+  const body = Number.isInteger(magnitude)
+    ? magnitude.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",")
+    : magnitude.toFixed(digits);
+  return `${sign}${body}`;
+}
+
+export interface DiffCapsuleCounts {
+  added: number;
+  removed: number;
+  modified: number;
+  unchanged: number;
+}
+
+/** 差异概览的一句话：`+12 新增 · -3 删除 · ~18 改动 · 90 一致`。零计数项省略。 */
+export function diffCapsules(counts: DiffCapsuleCounts, zh: boolean): string {
+  const parts: string[] = [];
+  if (counts.added > 0) parts.push(`+${formatCount(counts.added)} ${zh ? "新增" : "added"}`);
+  if (counts.removed > 0) parts.push(`−${formatCount(counts.removed)} ${zh ? "删除" : "removed"}`);
+  if (counts.modified > 0) parts.push(`~${formatCount(counts.modified)} ${zh ? "改动" : "modified"}`);
+  if (parts.length === 0) {
+    return zh ? `无差异（${formatCount(counts.unchanged)} 行一致）` : `No differences (${formatCount(counts.unchanged)} rows identical)`;
+  }
+  if (counts.unchanged > 0) parts.push(zh ? `${formatCount(counts.unchanged)} 行一致` : `${formatCount(counts.unchanged)} identical`);
+  return parts.join(" · ");
+}

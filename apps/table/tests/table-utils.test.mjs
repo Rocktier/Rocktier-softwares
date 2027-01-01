@@ -13,9 +13,11 @@ import {
   defaultExportName,
   defaultRescueName,
   delimiterLabel,
+  diffCapsules,
   formatBytes,
   formatCount,
   formatProfileNumber,
+  formatSigned,
   guardFormulaFields,
   gutterWidth,
   initialColumnWidths,
@@ -298,4 +300,37 @@ test("formatFilterSummary renders bilingual summaries", () => {
   assert.match(formatFilterSummary(filters, "and", false), /Contains foo AND Is not empty/);
   assert.match(formatFilterSummary(filters, "or", true), /包含 foo 或 非空/);
   assert.equal(formatFilterSummary([], "and", false), "No filters");
+});
+
+/* ── T2-1 双表差异比对 ────────────────────────────────────────────── */
+
+test("formatSigned keeps sign, decimals and thousands separators", () => {
+  assert.equal(formatSigned(-1), "-1");
+  assert.equal(formatSigned(5), "+5");
+  assert.equal(formatSigned(0), "0");
+  assert.equal(formatSigned(-20, 1), "-20");
+  assert.equal(formatSigned(-0.5), "-0.50");
+  assert.equal(formatSigned(1234.567), "+1,235");
+  assert.equal(formatSigned(-123456), "-123,456");
+  assert.equal(formatSigned(null), "—");
+  assert.equal(formatSigned(Number.NaN), "—");
+});
+
+test("diffCapsules renders the summary line in both languages", () => {
+  const counts = { added: 12, removed: 3, modified: 18, unchanged: 90 };
+  assert.equal(diffCapsules(counts, true), "+12 新增 · −3 删除 · ~18 改动 · 90 行一致");
+  assert.equal(diffCapsules(counts, false), "+12 added · −3 removed · ~18 modified · 90 identical");
+  assert.equal(diffCapsules({ added: 2, removed: 0, modified: 0, unchanged: 0 }, true), "+2 新增");
+  assert.equal(diffCapsules({ added: 0, removed: 0, modified: 0, unchanged: 40 }, true), "无差异（40 行一致）");
+  assert.equal(diffCapsules({ added: 0, removed: 0, modified: 0, unchanged: 0 }, false), "No differences (0 rows identical)");
+});
+
+test("describeError explains every diff failure mode", () => {
+  assert.match(describeError("KEY_REQUIRED", "en"), /key columns/);
+  assert.match(describeError("KEY_TOO_MANY", "zh"), /最多选 2 列/);
+  assert.match(describeError("KEY_NOT_FOUND: sku", "en"), /"sku"/);
+  assert.match(describeError("KEY_NOT_FOUND: sku", "zh"), /sku/);
+  assert.match(describeError("NO_COMMON_COLUMNS", "en"), /no column names/);
+  assert.match(describeError("DIFF_TOO_LARGE", "zh"), /400 万/);
+  assert.match(describeError("NO_DIFF", "en"), /run a diff/);
 });

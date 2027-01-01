@@ -27,6 +27,7 @@ import { ColumnProfiler } from "./components/ColumnProfiler";
 import { SheetRescueDialog } from "./components/SheetRescueDialog";
 import { FilterPanel, ColumnsPanel } from "./components/ViewPanels";
 import { MergeSplitDialog } from "./components/MergeSplitDialog";
+import { DiffDialog } from "./components/DiffDialog";
 
 type Theme = "dark" | "light";
 
@@ -83,6 +84,7 @@ export default function App() {
   const [exportOpen, setExportOpen] = useState(false);
   const [licenseOpen, setLicenseOpen] = useState(false);
   const [mergeSplitOpen, setMergeSplitOpen] = useState(false);
+  const [diffOpen, setDiffOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [viewTransform, setViewTransform] = useState<ViewTransform>(EMPTY_VIEW);
@@ -677,6 +679,7 @@ export default function App() {
             hiddenCount={Math.max(0, session.columns - visibleColumnCount)}
             frozenCols={viewTransform.frozenCols}
             onOpenMergeSplit={() => setMergeSplitOpen(true)}
+            onOpenDiff={() => setDiffOpen(true)}
             onOpenRescue={() => {
               const path = sessionRef.current?.path;
               if (path && (isSpreadsheetPath(path) || /\.(csv|tsv|tab|txt)$/i.test(path))) {
@@ -793,6 +796,16 @@ export default function App() {
                 : `Exported ${formatCount(res.rows)} rows · ${formatBytes(res.bytes)}${parts > 1 ? ` · ${parts} files` : ""}`,
             );
           }}
+          onNeedLicense={openLicenseDialog}
+        />
+      )}
+      {diffOpen && (
+        <DiffDialog
+          lang={lang}
+          session={session}
+          view={viewTransform}
+          onClose={() => setDiffOpen(false)}
+          onDone={showToast}
           onNeedLicense={openLicenseDialog}
         />
       )}

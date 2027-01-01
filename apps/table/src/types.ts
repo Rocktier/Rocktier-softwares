@@ -228,3 +228,78 @@ export interface SearchResult {
   scannedRows: number;
   complete: boolean;
 }
+
+/* ── 双表 Diff ────────────────────────────────────────────────────── */
+
+export type DiffMode = "keyed" | "row_order";
+export type DiffKind = "added" | "removed" | "modified";
+
+export interface DiffOptions {
+  mode: DiffMode;
+  /** 主键列名，1–2 列；`row_order` 模式忽略。 */
+  keyColumns: string[];
+  ignoreCase: boolean;
+}
+
+export interface DiffCell {
+  column: number;
+  name: string;
+  old: string;
+  new: string;
+  delta: number | null;
+  pctChange: number | null;
+}
+
+export interface DiffRow {
+  kind: DiffKind;
+  key: string;
+  leftRow: number | null;
+  rightRow: number | null;
+  values: string[];
+  cells: DiffCell[];
+}
+
+export interface DiffTotal {
+  column: number;
+  name: string;
+  oldSum: number;
+  newSum: number;
+  delta: number;
+}
+
+/** 后端只回概览与分页明细，完整报告留在 Rust 侧。 */
+export interface DiffSummary {
+  mode: DiffMode;
+  columns: string[];
+  keyColumns: string[];
+  leftName: string;
+  rightName: string;
+  leftRows: number;
+  rightRows: number;
+  added: number;
+  removed: number;
+  modified: number;
+  unchanged: number;
+  duplicateKeysLeft: number;
+  duplicateKeysRight: number;
+  columnsOnlyLeft: string[];
+  columnsOnlyRight: string[];
+  detailRows: number;
+  detailsTruncated: boolean;
+  previewLimited: boolean;
+  cancelled: boolean;
+  numericTotals: DiffTotal[];
+}
+
+export interface DiffKeySuggestion {
+  column: string;
+  uniqueness: number;
+  sampledRows: number;
+  emptyValues: number;
+}
+
+export interface DiffExportResult {
+  path: string;
+  bytes: number;
+  detailRows: number;
+}

@@ -3,6 +3,11 @@ import { listen } from "@tauri-apps/api/event";
 import type {
   ColumnOverride,
   ColumnProfile,
+  DiffExportResult,
+  DiffKeySuggestion,
+  DiffOptions,
+  DiffRow,
+  DiffSummary,
   ExportOptions,
   ExportResult,
   IndexProgress,
@@ -116,6 +121,27 @@ export function splitTableByColumn(
 
 export function openOutputFolder(path: string): Promise<void> {
   return invoke("open_output_folder", { path });
+}
+
+/** 比对只读、可完整预览；差异报告留在后端，明细走 getDiffRows 分页。 */
+export function diffTables(right: string, options: DiffOptions, view: ViewTransform | null): Promise<DiffSummary> {
+  return invoke<DiffSummary>("diff_tables", { right, options, view });
+}
+
+export function getDiffRows(start: number, count: number): Promise<DiffRow[]> {
+  return invoke<DiffRow[]>("get_diff_rows", { start, count });
+}
+
+export function suggestDiffKeys(right: string): Promise<DiffKeySuggestion[]> {
+  return invoke<DiffKeySuggestion[]>("suggest_diff_keys", { right });
+}
+
+export function cancelDiff(): Promise<void> {
+  return invoke("cancel_diff");
+}
+
+export function exportDiffAudit(dest: string): Promise<DiffExportResult> {
+  return invoke<DiffExportResult>("export_diff_audit", { dest });
 }
 
 export function findCells(query: string, fromRow: number, caseSensitive: boolean): Promise<SearchResult> {

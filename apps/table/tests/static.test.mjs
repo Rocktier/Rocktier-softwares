@@ -444,3 +444,96 @@ test("T1 view transform, dirty header, sheets, merge/split stay wired end to end
   assert.doesNotMatch(t1Css, /border-radius:\s*(?!calc\(var\()\s*\d/);
   assert.doesNotMatch(t1Css, /font-size:\s*(?:9|10|11)px/);
 });
+
+test("T2-1 keyed cross-format diff stays wired end to end", async () => {
+  const engine = await read("src-tauri/src/engine.rs");
+  for (const pattern of [
+    /pub fn diff_tables\(/,
+    /pub fn recommend_diff_keys\(/,
+    /pub fn export_diff_audit\(/,
+    /pub enum DiffMode/,
+    /Keyed,/,
+    /RowOrder,/,
+    /pub enum DiffKind/,
+    /pub struct DiffOptions/,
+    /pub struct DiffReport/,
+    /pub struct DiffSummary/,
+    /pub struct DiffKeySuggestion/,
+    /pub struct DiffCell/,
+    /pub pct_change/,
+    /pub duplicate_keys_left/,
+    /pub details_truncated/,
+    /DIFF_MAX_KEYS:\s*usize\s*=\s*4_000_000/,
+    /DIFF_MAX_DETAILS:\s*usize\s*=\s*500_000/,
+    /DIFF_MAX_KEY_COLUMNS:\s*usize\s*=\s*2/,
+    /add_worksheet_with_constant_memory/,
+    /set_background_color\(Color::RGB\(0xE4F4E8\)\)/,
+    /set_background_color\(Color::RGB\(0xFBE4E6\)\)/,
+    /set_background_color\(Color::RGB\(0xFDF6DE\)\)/,
+    /fn diff_keyed_classifies_rows_regardless_of_order\(/,
+    /fn export_diff_audit_round_trips_through_a_real_xlsx\(/,
+    /fn recommend_diff_keys_prefers_unique_columns\(/,
+  ]) {
+    assert.match(engine, pattern);
+  }
+  // 明细截断不得影响计数：计数与明细分开累加。
+  assert.match(engine, /report\.(added|removed|modified) \+= 1/);
+
+  const lib = await read("src-tauri/src/lib.rs");
+  for (const name of [
+    "async fn diff_tables(",
+    "fn get_diff_rows(",
+    "async fn suggest_diff_keys(",
+    "fn cancel_diff(",
+    "async fn export_diff_audit(",
+    "fn diff_left_path(",
+  ]) {
+    assert.ok(lib.includes(name), `missing ${name}`);
+  }
+  for (const reg of [
+    "diff_tables,",
+    "get_diff_rows,",
+    "suggest_diff_keys,",
+    "cancel_diff,",
+    "export_diff_audit,",
+  ]) {
+    assert.ok(lib.includes(reg), `missing command registration ${reg}`);
+  }
+  // 概览与分页过 IPC，完整报告留在 Rust 侧；导出走 Pro，比对本身免费。
+  assert.match(lib, /diff: Mutex<Option<engine::DiffReport>>/);
+  assert.match(lib, /Result<engine::DiffSummary, String>/);
+  assert.match(lib, /report\.page\(start, count\.min\(500\)\)/);
+  assert.match(lib, /let row_cap = if full_access\(\)/);
+  assert.ok(lib.indexOf("ensure_pro_allowed()?;") < lib.indexOf("async fn export_diff_audit("));
+  assert.match(lib, /diff_cancel: AtomicBool::new\(false\)/);
+  assert.match(lib, /old\.diff_cancel\.store\(true, Ordering::SeqCst\)/);
+
+  const api = await read("src/services/api.ts");
+  assert.match(api, /invoke<DiffSummary>\("diff_tables"/);
+  assert.match(api, /invoke<DiffRow\[\]>\("get_diff_rows"/);
+  assert.match(api, /invoke<DiffKeySuggestion\[\]>\("suggest_diff_keys"/);
+  assert.match(api, /invoke\("cancel_diff"\)/);
+  assert.match(api, /invoke<DiffExportResult>\("export_diff_audit"/);
+
+  const dialog = await read("src/components/DiffDialog.tsx");
+  assert.doesNotMatch(dialog, /<select\b/, "diff dialogs use TSelect, never a native select");
+  assert.match(dialog, /api\.cancelDiff\(\)/);
+  assert.match(dialog, /api\.exportDiffAudit\(dest\)/);
+  assert.match(dialog, /raw\.includes\("LICENSE_EXPIRED"\)/, "export must route the paywall to the license dialog");
+  assert.match(dialog, /diffCapsules\(summary, zh\)/);
+  assert.match(dialog, /summary\.previewLimited/, "trial truncation has to be stated in the UI");
+
+  const app = await read("src/App.tsx");
+  assert.match(app, /<DiffDialog/);
+  assert.match(app, /onOpenDiff=\{\(\) => setDiffOpen\(true\)\}/);
+  const toolbar = await read("src/components/Toolbar.tsx");
+  assert.match(toolbar, /onOpenDiff\?\.\(\)/);
+
+  const css = await read("src/styles.css");
+  const idx = css.indexOf("── 双表差异比对");
+  assert.ok(idx > 0, "diff css section present");
+  const diffCss = css.slice(idx);
+  assert.doesNotMatch(diffCss, /#[0-9A-Fa-f]{3,8}\b/, "diff CSS must use tokens, no raw hex");
+  assert.doesNotMatch(diffCss, /border-radius:\s*(?!calc\(var\()\s*\d/);
+  assert.doesNotMatch(diffCss, /font-size:\s*(?:9|10|11)px/);
+});

@@ -32,6 +32,12 @@ export function describeError(err: unknown, lang: Lang): string {
       ? `Excel 回读校验未通过，已清理未完成的导出文件。${detail}`
       : `Excel read-back check failed; unfinished export files were removed. ${detail}`;
   }
+  if (raw.startsWith("KEY_NOT_FOUND")) {
+    const detail = raw.slice("KEY_NOT_FOUND:".length).trim();
+    return zh
+      ? `两份表里都没有「${detail}」这一列，换一列做主键。`
+      : `Neither table has a "${detail}" column. Pick a different key.`;
+  }
   switch (raw) {
     case "EMPTY_FILE":
       return zh ? "这个文件是空的，没有可显示的内容。" : "This file is empty, so there is nothing to show.";
@@ -57,6 +63,16 @@ export function describeError(err: unknown, lang: Lang): string {
       return zh ? "导出目标不能覆盖源文件，请换一个文件名。" : "Choose a different file name — exporting can't overwrite the source file.";
     case "NO_SESSION":
       return zh ? "当前没有打开的文件。" : "No file is open.";
+    case "NO_DIFF":
+      return zh ? "还没有比对结果，先跑一次差异比对。" : "No comparison yet — run a diff first.";
+    case "KEY_REQUIRED":
+      return zh ? "按主键比对需要选 1–2 个主键列。" : "Key-based comparison needs 1–2 key columns.";
+    case "KEY_TOO_MANY":
+      return zh ? "主键最多选 2 列，再多就该先筛出要比的区间。" : "A key can use at most 2 columns — filter the tables down first.";
+    case "NO_COMMON_COLUMNS":
+      return zh ? "两份表没有任何同名列，无法比对列内容。" : "The two tables share no column names, so their contents can't be compared.";
+    case "DIFF_TOO_LARGE":
+      return zh ? "主键数量超过 400 万，这份表太大了。先按条件筛出要比的区间再比对。" : "More than 4 million keys — this table is too large to diff. Filter down to the range you care about first.";
     case "INDEX_BUSY":
       return zh ? "仍在建立索引，请稍候再试。" : "Still indexing this file. Please try again in a moment.";
     case "INDEX_LIMITED":

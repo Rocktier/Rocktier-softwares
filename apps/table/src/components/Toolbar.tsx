@@ -26,6 +26,7 @@ interface ToolbarProps {
   hiddenCount?: number;
   frozenCols?: number;
   onOpenMergeSplit?: () => void;
+  onOpenDiff?: () => void;
   onOpenRescue?: () => void;
 }
 
@@ -50,6 +51,7 @@ export function Toolbar({
   hiddenCount = 0,
   frozenCols = 0,
   onOpenMergeSplit,
+  onOpenDiff,
   onOpenRescue,
 }: ToolbarProps) {
   const zh = lang === "zh";
@@ -167,6 +169,16 @@ export function Toolbar({
               >
                 {zh ? "合并 / 拆表…" : "Merge / Split…"}
               </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="t-tools-item"
+                onClick={() => {
+                  setToolsOpen(false);
+                  onOpenDiff?.();
+                }}
+              >
+                {zh ? "双表差异比对…" : "Compare tables…"}
               <button
                 type="button"
                 role="menuitem"
