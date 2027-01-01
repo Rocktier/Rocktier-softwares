@@ -179,6 +179,7 @@ export function Toolbar({
                 }}
               >
                 {zh ? "双表差异比对…" : "Compare tables…"}
+              </button>
               <button
                 type="button"
                 role="menuitem"
