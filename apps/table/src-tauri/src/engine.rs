@@ -2130,7 +2130,7 @@ impl ColumnStats {
 struct XlsxLayout {
     header: Vec<String>,
     columns: usize,
-    modes: Vec<ColumnType>,
+    pub modes: Vec<ColumnType>,
     stats: Vec<ColumnStats>,
     rows: u64,
     data_offset: usize,
@@ -2241,7 +2241,7 @@ fn build_xlsx_layout(
     })
 }
 
-fn scan_xlsx_layout(
+pub fn scan_xlsx_layout(
     data: &[u8],
     in_delimiter: u8,
     row_limit: Option<u64>,
@@ -6375,7 +6375,6 @@ mod tests {
             &opts,
             &dir.join("cache"),
             1,
-            None,
             &|| false,
         )
         .unwrap();
@@ -6415,7 +6414,6 @@ mod tests {
             &pos_opts,
             &dir.join("cache"),
             2,
-            None,
             &|| false,
         )
         .unwrap();
