@@ -16,6 +16,7 @@ import type {
   MergeOptions,
   MergeResult,
   NormalizeOptions,
+  NormalizeResult,
   OpenResult,
   ProfileProgress,
   RescueResult,
