@@ -1442,6 +1442,30 @@ body {
   width: min(640px, 100%);
 }
 
+.normalize-dialog {
+  width: min(560px, 100%);
+}
+
+.normalize-option {
+  align-items: flex-start;
+}
+
+.normalize-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.normalize-swatch {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-4);
+}
+
 .rescue-file {
   margin: 0;
   font-family: var(--font-mono);

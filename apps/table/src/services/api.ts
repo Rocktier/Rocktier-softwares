@@ -12,8 +12,10 @@ import type {
   ExportResult,
   IndexProgress,
   LicenseInfo,
+  MarksReport,
   MergeOptions,
   MergeResult,
+  NormalizeOptions,
   OpenResult,
   ProfileProgress,
   RescueResult,
@@ -212,4 +214,13 @@ export function onDragEnter(handler: () => void): Promise<() => void> {
 
 export function onDragLeave(handler: () => void): Promise<() => void> {
   return listen("tauri://drag-leave", () => handler());
+}
+
+/** 探测 xlsx 里的合并区与样式；CSV/TSV 与 .xls 返回 null（没有 OOXML 部件可言）。 */
+export function scanMarks(path: string, sheet: string | null): Promise<MarksReport | null> {
+  return invoke<MarksReport | null>("scan_marks", { path, sheet });
+}
+
+export function normalizeTable(path: string, sheet: string | null, options: NormalizeOptions): Promise<NormalizeResult> {
+  return invoke<NormalizeResult>("normalize_table", { path, sheet, options });
 }

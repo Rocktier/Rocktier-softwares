@@ -303,3 +303,40 @@ export interface DiffExportResult {
   bytes: number;
   detailRows: number;
 }
+
+/* ── T2-2 视觉样式转数据列 ─────────────────────────────────────────── */
+
+/** 开表后探到的 Excel 视觉信息量；全零表示这张表不需要归一化。 */
+export interface MarksReport {
+  sheet: string;
+  mergedRanges: number;
+  mergedCells: number;
+  coloredCells: number;
+  distinctColors: number;
+  /** 出现最多的前三种底色，`#RRGGBB`。 */
+  topColors: string[];
+  strikeCells: number;
+  dirtyCells: number;
+  clean: boolean;
+}
+
+export interface NormalizeOptions {
+  unmerge: boolean;
+  fillColor: boolean;
+  strikethrough: boolean;
+  clean: boolean;
+}
+
+export interface NormalizeResult {
+  /** 归一化后的 CSV 缓存路径，前端按普通文件重开即可。 */
+  path: string;
+  sheet: string;
+  rows: number;
+  dataColumns: number;
+  addedColumns: string[];
+  mergedFilledCells: number;
+  mergesSkipped: number;
+  coloredRows: number;
+  strikeRows: number;
+  cleanedCells: number;
+}

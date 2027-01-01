@@ -23,9 +23,11 @@ import {
   initialColumnWidths,
   isCellSelected,
   isSpreadsheetPath,
+  marksHint,
   matchesFilterValue,
   needsFormulaGuard,
   normalizeSelection,
+  normalizeSummary,
   parsePlainNumber,
   rowMatchesFilters,
   sanitizeGroupFilename,
@@ -333,4 +335,32 @@ test("describeError explains every diff failure mode", () => {
   assert.match(describeError("NO_COMMON_COLUMNS", "en"), /no column names/);
   assert.match(describeError("DIFF_TOO_LARGE", "zh"), /400 万/);
   assert.match(describeError("NO_DIFF", "en"), /run a diff/);
+});
+
+test("marksHint names every kind of mark the sheet carries", () => {
+  const full = { mergedRanges: 12, coloredCells: 3400, strikeCells: 6, dirtyCells: 2 };
+  assert.equal(
+    marksHint(full, true),
+    "12 处合并单元格 · 3,400 个底色格 · 6 个删除线格 · 2 格有隐形字符 只存在于 Excel 格式里，排序和筛选都看不见它们。",
+  );
+  assert.match(marksHint({ ...full, strikeCells: 0, dirtyCells: 0 }, false), /^12 merged block\(s\) · 3,400 filled cell\(s\) exist only/);
+  assert.equal(marksHint({ mergedRanges: 0, coloredCells: 0, strikeCells: 0, dirtyCells: 0 }, true), "这张表的格式里没有额外数据。");
+});
+
+test("normalizeSummary drops zero items and names the added columns", () => {
+  const base = { mergedFilledCells: 0, coloredRows: 0, strikeRows: 0, cleanedCells: 0, mergesSkipped: 0, addedColumns: [] };
+  assert.equal(normalizeSummary(base, true), "表已重新整理");
+  assert.equal(
+    normalizeSummary({ ...base, coloredRows: 3, strikeRows: 1, addedColumns: ["_fill_color", "_strikethrough"] }, false),
+    "3 row(s) given a colour · 1 row(s) struck through · added _fill_color, _strikethrough",
+  );
+  assert.equal(
+    normalizeSummary({ ...base, mergedFilledCells: 42, mergesSkipped: 2, addedColumns: ["_fill_color"] }, true),
+    "42 格已铺满合并值（2 个合并区过大，未处理） · 新增列 _fill_color",
+  );
+});
+
+test("describeError explains an over-styled sheet", () => {
+  assert.match(describeError("MARKS_TOO_MANY", "en"), /no style information left/);
+  assert.match(describeError("MARKS_TOO_MANY", "zh"), /刷了底色/);
 });

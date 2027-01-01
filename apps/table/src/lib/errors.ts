@@ -97,6 +97,8 @@ export function describeError(err: unknown, lang: Lang): string {
       return zh ? "至少需要保留一列可见列。" : "Keep at least one column visible.";
     case "NO_INPUTS":
       return zh ? "请选择至少一个要合并的表格文件或文件夹。" : "Choose at least one table file or folder to merge.";
+    case "MARKS_TOO_MANY":
+      return zh ? "这张表几乎整片都刷了底色，样式里没有可还原的信息。" : "Almost every cell here is filled with colour — no style information left to recover.";
     case "CANCELLED":
       return zh ? "操作已取消。" : "Cancelled.";
     default:

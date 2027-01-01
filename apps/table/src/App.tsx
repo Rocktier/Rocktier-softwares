@@ -16,7 +16,7 @@ import type {
 } from "./types";
 import * as api from "./services/api";
 import { describeError } from "./lib/errors";
-import { computeVisibleColumns, cycleSort, formatBytes, formatCount, isSpreadsheetPath } from "./lib/table-utils";
+import { computeVisibleColumns, cycleSort, formatBytes, formatCount, isSpreadsheetPath, normalizeSummary } from "./lib/table-utils";
 import { EmptyState } from "./components/EmptyState";
 import { StatusBar, Toolbar } from "./components/Toolbar";
 import { FindBar } from "./components/FindBar";
@@ -28,6 +28,7 @@ import { SheetRescueDialog } from "./components/SheetRescueDialog";
 import { FilterPanel, ColumnsPanel } from "./components/ViewPanels";
 import { MergeSplitDialog } from "./components/MergeSplitDialog";
 import { DiffDialog } from "./components/DiffDialog";
+import { NormalizeDialog } from "./components/NormalizeDialog";
 
 type Theme = "dark" | "light";
 
@@ -94,6 +95,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [profileColumn, setProfileColumn] = useState<number | null>(null);
+  const [normalizePath, setNormalizePath] = useState<string | null>(null);
   const [rescuePath, setRescuePath] = useState<string | null>(null);
 
   const sessionRef = useRef<SessionInfo | null>(null);
@@ -168,6 +170,7 @@ export default function App() {
       setFindOpen(false);
       setProfileColumn(null);
       setRescuePath(null);
+      setNormalizePath(null);
       resetViewLocal(res.info.headerRow);
       topRowRef.current = 0;
       if (resetChoices) {
@@ -680,6 +683,10 @@ export default function App() {
             frozenCols={viewTransform.frozenCols}
             onOpenMergeSplit={() => setMergeSplitOpen(true)}
             onOpenDiff={() => setDiffOpen(true)}
+            onOpenNormalize={() => {
+              const path = sessionRef.current?.path;
+              if (path && /\.xlsx$/i.test(path)) setNormalizePath(path);
+            }}
             onOpenRescue={() => {
               const path = sessionRef.current?.path;
               if (path && (isSpreadsheetPath(path) || /\.(csv|tsv|tab|txt)$/i.test(path))) {
@@ -815,6 +822,24 @@ export default function App() {
           session={session}
           onClose={() => setMergeSplitOpen(false)}
           onDone={showToast}
+        />
+      )}
+      {normalizePath && session && (
+        <NormalizeDialog
+          lang={lang}
+          path={normalizePath}
+          sheet={session.activeSheet || null}
+          onClose={() => setNormalizePath(null)}
+          onDone={(res) => {
+            setNormalizePath(null);
+            void api
+              .openFile(res.path)
+              .then((r) => {
+                applyOpen(r, true);
+                showToast(normalizeSummary(res, lang === "zh"));
+              })
+              .catch((e: unknown) => showToast(describeError(e, lang)));
+          }}
         />
       )}
       {rescuePath && (

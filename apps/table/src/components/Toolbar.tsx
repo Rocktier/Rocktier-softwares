@@ -27,6 +27,7 @@ interface ToolbarProps {
   frozenCols?: number;
   onOpenMergeSplit?: () => void;
   onOpenDiff?: () => void;
+  onOpenNormalize?: () => void;
   onOpenRescue?: () => void;
 }
 
@@ -52,6 +53,7 @@ export function Toolbar({
   frozenCols = 0,
   onOpenMergeSplit,
   onOpenDiff,
+  onOpenNormalize,
   onOpenRescue,
 }: ToolbarProps) {
   const zh = lang === "zh";
@@ -179,6 +181,18 @@ export function Toolbar({
                 }}
               >
                 {zh ? "双表差异比对…" : "Compare tables…"}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="t-tools-item"
+                disabled={!/\.xlsx$/i.test(session.path ?? "")}
+                onClick={() => {
+                  setToolsOpen(false);
+                  onOpenNormalize?.();
+                }}
+              >
+                {zh ? "把格式变成数据…" : "Turn formatting into data…"}
               </button>
               <button
                 type="button"

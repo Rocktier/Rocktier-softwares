@@ -437,3 +437,51 @@ export function diffCapsules(counts: DiffCapsuleCounts, zh: boolean): string {
   if (counts.unchanged > 0) parts.push(zh ? `${formatCount(counts.unchanged)} 行一致` : `${formatCount(counts.unchanged)} identical`);
   return parts.join(" · ");
 }
+
+/** T2-2 探测结果里适合说给人听的那几个数（结构上就是 MarksReport 的子集）。 */
+export interface MarksCounts {
+  mergedRanges: number;
+  coloredCells: number;
+  strikeCells: number;
+  dirtyCells: number;
+}
+
+/** 提示条一句话：这张表有多少信息只活在 Excel 格式里，零项省略。 */
+export function marksHint(marks: MarksCounts, zh: boolean): string {
+  const parts: string[] = [];
+  if (marks.mergedRanges > 0) parts.push(`${formatCount(marks.mergedRanges)} ${zh ? "处合并单元格" : "merged block(s)"}`);
+  if (marks.coloredCells > 0) parts.push(`${formatCount(marks.coloredCells)} ${zh ? "个底色格" : "filled cell(s)"}`);
+  if (marks.strikeCells > 0) parts.push(`${formatCount(marks.strikeCells)} ${zh ? "个删除线格" : "struck-through cell(s)"}`);
+  if (marks.dirtyCells > 0) parts.push(`${formatCount(marks.dirtyCells)} ${zh ? "格有隐形字符" : "cell(s) with invisible characters"}`);
+  if (parts.length === 0) return zh ? "这张表的格式里没有额外数据。" : "This sheet's formatting hides no extra data.";
+  return zh
+    ? `${parts.join(" · ")} 只存在于 Excel 格式里，排序和筛选都看不见它们。`
+    : `${parts.join(" · ")} exist only in Excel's formatting — sorting and filtering can't see them.`;
+}
+
+/** 归一化结果里适合说给人听的那几个数（结构上就是 NormalizeResult 的子集）。 */
+export interface NormalizeCounts {
+  mergedFilledCells: number;
+  coloredRows: number;
+  strikeRows: number;
+  cleanedCells: number;
+  mergesSkipped: number;
+  addedColumns: string[];
+}
+
+/** 归一化完成的一句话，零项省略，末尾补上新增的列名。 */
+export function normalizeSummary(result: NormalizeCounts, zh: boolean): string {
+  const parts: string[] = [];
+  if (result.mergedFilledCells > 0) parts.push(`${formatCount(result.mergedFilledCells)} ${zh ? "格已铺满合并值" : "cell(s) filled from merges"}`);
+  if (result.coloredRows > 0) parts.push(`${formatCount(result.coloredRows)} ${zh ? "行标了底色" : "row(s) given a colour"}`);
+  if (result.strikeRows > 0) parts.push(`${formatCount(result.strikeRows)} ${zh ? "行有删除线" : "row(s) struck through"}`);
+  if (result.cleanedCells > 0) parts.push(`${formatCount(result.cleanedCells)} ${zh ? "格清掉隐形字符" : "cell(s) cleaned of invisible characters"}`);
+  const head = parts.length === 0 ? (zh ? "表已重新整理" : "The sheet was rebuilt") : parts.join(" · ");
+  const skipped = result.mergesSkipped > 0
+    ? zh ? `（${formatCount(result.mergesSkipped)} 个合并区过大，未处理）` : ` (${formatCount(result.mergesSkipped)} oversized merge(s) left alone)`
+    : "";
+  const columns = result.addedColumns.length > 0
+    ? zh ? ` · 新增列 ${result.addedColumns.join("、")}` : ` · added ${result.addedColumns.join(", ")}`
+    : "";
+  return `${head}${skipped}${columns}`;
+}

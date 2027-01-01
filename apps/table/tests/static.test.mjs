@@ -537,3 +537,47 @@ test("T2-1 keyed cross-format diff stays wired end to end", async () => {
   assert.doesNotMatch(diffCss, /border-radius:\s*(?!calc\(var\()\s*\d/);
   assert.doesNotMatch(diffCss, /font-size:\s*(?:9|10|11)px/);
 });
+
+test("T2-2 style normalization is wired end to end", async () => {
+  const rust = await read("src-tauri/src/normalize.rs");
+  assert.match(rust, /pub const FILL_COLUMN: &str = "_fill_color";/, "the fill column keeps its documented name");
+  assert.match(rust, /pub const STRIKE_COLUMN: &str = "_strikethrough";/);
+  assert.match(rust, /Reader::from_reader\(BufReader::new\(entry\)\)/, "the worksheet part must stream, never buffer");
+  assert.doesNotMatch(rust, /read_part\(zip, part\)/, "read_marks may not slurp the whole sheet xml");
+  assert.match(rust, /const MAX_MARK_CELLS/, "an over-styled sheet is refused, not rebuilt");
+  assert.match(rust, /const MAX_MERGE_AREA/, "oversized merges are skipped instead of fabricated");
+  assert.match(rust, /"NOT_XLSX"/);
+
+  const lib = await read("src-tauri/src/lib.rs");
+  assert.match(lib, /pub mod normalize;/);
+  assert.match(lib, /scan_marks,\n\s*normalize_table,/, "both commands are registered");
+
+  const api = await read("src/services/api.ts");
+  assert.match(api, /invoke<MarksReport \| null>\("scan_marks", \{ path, sheet \}\)/);
+  assert.match(api, /invoke<NormalizeResult>\("normalize_table", \{ path, sheet, options \}\)/);
+
+  const errors = await read("src/lib/errors.ts");
+  assert.match(errors, /case "MARKS_TOO_MANY"/);
+
+  const dialog = await read("src/components/NormalizeDialog.tsx");
+  assert.doesNotMatch(dialog, /<select\b/, "normalize dialog uses no native select");
+  assert.match(dialog, /\.scanMarks\(path, sheet\)/, "detection runs when the dialog opens");
+  assert.match(dialog, /normalizeTable\(path, sheet, opts\)/);
+  assert.match(dialog, /原文件只读不改/, "the source-file guarantee is stated to the user");
+  assert.match(dialog, /busy \|\| checking \|\| !found \|\| allOff/, "nothing to do means no button");
+
+  const app = await read("src/App.tsx");
+  assert.match(app, /<NormalizeDialog/);
+  assert.match(app, /setNormalizePath\(null\)/, "opening another file closes the dialog");
+  assert.match(app, /normalizeSummary\(res, lang === "zh"\)/);
+
+  const toolbar = await read("src/components/Toolbar.tsx");
+  assert.match(toolbar, /onOpenNormalize\?\.\(\)/);
+  assert.match(toolbar, /xlsx\$/, "only .xlsx offers the conversion");
+
+  const css = await read("src/styles.css");
+  const at = css.indexOf(".normalize-swatch {");
+  const swatch = css.slice(at, at + 200);
+  assert.match(swatch, /var\(--border\)/);
+  assert.match(swatch, /var\(--radius-4\)/);
+});
