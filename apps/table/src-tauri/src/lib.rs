@@ -192,6 +192,14 @@ struct ViewCache {
     ids: Option<Vec<u64>>,
 }
 
+/// 工作簿打开结果：Source + 种子索引 + 工作表清单 + 活动表 + 会话期列模式缓存。
+type WorkbookOpen = (
+    engine::Source,
+    engine::Seed,
+    Vec<String>,
+    String,
+    Option<Vec<engine::ColumnType>>,
+);
 struct Session {
     job: u64,
     origin: Option<PathBuf>,
@@ -574,7 +582,7 @@ fn prepare_workbook(
     cache_dir: &Path,
     job: u64,
     limit: Option<u64>,
-) -> Result<(engine::Source, engine::Seed, Vec<String>, String, Option<Vec<engine::ColumnType>>), String> {
+) -> Result<WorkbookOpen, String> {
     let csv_path = cache_dir.join(format!("job-{job}.sheet.csv"));
     let (sheets, active) = engine::convert_sheet_to_csv(path, sheet, &csv_path)?;
     let source = engine::source_from_temp_file(&csv_path, Some(b',')).inspect_err(|_| {
@@ -613,7 +621,7 @@ async fn open_file(
     let source_path = p.clone();
     let workbook = is_workbook_path(&p);
     let (source, seed, sheets, active, layout_modes) = tauri::async_runtime::spawn_blocking(
-        move || -> Result<(engine::Source, engine::Seed, Vec<String>, String, Option<Vec<engine::ColumnType>>), String> {
+        move || -> Result<WorkbookOpen, String> {
             let limit = if full_access() { None } else { Some(engine::FREE_ROW_LIMIT) };
             if workbook {
                 prepare_workbook(&source_path, None, 0, &cache_dir, job, limit)
@@ -711,7 +719,7 @@ async fn reopen_session(
         let p = path.clone();
         let workbook = is_workbook_path(&p);
         let (source, seed, sheets, active, layout_modes) = tauri::async_runtime::spawn_blocking(
-            move || -> Result<(engine::Source, engine::Seed, Vec<String>, String, Option<Vec<engine::ColumnType>>), String> {
+            move || -> Result<WorkbookOpen, String> {
                 let limit = if full_access() { None } else { Some(engine::FREE_ROW_LIMIT) };
                 if workbook {
                     let sheet = if active_old.is_empty() { None } else { Some(active_old.as_str()) };
@@ -804,7 +812,7 @@ async fn switch_sheet(
     let source_path = origin.clone();
     let requested = name.clone();
     let (source, seed, sheets, active, layout_modes) = tauri::async_runtime::spawn_blocking(
-        move || -> Result<(engine::Source, engine::Seed, Vec<String>, String, Option<Vec<engine::ColumnType>>), String> {
+        move || -> Result<WorkbookOpen, String> {
             let limit = if full_access() { None } else { Some(engine::FREE_ROW_LIMIT) };
             prepare_workbook(&source_path, Some(requested.as_str()), 0, &cache_dir, job, limit)
         },
@@ -850,7 +858,7 @@ async fn set_header_row(
         let workbook = is_workbook_path(&p);
         let active_for = active_old.clone();
         let (source, seed, sheets, active, layout_modes) = tauri::async_runtime::spawn_blocking(
-            move || -> Result<(engine::Source, engine::Seed, Vec<String>, String, Option<Vec<engine::ColumnType>>), String> {
+            move || -> Result<WorkbookOpen, String> {
                 let limit = if full_access() { None } else { Some(engine::FREE_ROW_LIMIT) };
                 if workbook {
                     let sheet = if active_for.is_empty() { None } else { Some(active_for.as_str()) };
