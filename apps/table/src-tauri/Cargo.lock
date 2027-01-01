@@ -2881,6 +2881,7 @@ dependencies = [
  "ed25519-dalek",
  "encoding_rs",
  "memmap2",
+ "quick-xml",
  "rocktier-core",
  "rocktier-storekit",
  "rust_xlsxwriter",
@@ -2894,6 +2895,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-window-state",
  "url",
+ "zip",
 ]
 
 [[package]]
