@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs::{self, File};
-use std::io::{BufWriter, Read, Write};
+use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::Path;
 
 use calamine::{Data, Reader as WorkbookReader};
@@ -378,38 +378,41 @@ fn read_marks(
     part: &str,
     styles: &[(Option<String>, bool)],
 ) -> Result<SheetMarks, String> {
-    let xml = read_part(zip, part).ok_or("NO_WORKSHEET")?;
-    let Ok(text) = std::str::from_utf8(&xml) else {
-        return Err("MALFORMED: worksheet".to_string());
+    // 工作表部件解出来能比整个进程的驻留内存还大，套着 BufReader 一个事件一个事件地过，
+    // 绝不落一整份 xml 到内存——大表本来就是这功能的主场。
+    let Ok(entry) = zip.by_name(part) else {
+        return Err("NO_WORKSHEET".to_string());
     };
     let mut marks = SheetMarks::empty();
-    let mut reader = Reader::from_str(text);
+    let mut reader = Reader::from_reader(BufReader::new(entry));
+    let mut buf = Vec::new();
     loop {
         // 读到解析不动就收尾，不整单拒绝：值域已经由 calamine 取全，
         // 样式列缺几格只是信息少一点，比让用户拿不到这张表好。
-        let node = match reader.read_event() {
+        let node = match reader.read_event_into(&mut buf) {
             Ok(Event::Start(node)) | Ok(Event::Empty(node)) => node,
             Ok(Event::Eof) => break,
             Err(_) => break,
-            _ => continue,
+            _ => {
+                buf.clear();
+                continue;
+            }
         };
         match tag_local(node.name().as_ref()) {
             "c" => {
-                let Some(cell) = attr_text(&node, "r").as_deref().and_then(split_cell_ref) else {
-                    continue;
-                };
-                let style = attr_text(&node, "s").and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
-                let Some((color, struck)) = styles.get(style).cloned() else {
-                    continue;
-                };
-                if struck {
-                    marks.struck.insert(cell);
-                }
-                if let Some(color) = color {
-                    if marks.colors.len() >= MAX_MARK_CELLS {
-                        return Err("MARKS_TOO_MANY".to_string());
+                if let Some(cell) = attr_text(&node, "r").as_deref().and_then(split_cell_ref) {
+                    let style = attr_text(&node, "s").and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
+                    if let Some((color, struck)) = styles.get(style).cloned() {
+                        if struck {
+                            marks.struck.insert(cell);
+                        }
+                        if let Some(color) = color {
+                            if marks.colors.len() >= MAX_MARK_CELLS {
+                                return Err("MARKS_TOO_MANY".to_string());
+                            }
+                            marks.colors.insert(cell, color);
+                        }
                     }
-                    marks.colors.insert(cell, color);
                 }
             }
             "mergeCell" => {
@@ -421,6 +424,7 @@ fn read_marks(
             }
             _ => {}
         }
+        buf.clear();
     }
     Ok(marks)
 }
