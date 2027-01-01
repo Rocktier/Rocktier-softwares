@@ -11,6 +11,9 @@ import { t } from "./i18n.js";
 
 // 产品页：购买与试用说明的唯一入口（与应用内 menuActions.website 同源）。
 const BUY_URL = "https://rocktier.com/pic2webp";
+// 全家桶页：单品页之外的第二个入口，只在直发轨渲染（商店轨不得引导站外购买）。
+const BUNDLE_URL =
+  "https://rocktier.com/pricing?utm_source=in-app&utm_medium=license-dialog&utm_campaign=family-bundle";
 
 // 最近一次 license_status 的结果（LicenseInfo，见 lib.rs）。
 let info = null;
@@ -158,6 +161,15 @@ function buy() {
     openUrl(BUY_URL).catch(() => {});
   } else {
     window.open(BUY_URL, "_blank", "noopener");
+  }
+}
+
+// 全家桶入口：与 buy 同一条 opener 路径，只是换到打包页。
+function openBundle() {
+  if (isTauri()) {
+    openUrl(BUNDLE_URL).catch(() => {});
+  } else {
+    window.open(BUNDLE_URL, "_blank", "noopener");
   }
 }
 
@@ -341,6 +353,9 @@ function renderDialog() {
     });
     footer.appendChild(makeButton("btn-secondary", t("license.close"), closeLicenseDialog));
     footer.appendChild(makeButton("btn-secondary", t("license.buy"), buy));
+    /* 走到这里已经是直发轨：licensed / isMas / isStore 三个分支都在上面分叉出去，
+       微软与 MAS 审核要的「无站外购买入口」由分支结构本身保证。 */
+    footer.appendChild(makeButton("btn-secondary", t("license.bundleNote"), openBundle));
     footer.appendChild(activateBtn);
     // 打开即聚焦输入框
     setTimeout(() => input.focus(), 0);

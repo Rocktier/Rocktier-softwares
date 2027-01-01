@@ -4,7 +4,7 @@ import { lookup, type Lang } from "../i18n";
 // 文案用 Compressor 的行内双语 t(zh, en) 模式，不引入 i18n 字典）。
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { activate, BUY_URL, masPurchase, masRestore, type LicenseInfo } from "../services/license";
+import { activate, BUY_URL, BUNDLE_URL, masPurchase, masRestore, type LicenseInfo } from "../services/license";
 import {
   classifyActivateError,
   licenseFlags,
@@ -50,13 +50,17 @@ interface LicenseDialogProps {
   revoked?: boolean;
 }
 
-/** 打开产品页：桌面端走 Rust 白名单入口，浏览器 dev 直接开新窗口。 */
-function buy() {
+/** 打开外链：桌面端走 Rust 白名单入口，浏览器 dev 直接开新窗口。 */
+function openExternal(url: string) {
   if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
-    invoke("open_url", { url: BUY_URL }).catch(() => {});
+    invoke("open_url", { url }).catch(() => {});
   } else {
-    window.open(BUY_URL, "_blank", "noopener");
+    window.open(url, "_blank", "noopener");
   }
+}
+
+function buy() {
+  openExternal(BUY_URL);
 }
 
 /**
@@ -227,6 +231,15 @@ export function LicenseDialog({ info, lang, onRefresh, onClose, revoked = false 
               </p>
             </>
           )}
+
+          {/* 与页脚 Buy 按钮同条件 —— 商店轨（isStore / isMas）不出现任何站外购买入口。 */}
+          {!licensed && !isStore && !isMas ? (
+            <p className="note">
+              <button type="button" className="secondary" onClick={() => openExternal(BUNDLE_URL)}>
+                {t("一次 $29.99，永久拥有全部 9 款 Rocktier 工具。", "Own all 9 Rocktier tools forever for $29.99 (one-time)")}
+              </button>
+            </p>
+          ) : null}
         </div>
         <div className="license-footer">
           <button type="button" onClick={onClose}>

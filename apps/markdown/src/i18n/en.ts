@@ -185,6 +185,7 @@ export const en = {
       activate: 'Activate',
       activating: 'Activating…',
       buy: 'Buy — $6.99',
+      bundleNote: 'Own all 9 Rocktier tools forever for $29.99 (one-time)',
       close: 'Close',
       invalid: 'That code was not accepted. Check it for a typo — the code is not case-sensitive.',
       wrongProduct: 'That code belongs to a different Rocktier app. Each app has its own code — or the family bundle, which unlocks all of them.',

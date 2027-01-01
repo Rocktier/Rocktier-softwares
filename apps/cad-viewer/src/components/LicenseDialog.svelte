@@ -2,7 +2,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import { app } from "../lib/state.svelte";
   import { t } from "../lib/i18n.svelte";
-  import { activate, BUY_URL, masPurchase, masRestore, refreshLicense, type LicenseInfo } from "../lib/license";
+  import { activate, BUNDLE_URL, BUY_URL, masPurchase, masRestore, refreshLicense, type LicenseInfo } from "../lib/license";
   import { classifyActivateError, licenseState, type ActivateErrorCode } from "../family-core";
 
   /** 行内双语（本产品惯例：zh / en 同行成对，见 EmptyState 与 family-check 的 NA 备注）。 */
@@ -69,6 +69,15 @@
       invoke("open_url", { url: BUY_URL }).catch(() => {});
     } else {
       window.open(BUY_URL, "_blank", "noopener");
+    }
+  }
+
+  /** 全家桶入口：与 buy 同一条 open_url 路径，只是换到打包页。 */
+  function openBundle() {
+    if ("__TAURI_INTERNALS__" in window) {
+      invoke("open_url", { url: BUNDLE_URL }).catch(() => {});
+    } else {
+      window.open(BUNDLE_URL, "_blank", "noopener");
     }
   }
 
@@ -214,6 +223,11 @@
           <button class="btn ghosty" onclick={buy}>{L("购买 — $14.99", "Buy — $14.99")}</button>
           <button class="btn" disabled={busy || !code.trim()} onclick={() => void submit()}>
             {busy ? L("正在激活…", "Activating…") : L("激活", "Activate")}
+          </button>
+          <!-- 走到 {:else} 已经是直发轨：licensed / mas / store 三个分支在上面各自分叉，
+               商店包不会出现任何站外购买入口（微软政策 10.8.2、MAS 2.1(b)）。 -->
+          <button class="panel-link" onclick={openBundle}>
+            {L("一次 $29.99，永久拥有全部 9 款 Rocktier 工具。", "Own all 9 Rocktier tools forever for $29.99 (one-time)")}
           </button>
         </div>
       {/if}

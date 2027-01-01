@@ -11,6 +11,9 @@ import { app } from "./state.svelte";
 
 /** 产品页：购买与试用说明的唯一入口，官方站点上的文案以此为准。 */
 export const BUY_URL = "https://rocktier.com/cad-viewer";
+/** 全家桶页：单品页之外的第二个入口，只在直发轨的许可弹窗里出现（商店轨不得引导站外购买）。 */
+export const BUNDLE_URL =
+  "https://rocktier.com/pricing?utm_source=in-app&utm_medium=license-dialog&utm_campaign=family-bundle";
 
 // 见文件顶部：类型已移入家族共享层。
 export type { LicenseInfo };

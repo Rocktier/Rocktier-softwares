@@ -23,6 +23,9 @@ import type {
 
 export const BUY_URL = "https://rocktier.com/table";
 export const SUPPORT_URL = "https://rocktier.com/support";
+/** 全家桶页：只在直发轨的许可对话框里出现，商店轨不得引导站外购买。 */
+export const BUNDLE_URL =
+  "https://rocktier.com/pricing?utm_source=in-app&utm_medium=license-dialog&utm_campaign=family-bundle";
 
 export function openFile(path: string): Promise<OpenResult> {
   return invoke<OpenResult>("open_file", { path });

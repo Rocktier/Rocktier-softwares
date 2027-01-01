@@ -170,6 +170,19 @@ export function LicenseDialog({ lang, info, onClose, onLicense }: LicenseDialogP
 
         {error && <p className="license-error" role="alert">{error}</p>}
 
+        {/* 与上方「前往购买」同条件：商店轨（isStore / isMas）不得出现站外购买入口。 */}
+        {!flags.licensed && !flags.isStore && !flags.isMas && (
+          <button
+            type="button"
+            className="link-btn"
+            onClick={() => void api.openUrl(api.BUNDLE_URL).catch(() => {})}
+          >
+            {zh
+              ? "一次 $29.99，永久拥有全部 9 款 Rocktier 工具。"
+              : "Own all 9 Rocktier tools forever for $29.99 (one-time)"}
+          </button>
+        )}
+
         <div className="modal-foot">
           <button type="button" className="link-btn" onClick={() => void api.openUrl(api.BUY_URL).catch(() => {})}>
             {zh ? "官网" : "Website"}

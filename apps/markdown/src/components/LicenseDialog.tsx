@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { t, useUiLang } from "../i18n";
-import { activate, BUY_URL, masPurchase, masRestore, type LicenseInfo } from "../services/license";
+import { activate, BUNDLE_URL, BUY_URL, masPurchase, masRestore, type LicenseInfo } from "../services/license";
 import {
   ACTIVATE_ERROR_KEYS,
   LICENSE_STATE_KEYS,
@@ -27,6 +27,15 @@ function buy() {
     invoke("open_url", { url: BUY_URL }).catch(() => {});
   } else {
     window.open(BUY_URL, "_blank", "noopener");
+  }
+}
+
+/** 全家桶页：与 buy 同一出口（Rust 白名单 / 浏览器新窗口），同样只在直发渠道挂出来。 */
+function buyBundle() {
+  if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+    invoke("open_url", { url: BUNDLE_URL }).catch(() => {});
+  } else {
+    window.open(BUNDLE_URL, "_blank", "noopener");
   }
 }
 
@@ -174,6 +183,17 @@ export function LicenseDialog({ info, onRefresh, onClose, revoked = false }: Lic
               </p>
             </>
           )}
+          {/* 全家桶一行：与底部 Buy 按钮共用同一个直发渠道条件 —— 商店 / MAS 构建
+              不许出现站外购买入口，这里必须一起判掉。 */}
+          {!licensed && !isStore && !isMas ? (
+            <p>
+              <small>
+                <button type="button" onClick={buyBundle}>
+                  {t("license.bundleNote")}
+                </button>
+              </small>
+            </p>
+          ) : null}
         </div>
         <div className="license-footer">
           <button type="button" onClick={onClose}>

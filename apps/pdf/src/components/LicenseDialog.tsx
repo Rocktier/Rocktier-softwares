@@ -22,6 +22,10 @@ interface LicenseDialogProps {
 /** 产品页：购买与试用说明的唯一入口，官方站点上的文案以此为准。 */
 const BUY_URL = 'https://rocktier.com/pdf-squeeze';
 
+/** 全家桶页：仅直发轨出现（商店渠道不得引导站外购买），条件见下方渲染处。 */
+const BUNDLE_URL =
+  'https://rocktier.com/pricing?utm_source=in-app&utm_medium=license-dialog&utm_campaign=family-bundle';
+
 /**
  * 许可与激活。
  *
@@ -174,6 +178,15 @@ export function LicenseDialog({ info, onRefresh, onClose, revoked = false }: Lic
           </p>
         </>
       )}
+
+      {/* 与页脚 Buy 按钮同条件 —— 商店轨（isStore / isMas）一律不出现站外购买入口。 */}
+      {!licensed && !isStore && !isMas ? (
+        <p className="muted">
+          <button type="button" className="btn btn-quiet" onClick={() => void openUrl(BUNDLE_URL)}>
+            {t('license.bundleNote')}
+          </button>
+        </p>
+      ) : null}
     </Modal>
   );
 }

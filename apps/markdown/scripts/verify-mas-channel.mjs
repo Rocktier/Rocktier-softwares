@@ -192,7 +192,7 @@ const CASES = [
   { id: "mas-product", file: "src-tauri/src/license.rs", from: "MAS_TRIAL_DAYS: i64 = 3", to: "MAS_TRIAL_DAYS: i64 = 7" },
   { id: "mas-commands", file: "src-tauri/src/lib.rs", from: "mas_restore,", to: "" },
   { id: "license-chip", file: "src/components/StatusBar.tsx", from: 'license.channel === "direct" || license.channel === "mas"', to: 'license.channel === "direct"' },
-  { id: "mas-dialog", file: "src/components/LicenseDialog.tsx", from: "import { activate, BUY_URL, masPurchase, masRestore, type LicenseInfo }", to: "import { activate, BUY_URL, type LicenseInfo }" },
+  { id: "mas-dialog", file: "src/components/LicenseDialog.tsx", from: "import { activate, BUNDLE_URL, BUY_URL, masPurchase, masRestore, type LicenseInfo }", to: "import { activate, BUNDLE_URL, BUY_URL, type LicenseInfo }" },
   { id: "export-compliance", file: "src-tauri/Info.plist", from: "ITSAppUsesNonExemptEncryption", to: "ITSAppUsesExemptEncryption" },
 ];
 

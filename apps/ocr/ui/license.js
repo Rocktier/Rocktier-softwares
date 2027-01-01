@@ -9,6 +9,9 @@
 
 // 产品页：购买与试用说明的唯一入口（与 menu.rs 的 open_url 白名单同源前缀）。
 const LICENSE_BUY_URL = "https://rocktier.com/ocr";
+// 全家桶页：单品页之外的第二个入口，只在直发轨渲染（商店轨不得引导站外购买）。
+const LICENSE_BUNDLE_URL =
+  "https://rocktier.com/pricing?utm_source=in-app&utm_medium=license-dialog&utm_campaign=family-bundle";
 
 // 最近一次 license_status 的结果（LicenseInfo，见 main.rs）。
 let licenseInfo = null;
@@ -137,6 +140,15 @@ function buyLicense() {
     window.__TAURI__.core.invoke("open_url", { url: LICENSE_BUY_URL }).catch(() => {});
   } else {
     window.open(LICENSE_BUY_URL, "_blank", "noopener");
+  }
+}
+
+// 全家桶入口：与 buyLicense 同一条 open_url 路径，只是换到打包页。
+function buyBundle() {
+  if (window.__TAURI__) {
+    window.__TAURI__.core.invoke("open_url", { url: LICENSE_BUNDLE_URL }).catch(() => {});
+  } else {
+    window.open(LICENSE_BUNDLE_URL, "_blank", "noopener");
   }
 }
 
@@ -308,6 +320,9 @@ function renderLicenseDialog() {
     });
     footer.appendChild(makeLicenseButton("", L.close, closeLicenseDialog));
     footer.appendChild(makeLicenseButton("", L.buy, buyLicense));
+    /* 这个分支就是直发轨：licensed / isMas / isStore 在上面已经各自分叉，
+       商店与 MAS 包里根本走不到这一行（微软政策 10.8.2、MAS 2.1(b)）。 */
+    footer.appendChild(makeLicenseButton("", L.bundleNote, buyBundle));
     footer.appendChild(activateBtn);
     // 打开即聚焦输入框
     setTimeout(() => input.focus(), 0);
