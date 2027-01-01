@@ -310,7 +310,8 @@ fn load_styles(zip: &mut zip::ZipArchive<File>) -> Vec<(Option<String>, bool)> {
             Err(_) => return Vec::new(),
             _ => continue,
         };
-        let tag = tag_local(node.name().as_ref());
+        let name = node.name();
+        let tag = tag_local(name.as_ref());
         match section {
             StyleSection::Fonts => match tag {
                 "font" => {
@@ -439,7 +440,7 @@ fn pick_sheet(sheets: &[String], wanted: Option<&str>) -> Result<(String, usize)
             .iter()
             .position(|s| s == name)
             .map(|index| (name.to_string(), index))
-            .ok_or("NO_SHEET"),
+            .ok_or_else(|| "NO_SHEET".to_string()),
         None => Ok((sheets[0].clone(), 0)),
     }
 }
@@ -493,7 +494,7 @@ pub fn scan(path: &Path, sheet: Option<&str>) -> Result<MarksReport, String> {
     let mut dirty_cells = 0u64;
     for r in 0..height as u32 {
         for c in 0..width as u32 {
-            if let Some(Data::String(text)) = range.get((r, c)) {
+            if let Some(Data::String(text)) = range.get((r as usize, c as usize)) {
                 if text_needs_clean(text) {
                     dirty_cells += 1;
                 }
@@ -588,7 +589,7 @@ pub fn apply(path: &Path, sheet: Option<&str>, dest: &Path, opts: &NormalizeOpti
     for r in 0..height as u32 {
         let absolute_row = start_row + r;
         let mut row: Vec<String> = (0..width as u32)
-            .map(|c| match range.get((r, c)) {
+            .map(|c| match range.get((r as usize, c as usize)) {
                 Some(value) => engine::calamine_cell_text(value),
                 None => String::new(),
             })
