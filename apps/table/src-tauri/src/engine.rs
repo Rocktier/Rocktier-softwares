@@ -1881,7 +1881,7 @@ fn write_csv_field<W: Write>(w: &mut W, raw: &str, delim: u8, formula_guard: boo
     w.write_all(b"\"")
 }
 
-fn write_csv_row<W: Write>(
+pub(crate) fn write_csv_row<W: Write>(
     w: &mut W,
     fields: &[String],
     delim: u8,
@@ -3628,7 +3628,7 @@ pub fn build_seed_from_row(
     })
 }
 
-fn calamine_cell_text(value: &Data) -> String {
+pub(crate) fn calamine_cell_text(value: &Data) -> String {
     match value {
         Data::Empty => String::new(),
         Data::String(text) => text.clone(),

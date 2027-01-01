@@ -13,6 +13,7 @@ use tauri_plugin_opener::OpenerExt;
 
 pub mod engine;
 pub mod license;
+pub mod normalize;
 pub use rocktier_core::trial;
 
 /// 与 `tauri.conf.json` 的 `identifier` 逐字一致；试用副存储按它分命名空间。
@@ -1513,6 +1514,44 @@ async fn export_diff_audit(
         .map_err(|e| e.to_string())?
 }
 
+/* ── T2-2 视觉样式转数据列 ─────────────────────────────────────────── */
+
+/// 开表后探一眼 Excel 样式里藏了多少信息。CSV/TSV 与 `.xls` 没有 OOXML 部件，返回 `null` 让前端闭嘴。
+#[tauri::command]
+async fn scan_marks(path: String, sheet: Option<String>) -> Result<Option<normalize::MarksReport>, String> {
+    let src = PathBuf::from(&path);
+    let result = tauri::async_runtime::spawn_blocking(move || normalize::scan(&src, sheet.as_deref()))
+        .await
+        .map_err(|e| e.to_string())?;
+    match result {
+        Ok(report) => Ok(Some(report)),
+        Err(err) if matches!(err.as_str(), "NOT_XLSX" | "NO_WORKSHEET" | "NO_SHEET") => Ok(None),
+        Err(err) => {
+            rocktier_core::diagnostics::record_error("TABLE_MARKS_SCAN_FAILED", "marks scan failed");
+            Err(err)
+        }
+    }
+}
+
+/// 把合并区铺满、底色与删除线变成列、隐形字符清掉，写成一份 CSV 缓存；前端按普通文件重开即可。
+#[tauri::command]
+async fn normalize_table(
+    state: tauri::State<'_, AppState>,
+    path: String,
+    sheet: Option<String>,
+    options: normalize::NormalizeOptions,
+) -> Result<normalize::NormalizeResult, String> {
+    let src = PathBuf::from(&path);
+    let job = state.next_job.fetch_add(1, Ordering::SeqCst) + 1;
+    let dest = state.cache_dir.join(format!("normalize-{job}.csv"));
+    tauri::async_runtime::spawn_blocking(move || normalize::apply(&src, sheet.as_deref(), &dest, &options))
+        .await
+        .map_err(|e| e.to_string())?
+        .inspect_err(|_| {
+            rocktier_core::diagnostics::record_error("TABLE_NORMALIZE_FAILED", "style normalization failed")
+        })
+}
+
 #[tauri::command]
 fn open_output_folder(app: tauri::AppHandle, path: String) -> Result<(), String> {
     app.opener()
@@ -1859,6 +1898,8 @@ pub fn run() {
             suggest_diff_keys,
             cancel_diff,
             export_diff_audit,
+            scan_marks,
+            normalize_table,
             open_output_folder,
         ]);
 
