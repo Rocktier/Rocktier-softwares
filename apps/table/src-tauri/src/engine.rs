@@ -2610,6 +2610,10 @@ fn verify_xlsx_volume(path: &Path, expect: &VolumeExpectation) -> Result<(), Str
 /// 将源表导出为 `.xlsx`：`constant_memory` 流式写出，受保护列写字符串 + `@` 文本格式，
 /// 超 1,048,575 数据行按 `name-partN.xlsx` 分卷；每卷写临时文件并用 calamine 回读校验，
 /// 全部通过后原子 rename，任一步失败清理临时/已落盘产物。
+///
+/// `modes`：调用方已算好的列模式（如父会话 `scan_xlsx_layout` 的 `XlsxLayout.modes`）。
+/// 拆表/导出等按子集重新统计的场景必须传它——否则列模式退回"本文件自算"，
+/// 原表整列锁文本的值会在单行分表里退回数值（`1234.50` 显示成 `1234.5`）。
 pub fn export_xlsx(
     data: &[u8],
     in_delimiter: u8,
@@ -2617,8 +2621,21 @@ pub fn export_xlsx(
     include_header: bool,
     row_limit: Option<u64>,
     overrides: &[ColumnOverride],
+    modes: Option<&[ColumnType]>,
 ) -> Result<ExportResult, String> {
-    let layout = scan_xlsx_layout(data, in_delimiter, row_limit, None, overrides)?;
+    let mut layout = scan_xlsx_layout(data, in_delimiter, row_limit, None, overrides)?;
+    let inherited_modes: Option<Vec<ColumnType>> =
+        modes.map(|parent| parent.iter().copied().take(layout.columns).collect());
+    if let Some(inherited) = &inherited_modes {
+        layout.modes = inherited
+            .iter()
+            .enumerate()
+            .map(|(col, mode)| match override_kind(overrides, col) {
+                ColumnType::Auto => *mode,
+                other => other,
+            })
+            .collect();
+    }
     let volumes = if layout.rows == 0 {
         1
     } else {
@@ -4024,7 +4041,7 @@ pub fn merge_tables(
                     export_csv(source.data(), b',', dest, delim, true, None, true)?
                 }
                 TableOutFormat::Xlsx => {
-                    export_xlsx(source.data(), b',', dest, true, None, &[])?
+                    export_xlsx(source.data(), b',', dest, true, None, &[], None)?
                 }
             }
         };
@@ -4202,6 +4219,7 @@ pub fn split_table_by_column(
     opts: &SplitOptions,
     cache_dir: &Path,
     job: u64,
+    parent_modes: Option<&[ColumnType]>,
     is_cancelled: &dyn Fn() -> bool,
 ) -> Result<SplitResult, String> {
     if data.is_empty() {
@@ -4382,7 +4400,7 @@ pub fn split_table_by_column(
                         cache_dir,
                         job.saturating_add(i as u64 + 1),
                     )?;
-                    export_xlsx(source.data(), b',', path, true, None, &[])
+                    export_xlsx(source.data(), b',', path, true, None, &[], parent_modes)
                 })();
                 match outcome {
                     Ok(res) => {
@@ -5740,7 +5758,7 @@ mod tests {
         assert!(!plan.columns[0].precision_risk);
 
         let dest = dir.join("out.xlsx");
-        let res = export_xlsx(src, b',', &dest, true, None, &[]).unwrap();
+        let res = export_xlsx(src, b',', &dest, true, None, &[], None).unwrap();
         assert_eq!(res.rows, 2);
         assert_eq!(res.files, vec![dest.to_string_lossy().into_owned()]);
         let range = read_sheet(&dest);
@@ -5768,7 +5786,7 @@ mod tests {
         assert_eq!(plan.columns[3].kind, "text");
         assert_eq!(plan.columns[4].kind, "date");
         let over_dest = dir.join("override.xlsx");
-        let res = export_xlsx(src, b',', &over_dest, true, None, &overrides).unwrap();
+        let res = export_xlsx(src, b',', &over_dest, true, None, &overrides, None).unwrap();
         assert_eq!(res.rows, 2);
         let range = read_sheet(&over_dest);
         let cell = |row: usize, col: usize| range.get((row, col)).cloned().unwrap_or(Data::Empty);
@@ -5804,7 +5822,7 @@ mod tests {
         )
         .as_bytes();
         let dest = dir.join("dirty.xlsx");
-        let res = export_xlsx(src, b',', &dest, true, None, &[]).unwrap();
+        let res = export_xlsx(src, b',', &dest, true, None, &[], None).unwrap();
         assert_eq!(res.rows, 4);
         let range = read_sheet(&dest);
         let cell = |row: usize, col: usize| range.get((row, col)).cloned().unwrap_or(Data::Empty);
@@ -5843,13 +5861,13 @@ mod tests {
         let dir = temp_dir("xlsx-stream");
         let bytes = sample_csv(2_000);
         let dest = dir.join("sample.xlsx");
-        let res = export_xlsx(&bytes, b',', &dest, true, None, &[]).unwrap();
+        let res = export_xlsx(&bytes, b',', &dest, true, None, &[], None).unwrap();
         assert_eq!(res.rows, 2_000);
         let range = read_sheet(&dest);
         assert_eq!(range.get((0, 0)).cloned(), Some(Data::String("Order ID".to_string())));
 
         let limited = dir.join("limited.xlsx");
-        let res = export_xlsx(&bytes, b',', &limited, false, Some(100), &[]).unwrap();
+        let res = export_xlsx(&bytes, b',', &limited, false, Some(100), &[], None).unwrap();
         assert_eq!(res.rows, 100);
         let range = read_sheet(&limited);
         assert_eq!(range.get_size().0, 100);
@@ -5879,7 +5897,7 @@ mod tests {
     fn xlsx_handles_header_only_wide_sheets_and_oversized_cells() {
         let dir = temp_dir("xlsx-edge");
         let dest = dir.join("header.xlsx");
-        let res = export_xlsx(b"id,name\n", b',', &dest, true, None, &[]).unwrap();
+        let res = export_xlsx(b"id,name\n", b',', &dest, true, None, &[], None).unwrap();
         assert_eq!(res.rows, 0);
         let range = read_sheet(&dest);
         assert_eq!(range.get((0, 0)).cloned(), Some(Data::String("id".to_string())));
@@ -5901,7 +5919,7 @@ mod tests {
         }
         wide.push('\n');
         let wide_dest = dir.join("wide.xlsx");
-        let res = export_xlsx(wide.as_bytes(), b',', &wide_dest, true, None, &[]).unwrap();
+        let res = export_xlsx(wide.as_bytes(), b',', &wide_dest, true, None, &[], None).unwrap();
         assert_eq!(res.rows, 1);
         let range = read_sheet(&wide_dest);
         assert_eq!(range.get_size().1, 1_050);
@@ -5915,13 +5933,13 @@ mod tests {
         }
         too_wide.push('\n');
         let too_wide_dest = dir.join("too-wide.xlsx");
-        let err = export_xlsx(too_wide.as_bytes(), b',', &too_wide_dest, true, None, &[]).unwrap_err();
+        let err = export_xlsx(too_wide.as_bytes(), b',', &too_wide_dest, true, None, &[], None).unwrap_err();
         assert_eq!(err, "TOO_MANY_COLUMNS");
         assert!(!too_wide_dest.exists());
 
         let huge = format!("id,note\n1,{}\n", "x".repeat(33_000));
         let huge_dest = dir.join("huge.xlsx");
-        let err = export_xlsx(huge.as_bytes(), b',', &huge_dest, true, None, &[]).unwrap_err();
+        let err = export_xlsx(huge.as_bytes(), b',', &huge_dest, true, None, &[], None).unwrap_err();
         assert!(err.starts_with("XLSX_WRITE_ERROR"));
         assert!(!huge_dest.exists());
         let leftovers: Vec<_> = fs::read_dir(&dir)
@@ -5932,7 +5950,7 @@ mod tests {
         assert!(leftovers.is_empty());
 
         let missing_dest = dir.join("missing-subdir").join("out.xlsx");
-        let err = export_xlsx(b"id\n1\n", b',', &missing_dest, true, None, &[]).unwrap_err();
+        let err = export_xlsx(b"id\n1\n", b',', &missing_dest, true, None, &[], None).unwrap_err();
         assert!(err.starts_with("XLSX_WRITE_ERROR"));
         assert!(!missing_dest.exists());
         let _ = fs::remove_dir_all(&dir);
@@ -6357,6 +6375,7 @@ mod tests {
             &opts,
             &dir.join("cache"),
             1,
+            None,
             &|| false,
         )
         .unwrap();
@@ -6396,6 +6415,7 @@ mod tests {
             &pos_opts,
             &dir.join("cache"),
             2,
+            None,
             &|| false,
         )
         .unwrap();
@@ -6427,6 +6447,7 @@ mod tests {
             &opts,
             &dir.join("cache"),
             1,
+            None,
             &|| false,
         )
         .unwrap();
@@ -6474,6 +6495,7 @@ mod tests {
             &opts,
             &dir.join("cache"),
             1,
+            None,
             &|| false,
         )
         .unwrap();
@@ -6501,6 +6523,7 @@ mod tests {
             &opts,
             &dir.join("cache"),
             2,
+            None,
             &|| false,
         )
         .unwrap_err();
@@ -6518,6 +6541,7 @@ mod tests {
             &confirmed,
             &dir.join("cache"),
             3,
+            None,
             &|| false,
         )
         .unwrap();
@@ -6546,6 +6570,7 @@ mod tests {
             &opts,
             &dir.join("cache"),
             1,
+            None,
             &|| false,
         )
         .unwrap();

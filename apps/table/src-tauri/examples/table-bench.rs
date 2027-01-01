@@ -1045,6 +1045,7 @@ fn run_group4_inner(work_dir: &Path, out: &mut GroupOutcome) -> Result<(), Strin
         true,
         None,
         &[],
+        None,
     )?;
     out.check(auto_export.rows == 2, format!("auto export rows {}", auto_export.rows));
     let range = read_sheet_range(&auto_dest)?;
@@ -1124,6 +1125,7 @@ fn run_group4_inner(work_dir: &Path, out: &mut GroupOutcome) -> Result<(), Strin
         true,
         None,
         &overrides,
+        None,
     )?;
     out.check(
         override_export.rows == 2,
@@ -1248,6 +1250,7 @@ fn run_group5_inner(work_dir: &Path, out: &mut GroupOutcome) -> Result<(), Strin
         true,
         None,
         &[],
+        None,
     )?;
     out.check(
         header_xlsx_result.rows == 0 && header_xlsx_result.files.len() == 1,
@@ -1317,6 +1320,7 @@ fn run_group5_inner(work_dir: &Path, out: &mut GroupOutcome) -> Result<(), Strin
         true,
         None,
         &[],
+        None,
     )
     .err();
     out.check(
@@ -1374,6 +1378,7 @@ fn run_group5_inner(work_dir: &Path, out: &mut GroupOutcome) -> Result<(), Strin
         true,
         None,
         &[],
+        None,
     )?;
     out.check(
         wide_export.rows == 2,
@@ -1403,6 +1408,7 @@ fn run_group5_inner(work_dir: &Path, out: &mut GroupOutcome) -> Result<(), Strin
         true,
         None,
         &[],
+        None,
     )
     .err();
     out.check(
@@ -1428,7 +1434,7 @@ fn run_group5_inner(work_dir: &Path, out: &mut GroupOutcome) -> Result<(), Strin
     let tiny_csv = b"id,name\n1,ok\n";
     let bad_xlsx = blocking.join("out.xlsx");
     let bad_xlsx_err =
-        engine::export_xlsx(tiny_csv, b',', &bad_xlsx, true, None, &[]).err();
+        engine::export_xlsx(tiny_csv, b',', &bad_xlsx, true, None, &[], None).err();
     out.check(
         bad_xlsx_err
             .as_deref()
@@ -1460,6 +1466,7 @@ fn run_group5_inner(work_dir: &Path, out: &mut GroupOutcome) -> Result<(), Strin
             true,
             None,
             &[],
+            None,
         )
         .err();
         out.check(
