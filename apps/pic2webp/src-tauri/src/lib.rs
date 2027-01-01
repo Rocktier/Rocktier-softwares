@@ -987,6 +987,9 @@ fn write_responsive_variants(img: &image::DynamicImage, output_str: &str, reques
     }
 }
 
+// 单文件转换要同时带上批次上下文（request/stats/used_outputs）、取消标志与
+// 运行时探测结果，参数多是调用形态本身决定的，拆结构体只会把一次调用拆成两处构造。
+#[allow(clippy::too_many_arguments)]
 fn convert_single_file(
     src_path: &str,
     request: &ConvertRequest,
