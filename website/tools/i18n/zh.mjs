@@ -142,7 +142,7 @@ export default {
   "cad.q2.a": "不能。这是故意只做查看的工具：读图、量图、看图，绝不拿你的原图冒险。",
   "cad.q3.t": "我的图纸会离开设备吗？",
   "cad.q3.a": "永远不会。看图全在本地，没有上传，也没有云端组件。",
-  "cad-viewer.p.line": "单个应用一次性 {p1}，全家桶 {p2}。没有订阅。",
+  "table.p.line": "单个应用一次性 {p1}，全家桶 {p2}。没有订阅。",
 
   /* ── Compressor ── */
   "cp.title": "批量压缩 PDF、图片和 Office 文件。",
@@ -410,6 +410,8 @@ export default {
   "pr.familyF1": "一份授权覆盖全部 Rocktier 应用",
   "pr.familyF3": "以后出的新应用也算在内",
   "pr.familyCta": "买全家桶",
+  "pr.familyBuyCta": "9 款全包 {p1}",
+  "pay.invoice": "每笔购买都附 PDF 发票，可直接用于公司报销。",
   "pr.familyAlt": "逐款对比",
   "pr.tableTitle": "单应用价格",
   "pr.tableNote": "一次买断，美元计价。每次下载都含 7 天试用。",
