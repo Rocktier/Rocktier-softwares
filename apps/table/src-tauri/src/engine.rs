@@ -10,7 +10,7 @@ use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 
 use calamine::{Data, Reader};
-use rust_xlsxwriter::{ExcelDateTime, Format, Workbook, Worksheet};
+use rust_xlsxwriter::{Color, ExcelDateTime, Format, Workbook, Worksheet};
 use sheet_rescue::protect::{has_precision_risk, is_plain_number, protection_reason};
 
 /// 免费预览的数据行数上限。
@@ -4414,6 +4414,907 @@ pub fn split_table_by_column(
     })
 }
 
+// ── T2-1 主键级双表 Diff ────────────────────────────────────────────
+
+/// 主键索引的键数上限。超了直接报错而不是静默丢行：漏行的审计件比失败的审计件危险得多，
+/// 用户应先筛出要比的区间再比。
+pub const DIFF_MAX_KEYS: usize = 4_000_000;
+/// Diff 明细（以及由其生成的审计件）保留上限。增删改计数始终精确，只有明细在此截断。
+pub const DIFF_MAX_DETAILS: usize = 500_000;
+/// 主键推荐扫描的数据行数。
+pub const DIFF_KEY_SAMPLE_ROWS: u64 = 50_000;
+/// 组合主键最多几列，再多就该用户自己确认语义了。
+pub const DIFF_MAX_KEY_COLUMNS: usize = 2;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DiffMode {
+    /// 按主键匹配，无视行序。
+    #[default]
+    Keyed,
+    /// 没有可用主键时按行号顺序逐行比对。
+    RowOrder,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DiffKind {
+    Added,
+    Removed,
+    Modified,
+}
+
+#[derive(Clone, Debug, Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiffOptions {
+    #[serde(default)]
+    pub mode: DiffMode,
+    /// 主键列名（两侧按同名列解析，1–2 列）；`row_order` 模式忽略。
+    #[serde(default)]
+    pub key_columns: Vec<String>,
+    /// 比较时忽略大小写（`ignore_case` 同时作用于主键与取值）。
+    #[serde(default)]
+    pub ignore_case: bool,
+}
+
+/// 一个变动单元格的对照，`delta` / `pct_change` 仅在新旧值都是安全数字时给出。
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiffCell {
+    pub column: usize,
+    pub name: String,
+    pub old: String,
+    pub new: String,
+    pub delta: Option<f64>,
+    pub pct_change: Option<f64>,
+}
+
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiffRow {
+    pub kind: DiffKind,
+    pub key: String,
+    pub left_row: Option<u64>,
+    pub right_row: Option<u64>,
+    /// 按 `DiffReport::columns` 对齐的展示值：Removed/Modified 取左表，Added 取右表。
+    pub values: Vec<String>,
+    /// 仅 Modified 非空。
+    pub cells: Vec<DiffCell>,
+}
+
+/// 数值列在改动行上的合计变动，用于审计件摘要页。
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiffTotal {
+    pub column: usize,
+    pub name: String,
+    pub old_sum: f64,
+    pub new_sum: f64,
+    pub delta: f64,
+}
+
+#[derive(Clone, Debug, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiffReport {
+    pub mode: DiffMode,
+    /// 参与比较的列（左右同名列，按左表顺序）。
+    pub columns: Vec<String>,
+    pub key_columns: Vec<String>,
+    pub left_name: String,
+    pub right_name: String,
+    pub left_rows: u64,
+    pub right_rows: u64,
+    pub added: u64,
+    pub removed: u64,
+    pub modified: u64,
+    pub unchanged: u64,
+    /// 左表主键重复的数据行数（同键只比第一次出现的那行）。
+    pub duplicate_keys_left: u64,
+    /// 右表里命中左表已有键的重复行数。
+    pub duplicate_keys_right: u64,
+    pub columns_only_left: Vec<String>,
+    pub columns_only_right: Vec<String>,
+    pub rows: Vec<DiffRow>,
+    pub details_truncated: bool,
+    /// 试用态只比对了前 `FREE_ROW_LIMIT` 行，之后的行没有参与比较。
+    pub preview_limited: bool,
+    pub cancelled: bool,
+    pub numeric_totals: Vec<DiffTotal>,
+}
+
+/// 差异概览：计数与列信息，不含行明细。整份报告可达数十万行，明细走 `DiffReport::page`。
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiffSummary {
+    pub mode: DiffMode,
+    pub columns: Vec<String>,
+    pub key_columns: Vec<String>,
+    pub left_name: String,
+    pub right_name: String,
+    pub left_rows: u64,
+    pub right_rows: u64,
+    pub added: u64,
+    pub removed: u64,
+    pub modified: u64,
+    pub unchanged: u64,
+    pub duplicate_keys_left: u64,
+    pub duplicate_keys_right: u64,
+    pub columns_only_left: Vec<String>,
+    pub columns_only_right: Vec<String>,
+    pub detail_rows: u64,
+    pub details_truncated: bool,
+    pub preview_limited: bool,
+    pub cancelled: bool,
+    pub numeric_totals: Vec<DiffTotal>,
+}
+
+impl DiffReport {
+    pub fn summary(&self) -> DiffSummary {
+        DiffSummary {
+            mode: self.mode,
+            columns: self.columns.clone(),
+            key_columns: self.key_columns.clone(),
+            left_name: self.left_name.clone(),
+            right_name: self.right_name.clone(),
+            left_rows: self.left_rows,
+            right_rows: self.right_rows,
+            added: self.added,
+            removed: self.removed,
+            modified: self.modified,
+            unchanged: self.unchanged,
+            duplicate_keys_left: self.duplicate_keys_left,
+            duplicate_keys_right: self.duplicate_keys_right,
+            columns_only_left: self.columns_only_left.clone(),
+            columns_only_right: self.columns_only_right.clone(),
+            detail_rows: self.rows.len() as u64,
+            details_truncated: self.details_truncated,
+            preview_limited: self.preview_limited,
+            cancelled: self.cancelled,
+            numeric_totals: self.numeric_totals.clone(),
+        }
+    }
+
+    pub fn page(&self, start: u64, count: usize) -> Vec<DiffRow> {
+        self.rows
+            .iter()
+            .skip(start as usize)
+            .take(count)
+            .cloned()
+            .collect()
+    }
+}
+
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiffKeySuggestion {
+    pub column: String,
+    /// 采样行内的唯一率（0.0–1.0）。
+    pub uniqueness: f64,
+    pub sampled_rows: u64,
+    pub empty_values: u64,
+}
+
+/// 对齐后的列映射：只比两边都有的同名列，孤儿列如实报出而不是硬凑位置。
+struct DiffLayout {
+    /// `(左列下标, 右列下标)`，按左表顺序。
+    pairs: Vec<(usize, usize)>,
+    names: Vec<String>,
+    only_left: Vec<String>,
+    only_right: Vec<String>,
+}
+
+impl DiffLayout {
+    fn build(left: &[String], right: &[String]) -> Self {
+        let norm = |name: &str| name.trim().to_ascii_lowercase();
+        let mut right_index: std::collections::HashMap<String, usize> =
+            std::collections::HashMap::new();
+        for (i, name) in right.iter().enumerate() {
+            right_index.entry(norm(name)).or_insert(i);
+        }
+        let mut pairs = Vec::new();
+        let mut names = Vec::new();
+        let mut only_left = Vec::new();
+        let mut used_right: HashSet<usize> = HashSet::new();
+        for (i, name) in left.iter().enumerate() {
+            match right_index.get(&norm(name)) {
+                Some(&r) => {
+                    pairs.push((i, r));
+                    names.push(name.clone());
+                    used_right.insert(r);
+                }
+                None => only_left.push(name.clone()),
+            }
+        }
+        let only_right = right
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| !used_right.contains(i))
+            .map(|(_, name)| name.clone())
+            .collect();
+        Self {
+            pairs,
+            names,
+            only_left,
+            only_right,
+        }
+    }
+}
+
+fn project(row: &[String], cols: &[usize]) -> Vec<String> {
+    cols.iter()
+        .map(|&c| row.get(c).cloned().unwrap_or_default())
+        .collect()
+}
+
+fn join_key(cells: &[String], positions: &[usize], ignore_case: bool) -> String {
+    let mut out = String::new();
+    for (i, &p) in positions.iter().enumerate() {
+        if i > 0 {
+            out.push('\u{1f}');
+        }
+        let raw = cells.get(p).map(String::as_str).unwrap_or("");
+        let piece = raw.trim();
+        if ignore_case {
+            out.push_str(&piece.to_ascii_lowercase());
+        } else {
+            out.push_str(piece);
+        }
+    }
+    out
+}
+
+/// FNV-1a 64：只为判断「这行的值变没变」，不参与业务输出，碰撞后果是把改动行误判为未变，
+/// 因此把整行内容也计入而不是只计长度。
+fn fingerprint(cells: &[String], ignore_case: bool) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for value in cells {
+        for &byte in value.trim().as_bytes() {
+            let b = if ignore_case {
+                byte.to_ascii_lowercase()
+            } else {
+                byte
+            };
+            hash ^= u64::from(b);
+            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        hash ^= 0x1f;
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
+}
+
+fn signed_delta(old: &str, new: &str) -> (Option<f64>, Option<f64>) {
+    let (Some(a), Some(b)) = (parse_plain_number(old), parse_plain_number(new)) else {
+        return (None, None);
+    };
+    let delta = b - a;
+    let pct = if a.abs() > f64::EPSILON {
+        Some(delta / a * 100.0)
+    } else {
+        None
+    };
+    (Some(delta), pct)
+}
+
+fn diff_cells(
+    old: &[String],
+    fresh: &[String],
+    names: &[String],
+    ignore_case: bool,
+) -> Vec<DiffCell> {
+    let mut out = Vec::new();
+    for (i, name) in names.iter().enumerate() {
+        let a = old.get(i).map(String::as_str).unwrap_or("");
+        let b = fresh.get(i).map(String::as_str).unwrap_or("");
+        let same = if ignore_case {
+            a.trim().eq_ignore_ascii_case(b.trim())
+        } else {
+            a.trim() == b.trim()
+        };
+        if same {
+            continue;
+        }
+        let (delta, pct_change) = signed_delta(a, b);
+        out.push(DiffCell {
+            column: i,
+            name: name.clone(),
+            old: a.to_string(),
+            new: b.to_string(),
+            delta,
+            pct_change,
+        });
+    }
+    out
+}
+
+fn file_label(path: &Path) -> String {
+    path.file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| path.to_string_lossy().into_owned())
+}
+
+/// 双表 Diff。`jobs` 是左右各自的缓存位号：非 UTF-8 文件会在 `cache_dir` 落一份转码缓存，
+/// 两侧共用一个位号会互相覆盖。
+pub fn diff_tables(
+    left: &Path,
+    right: &Path,
+    opts: &DiffOptions,
+    cache_dir: &Path,
+    jobs: [u64; 2],
+    row_cap: Option<u64>,
+    is_cancelled: &dyn Fn() -> bool,
+) -> Result<DiffReport, String> {
+    let (left_header, left_first) = TableInput::open(left, cache_dir, jobs[0])?;
+    let (right_header, right_first) = TableInput::open(right, cache_dir, jobs[1])?;
+
+    let layout = DiffLayout::build(&left_header, &right_header);
+    if layout.pairs.is_empty() {
+        return Err("NO_COMMON_COLUMNS".to_string());
+    }
+    let left_cols: Vec<usize> = layout.pairs.iter().map(|&(l, _)| l).collect();
+    let right_cols: Vec<usize> = layout.pairs.iter().map(|&(_, r)| r).collect();
+
+    let mut report = DiffReport {
+        mode: opts.mode,
+        columns: layout.names.clone(),
+        key_columns: opts.key_columns.clone(),
+        left_name: file_label(left),
+        right_name: file_label(right),
+        columns_only_left: layout.only_left.clone(),
+        columns_only_right: layout.only_right.clone(),
+        preview_limited: row_cap.is_some(),
+        ..DiffReport::default()
+    };
+
+    match opts.mode {
+        DiffMode::RowOrder => {
+            let mut left_input = left_first;
+            let mut right_input = right_first;
+            let mut index = 0u64;
+            loop {
+                if row_cap.is_some_and(|cap| index >= cap) {
+                    break;
+                }
+                if (index & 0x3FF) == 0 && is_cancelled() {
+                    report.cancelled = true;
+                    break;
+                }
+                let l = left_input.next_row();
+                let r = right_input.next_row();
+                match (&l, &r) {
+                    (None, None) => break,
+                    (Some(lr), Some(rr)) => {
+                        let a = project(lr, &left_cols);
+                        let b = project(rr, &right_cols);
+                        let cells = diff_cells(&a, &b, &layout.names, opts.ignore_case);
+                        if cells.is_empty() {
+                            report.unchanged += 1;
+                        } else {
+                            report.modified += 1;
+                            accumulate_totals(&mut report, &cells);
+                            push_row(&mut report, DiffRow {
+                                kind: DiffKind::Modified,
+                                key: String::new(),
+                                left_row: Some(index),
+                                right_row: Some(index),
+                                values: a,
+                                cells,
+                            });
+                        }
+                    }
+                    (Some(lr), None) => {
+                        let a = project(lr, &left_cols);
+                        report.removed += 1;
+                        push_row(&mut report, DiffRow {
+                            kind: DiffKind::Removed,
+                            key: String::new(),
+                            left_row: Some(index),
+                            right_row: None,
+                            values: a,
+                            cells: Vec::new(),
+                        });
+                    }
+                    (None, Some(rr)) => {
+                        let b = project(rr, &right_cols);
+                        report.added += 1;
+                        push_row(&mut report, DiffRow {
+                            kind: DiffKind::Added,
+                            key: String::new(),
+                            left_row: None,
+                            right_row: Some(index),
+                            values: b,
+                            cells: Vec::new(),
+                        });
+                    }
+                }
+                if l.is_some() {
+                    report.left_rows += 1;
+                }
+                if r.is_some() {
+                    report.right_rows += 1;
+                }
+                index += 1;
+            }
+        }
+        DiffMode::Keyed => {
+            let key_positions = resolve_key_positions(&opts.key_columns, &layout.names)?;
+            let mut left_input = left_first;
+            // 键 -> (左表行号, 整行指纹)。左表行号用于第三趟回读原值，指纹避免回读。
+            let mut index: std::collections::HashMap<String, (u64, u64)> =
+                std::collections::HashMap::new();
+            let mut ordinal = 0u64;
+            while let Some(row) = left_input.next_row() {
+                if row_cap.is_some_and(|cap| ordinal >= cap) {
+                    break;
+                }
+                if (ordinal & 0x3FF) == 0 && is_cancelled() {
+                    report.cancelled = true;
+                    break;
+                }
+                let cells = project(&row, &left_cols);
+                let key = join_key(&cells, &key_positions, opts.ignore_case);
+                let fp = fingerprint(&cells, opts.ignore_case);
+                match index.entry(key) {
+                    std::collections::hash_map::Entry::Vacant(slot) => {
+                        slot.insert((ordinal, fp));
+                    }
+                    std::collections::hash_map::Entry::Occupied(_) => {
+                        report.duplicate_keys_left += 1;
+                    }
+                }
+                ordinal += 1;
+            }
+            if index.len() > DIFF_MAX_KEYS {
+                return Err("DIFF_TOO_LARGE".to_string());
+            }
+            report.left_rows = ordinal;
+            drop(left_input);
+            if report.cancelled {
+                return Ok(report);
+            }
+
+            let mut matched = vec![false; ordinal as usize];
+            // 左行号 -> (右行号, 右表值)：第三趟回读左表原值时配对，避免再扫一遍右表。
+            let mut pending: std::collections::HashMap<u64, (u64, Vec<String>)> =
+                std::collections::HashMap::new();
+            let mut right_input = right_first;
+            let mut right_ordinal = 0u64;
+            while let Some(row) = right_input.next_row() {
+                if row_cap.is_some_and(|cap| right_ordinal >= cap) {
+                    break;
+                }
+                if (right_ordinal & 0x3FF) == 0 && is_cancelled() {
+                    report.cancelled = true;
+                    break;
+                }
+                let cells = project(&row, &right_cols);
+                let key = join_key(&cells, &key_positions, opts.ignore_case);
+                let fp = fingerprint(&cells, opts.ignore_case);
+                match index.get_mut(&key) {
+                    Some((left_row, left_fp)) => {
+                        if matched[*left_row as usize] {
+                            report.duplicate_keys_right += 1;
+                        } else {
+                            matched[*left_row as usize] = true;
+                            if *left_fp == fp {
+                                report.unchanged += 1;
+                            } else {
+                                report.modified += 1;
+                                if pending.len() < DIFF_MAX_DETAILS {
+                                    pending.insert(*left_row, (right_ordinal, cells));
+                                } else {
+                                    report.details_truncated = true;
+                                }
+                            }
+                        }
+                    }
+                    None => {
+                        report.added += 1;
+                        push_row(
+                            &mut report,
+                            DiffRow {
+                                kind: DiffKind::Added,
+                                key,
+                                left_row: None,
+                                right_row: Some(right_ordinal),
+                                values: cells,
+                                cells: Vec::new(),
+                            },
+                        );
+                    }
+                }
+                report.right_rows += 1;
+                right_ordinal += 1;
+            }
+            drop(right_input);
+            if report.cancelled {
+                return Ok(report);
+            }
+
+            let (mut left_again, _) = TableInput::open(left, cache_dir, jobs[0])?;
+            let mut ordinal = 0u64;
+            while let Some(row) = left_again.next_row() {
+                if row_cap.is_some_and(|cap| ordinal >= cap) {
+                    break;
+                }
+                if (ordinal & 0x3FF) == 0 && is_cancelled() {
+                    report.cancelled = true;
+                    break;
+                }
+                let cells = project(&row, &left_cols);
+                if !matched[ordinal as usize] {
+                    let key = join_key(&cells, &key_positions, opts.ignore_case);
+                    report.removed += 1;
+                    push_row(
+                        &mut report,
+                        DiffRow {
+                            kind: DiffKind::Removed,
+                            key,
+                            left_row: Some(ordinal),
+                            right_row: None,
+                            values: cells,
+                            cells: Vec::new(),
+                        },
+                    );
+                } else if let Some((right_row, right_cells)) = pending.get(&ordinal) {
+                    let key = join_key(&cells, &key_positions, opts.ignore_case);
+                    let detail = diff_cells(&cells, right_cells, &layout.names, opts.ignore_case);
+                    accumulate_totals(&mut report, &detail);
+                    push_row(
+                        &mut report,
+                        DiffRow {
+                            kind: DiffKind::Modified,
+                            key,
+                            left_row: Some(ordinal),
+                            right_row: Some(*right_row),
+                            values: cells,
+                            cells: detail,
+                        },
+                    );
+                }
+                ordinal += 1;
+            }
+        }
+    }
+
+    report.rows.sort_by_key(|row| {
+        let rank = match row.kind {
+            DiffKind::Modified => 0,
+            DiffKind::Added => 1,
+            DiffKind::Removed => 2,
+        };
+        (
+            rank,
+            row.left_row.or(row.right_row).unwrap_or(0),
+        )
+    });
+    report.numeric_totals.sort_by_key(|total| total.column);
+    Ok(report)
+}
+
+fn resolve_key_positions(keys: &[String], names: &[String]) -> Result<Vec<usize>, String> {
+    if keys.is_empty() {
+        return Err("KEY_REQUIRED".to_string());
+    }
+    if keys.len() > DIFF_MAX_KEY_COLUMNS {
+        return Err("KEY_TOO_MANY".to_string());
+    }
+    let mut out = Vec::with_capacity(keys.len());
+    for name in keys {
+        let pos = names
+            .iter()
+            .position(|n| n.trim().eq_ignore_ascii_case(name.trim()))
+            .ok_or_else(|| format!("KEY_NOT_FOUND: {name}"))?;
+        if !out.contains(&pos) {
+            out.push(pos);
+        }
+    }
+    Ok(out)
+}
+
+/// 明细始终按上限截断，计数不受影响；`details_truncated` 让界面如实标注。
+fn push_row(report: &mut DiffReport, row: DiffRow) {
+    if report.rows.len() >= DIFF_MAX_DETAILS {
+        report.details_truncated = true;
+        return;
+    }
+    report.rows.push(row);
+}
+
+fn accumulate_totals(report: &mut DiffReport, cells: &[DiffCell]) {
+    for cell in cells {
+        let (Some(old), Some(new)) = (
+            parse_plain_number(&cell.old),
+            parse_plain_number(&cell.new),
+        ) else {
+            continue;
+        };
+        match report
+            .numeric_totals
+            .iter_mut()
+            .find(|total| total.column == cell.column)
+        {
+            Some(total) => {
+                total.old_sum += old;
+                total.new_sum += new;
+                total.delta = total.new_sum - total.old_sum;
+            }
+            None => report.numeric_totals.push(DiffTotal {
+                column: cell.column,
+                name: cell.name.clone(),
+                old_sum: old,
+                new_sum: new,
+                delta: new - old,
+            }),
+        }
+    }
+}
+
+/// 主键推荐：采样前若干行，按唯一率排序，附带空值数供界面判断能不能当键用。
+pub fn recommend_diff_keys(
+    left: &Path,
+    right: &Path,
+    cache_dir: &Path,
+    jobs: [u64; 2],
+) -> Result<Vec<DiffKeySuggestion>, String> {
+    let (left_header, mut left_input) = TableInput::open(left, cache_dir, jobs[0])?;
+    let (right_header, _) = TableInput::open(right, cache_dir, jobs[1])?;
+    let layout = DiffLayout::build(&left_header, &right_header);
+    let left_cols: Vec<usize> = layout.pairs.iter().map(|&(l, _)| l).collect();
+    let mut seen: Vec<HashSet<String>> = vec![HashSet::new(); layout.names.len()];
+    let mut empties = vec![0u64; layout.names.len()];
+    let mut rows = 0u64;
+    while let Some(row) = left_input.next_row() {
+        if rows >= DIFF_KEY_SAMPLE_ROWS {
+            break;
+        }
+        let cells = project(&row, &left_cols);
+        for (i, value) in cells.iter().enumerate() {
+            let piece = value.trim();
+            if piece.is_empty() {
+                empties[i] += 1;
+            } else {
+                seen[i].insert(piece.to_string());
+            }
+        }
+        rows += 1;
+    }
+    if rows == 0 {
+        return Ok(Vec::new());
+    }
+    let mut out: Vec<DiffKeySuggestion> = layout
+        .names
+        .iter()
+        .enumerate()
+        .map(|(i, name)| DiffKeySuggestion {
+            column: name.clone(),
+            uniqueness: seen[i].len() as f64 / rows as f64,
+            sampled_rows: rows,
+            empty_values: empties[i],
+        })
+        .collect();
+    out.sort_by(|a, b| {
+        b.uniqueness
+            .partial_cmp(&a.uniqueness)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    out.truncate(8);
+    Ok(out)
+}
+
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiffExportResult {
+    pub path: String,
+    pub bytes: u64,
+    pub detail_rows: usize,
+}
+
+/// 审计件：摘要页 + 带增删改底色的明细页，一次写成、原子替换。
+pub fn export_diff_audit(report: &DiffReport, dest: &Path) -> Result<DiffExportResult, String> {
+    let mut workbook = Workbook::new();
+    let text = Format::new().set_num_format("@");
+    let head = Format::new().set_bold();
+    let added = Format::new().set_background_color(Color::RGB(0xE4F4E8));
+    let removed = Format::new().set_background_color(Color::RGB(0xFBE4E6));
+    let modified = Format::new().set_background_color(Color::RGB(0xFDF6DE));
+
+    {
+        let summary = workbook
+            .add_worksheet_with_constant_memory()
+            .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+        summary
+            .set_name("Summary")
+            .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+        let lines: Vec<(&str, String)> = vec![
+            ("Left file", report.left_name.clone()),
+            ("Right file", report.right_name.clone()),
+            (
+                "Mode",
+                match report.mode {
+                    DiffMode::Keyed => "keyed (order independent)",
+                    DiffMode::RowOrder => "row order",
+                }
+                .to_string(),
+            ),
+            ("Key columns", report.key_columns.join(" + ")),
+            ("Compared columns", report.columns.len().to_string()),
+            ("Left rows", report.left_rows.to_string()),
+            ("Right rows", report.right_rows.to_string()),
+            ("Added", report.added.to_string()),
+            ("Removed", report.removed.to_string()),
+            ("Modified", report.modified.to_string()),
+            ("Unchanged", report.unchanged.to_string()),
+            ("Duplicate keys (left)", report.duplicate_keys_left.to_string()),
+            ("Duplicate keys (right)", report.duplicate_keys_right.to_string()),
+            ("Columns only in left", report.columns_only_left.join(", ")),
+            ("Columns only in right", report.columns_only_right.join(", ")),
+        ];
+        for (i, (label, value)) in lines.iter().enumerate() {
+            let row = i as u32;
+            summary
+                .write_string_with_format(row, 0, *label, &head)
+                .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+            summary
+                .write_string(row, 1, value.as_str())
+                .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+        }
+        if report.details_truncated {
+            let row = lines.len() as u32 + 1;
+            summary
+                .write_string_with_format(row, 0, "Notice", &head)
+                .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+            summary
+                .write_string(
+                    row,
+                    1,
+                    format!(
+                        "Counts are exact. Detail rows are capped at {DIFF_MAX_DETAILS}; \
+                         the remaining changes are not listed below."
+                    )
+                    .as_str(),
+                )
+                .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+        }
+        if !report.numeric_totals.is_empty() {
+            let start = lines.len() as u32 + 3;
+            summary
+                .write_string_with_format(start, 0, "Numeric columns changed", &head)
+                .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+            for (offset, total) in report.numeric_totals.iter().enumerate() {
+                let row = start + offset as u32 + 1;
+                summary
+                    .write_string_with_format(row, 0, total.name.as_str(), &text)
+                    .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+                summary
+                    .write_number(row, 1, total.old_sum)
+                    .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+                summary
+                    .write_number(row, 2, total.new_sum)
+                    .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+                summary
+                    .write_number(row, 3, total.delta)
+                    .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+            }
+        }
+        summary
+            .set_column_width(0, 24)
+            .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+        summary
+            .set_column_width(1, 40)
+            .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+    }
+
+    {
+        let sheet = workbook
+            .add_worksheet_with_constant_memory()
+            .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+        sheet
+            .set_name("Changes")
+            .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+        let mut header = vec![
+            "status".to_string(),
+            "key".to_string(),
+            "left_row".to_string(),
+            "right_row".to_string(),
+        ];
+        header.extend(report.columns.iter().cloned());
+        header.push("changes".to_string());
+        for (col, name) in header.iter().enumerate() {
+            sheet
+                .write_string_with_format(0, col as u16, name.as_str(), &head)
+                .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+        }
+        for (i, row) in report.rows.iter().enumerate() {
+            let sheet_row = i as u32 + 1;
+            let fill = match row.kind {
+                DiffKind::Added => &added,
+                DiffKind::Removed => &removed,
+                DiffKind::Modified => &modified,
+            };
+            let status = match row.kind {
+                DiffKind::Added => "added",
+                DiffKind::Removed => "removed",
+                DiffKind::Modified => "modified",
+            };
+            sheet
+                .write_string_with_format(sheet_row, 0, status, fill)
+                .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+            sheet
+                .write_string_with_format(sheet_row, 1, row.key.replace('\u{1f}', " + ").as_str(), &text)
+                .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+            for (offset, value) in [row.left_row, row.right_row].iter().enumerate() {
+                match value {
+                    Some(n) => sheet
+                        .write_number(sheet_row, (2 + offset) as u16, *n as f64 + 1.0)
+                        .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?,
+                    None => continue,
+                };
+            }
+            for (offset, value) in row.values.iter().enumerate() {
+                let col = (4 + offset) as u16;
+                let changed = row.cells.iter().any(|cell| cell.column == offset);
+                let format = if changed { fill } else { &text };
+                if needs_formula_guard(value) {
+                    sheet
+                        .write_string_with_format(
+                            sheet_row,
+                            col,
+                            format!("'{value}").as_str(),
+                            format,
+                        )
+                        .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+                } else {
+                    sheet
+                        .write_string_with_format(sheet_row, col, value.as_str(), format)
+                        .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+                }
+            }
+            if !row.cells.is_empty() {
+                let detail = describe_cells(&row.cells);
+                sheet
+                    .write_string_with_format(
+                        sheet_row,
+                        (4 + report.columns.len()) as u16,
+                        detail.as_str(),
+                        &text,
+                    )
+                    .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+            }
+        }
+    }
+
+    let tmp = dest.with_extension("xlsx.tmp");
+    workbook
+        .save(&tmp)
+        .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+    fs::rename(&tmp, dest).map_err(|e| {
+        let _ = fs::remove_file(&tmp);
+        format!("IO_ERROR: {e}")
+    })?;
+    let bytes = fs::metadata(dest).map(|m| m.len()).unwrap_or(0);
+    Ok(DiffExportResult {
+        path: dest.to_string_lossy().into_owned(),
+        bytes,
+        detail_rows: report.rows.len(),
+    })
+}
+
+fn describe_cells(cells: &[DiffCell]) -> String {
+    let mut parts: Vec<String> = Vec::with_capacity(cells.len());
+    for cell in cells {
+        let mut text = format!("{}: {} → {}", cell.name, cell.old, cell.new);
+        if let (Some(delta), pct) = (cell.delta, cell.pct_change) {
+            match pct {
+                Some(p) => text.push_str(&format!(" (Δ {delta:+.2}, {p:+.1}%)")),
+                None => text.push_str(&format!(" (Δ {delta:+.2})")),
+            }
+        }
+        parts.push(text);
+    }
+    parts.join(" | ")
+}
+
 // ── 单元测试 ────────────────────────────────────────────────────────
 
 #[cfg(test)]
@@ -5697,6 +6598,393 @@ mod tests {
         let cancelled =
             profile_column_streaming(&path, 0, b',', 1, None, &|| true, &|_| {}).unwrap();
         assert!(cancelled.cancelled);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    // ── T2-1 双表 Diff ──────────────────────────────────────────────
+
+    fn diff_fixture(name: &str, files: &[(&str, &str)]) -> PathBuf {
+        let dir = temp_dir(name);
+        for (file, body) in files {
+            fs::write(dir.join(file), body).unwrap();
+        }
+        dir
+    }
+
+    fn keyed_opts(keys: &[&str]) -> DiffOptions {
+        DiffOptions {
+            mode: DiffMode::Keyed,
+            key_columns: keys.iter().map(|k| (*k).to_string()).collect(),
+            ignore_case: false,
+        }
+    }
+
+    fn approx(actual: Option<f64>, expect: f64) -> bool {
+        actual.is_some_and(|value| (value - expect).abs() < 1e-9)
+    }
+
+    #[test]
+    fn diff_keyed_classifies_rows_regardless_of_order() {
+        let dir = diff_fixture(
+            "keyed",
+            &[
+                ("left.csv", "sku,qty,price\nA,10,100.00\nB,5,20\nC,7,30\n"),
+                ("right.csv", "sku,qty,price\nB,4,22.00\nD,1,5\nA,10,100.00\n"),
+            ],
+        );
+        let report = diff_tables(
+            &dir.join("left.csv"),
+            &dir.join("right.csv"),
+            &keyed_opts(&["sku"]),
+            &dir,
+            [1, 2],
+            None,
+            &|| false,
+        )
+        .unwrap();
+        assert_eq!(report.left_rows, 3);
+        assert_eq!(report.right_rows, 3);
+        assert_eq!(report.added, 1);
+        assert_eq!(report.removed, 1);
+        assert_eq!(report.modified, 1);
+        assert_eq!(report.unchanged, 1);
+        assert_eq!(report.columns, vec!["sku", "qty", "price"]);
+        assert_eq!(report.duplicate_keys_left, 0);
+        assert_eq!(report.duplicate_keys_right, 0);
+        assert!(!report.details_truncated);
+
+        let added = report
+            .rows
+            .iter()
+            .find(|row| row.kind == DiffKind::Added)
+            .unwrap();
+        assert_eq!(added.key, "D");
+        assert_eq!(added.values, vec!["D", "1", "5"]);
+        let removed = report
+            .rows
+            .iter()
+            .find(|row| row.kind == DiffKind::Removed)
+            .unwrap();
+        assert_eq!(removed.key, "C");
+
+        let changed = report
+            .rows
+            .iter()
+            .find(|row| row.kind == DiffKind::Modified)
+            .unwrap();
+        assert_eq!(changed.key, "B");
+        assert!(changed.left_row.is_some() && changed.right_row.is_some());
+        let qty = changed.cells.iter().find(|cell| cell.name == "qty").unwrap();
+        assert_eq!((qty.old.as_str(), qty.new.as_str()), ("5", "4"));
+        assert!(approx(qty.delta, -1.0));
+        assert!(approx(qty.pct_change, -20.0));
+        let price = changed.cells.iter().find(|cell| cell.name == "price").unwrap();
+        assert!(approx(price.delta, 2.0));
+        assert!(approx(price.pct_change, 10.0));
+        // 摘要页的数值合计只统计真正改动的那一行（B），不是整表。
+        assert_eq!(report.numeric_totals.len(), 2);
+        let total = report
+            .numeric_totals
+            .iter()
+            .find(|t| t.name == "price")
+            .unwrap();
+        assert!(approx(Some(total.old_sum), 20.0) && approx(Some(total.new_sum), 22.0));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn diff_spans_csv_and_xlsx_and_warns_on_duplicate_keys() {
+        let dir = diff_fixture("xlsx", &[("left.csv", "id,amount\n1,10\n2,20\n3,30\n")]);
+        let xlsx = dir.join("right.xlsx");
+        let mut workbook = Workbook::new();
+        {
+            let ws = workbook.add_worksheet();
+            ws.write_string(0, 0, "id").unwrap();
+            ws.write_string(0, 1, "amount").unwrap();
+            ws.write_string(1, 0, "2").unwrap();
+            ws.write_string(1, 1, "25").unwrap();
+            ws.write_string(2, 0, "2").unwrap();
+            ws.write_string(2, 1, "99").unwrap();
+            ws.write_string(3, 0, "9").unwrap();
+            ws.write_string(3, 1, "90").unwrap();
+        }
+        workbook.save(&xlsx).unwrap();
+
+        let report = diff_tables(
+            &dir.join("left.csv"),
+            &xlsx,
+            &keyed_opts(&["id"]),
+            &dir,
+            [3, 4],
+            None,
+            &|| false,
+        )
+        .unwrap();
+        assert_eq!(report.added, 1, "id 9 只在右表");
+        assert_eq!(report.removed, 2, "id 1 与 3 只在左表");
+        assert_eq!(report.modified, 1, "id 2 的金额变了");
+        assert_eq!(report.right_rows, 3);
+        // 右表重复键第二次出现不得被当成新行静默吞掉。
+        assert_eq!(report.duplicate_keys_right, 1);
+        assert_eq!(
+            report
+                .rows
+                .iter()
+                .filter(|row| row.kind == DiffKind::Modified)
+                .count(),
+            1
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn diff_row_order_mode_and_ignore_case() {
+        let dir = diff_fixture(
+            "row-order",
+            &[
+                ("left.csv", "a,b\n1,x\n2,y\n3,z\n"),
+                ("right.csv", "a,b\n1,x\n2,Y\n"),
+            ],
+        );
+        let positional = DiffOptions {
+            mode: DiffMode::RowOrder,
+            key_columns: Vec::new(),
+            ignore_case: false,
+        };
+        let strict = diff_tables(
+            &dir.join("left.csv"),
+            &dir.join("right.csv"),
+            &positional,
+            &dir,
+            [5, 6],
+            None,
+            &|| false,
+        )
+        .unwrap();
+        assert_eq!((strict.modified, strict.removed, strict.added, strict.unchanged), (1, 1, 0, 1));
+        assert!(strict.rows.iter().all(|row| row.key.is_empty()));
+
+        let folded = diff_tables(
+            &dir.join("left.csv"),
+            &dir.join("right.csv"),
+            &DiffOptions {
+                mode: DiffMode::RowOrder,
+                key_columns: Vec::new(),
+                ignore_case: true,
+            },
+            &dir,
+            [7, 8],
+            None,
+            &|| false,
+        )
+        .unwrap();
+        assert_eq!((folded.modified, folded.unchanged), (0, 2));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn diff_reports_orphan_columns_and_rejects_bad_keys() {
+        let dir = diff_fixture(
+            "guards",
+            &[
+                ("left.csv", "id,amount,note\n1,10,a\n"),
+                ("right.csv", "id,amount,extra\n1,10,x\n"),
+                ("other.csv", "k,v\n1,2\n"),
+            ],
+        );
+        let report = diff_tables(
+            &dir.join("left.csv"),
+            &dir.join("right.csv"),
+            &keyed_opts(&["id"]),
+            &dir,
+            [9, 10],
+            None,
+            &|| false,
+        )
+        .unwrap();
+        assert_eq!(report.columns_only_left, vec!["note"]);
+        assert_eq!(report.columns_only_right, vec!["extra"]);
+        assert_eq!((report.modified, report.unchanged), (0, 1));
+
+        let missing = diff_tables(
+            &dir.join("left.csv"),
+            &dir.join("right.csv"),
+            &keyed_opts(&["nope"]),
+            &dir,
+            [11, 12],
+            None,
+            &|| false,
+        )
+        .unwrap_err();
+        assert_eq!(missing, "KEY_NOT_FOUND: nope");
+
+        let empty = diff_tables(
+            &dir.join("left.csv"),
+            &dir.join("right.csv"),
+            &keyed_opts(&[]),
+            &dir,
+            [13, 14],
+            None,
+            &|| false,
+        )
+        .unwrap_err();
+        assert_eq!(empty, "KEY_REQUIRED");
+
+        let many = diff_tables(
+            &dir.join("left.csv"),
+            &dir.join("right.csv"),
+            &keyed_opts(&["id", "amount", "note"]),
+            &dir,
+            [15, 16],
+            None,
+            &|| false,
+        )
+        .unwrap_err();
+        assert_eq!(many, "KEY_TOO_MANY");
+
+        let none_in_common = diff_tables(
+            &dir.join("left.csv"),
+            &dir.join("other.csv"),
+            &keyed_opts(&["id"]),
+            &dir,
+            [17, 18],
+            None,
+            &|| false,
+        )
+        .unwrap_err();
+        assert_eq!(none_in_common, "NO_COMMON_COLUMNS");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn diff_honours_cancellation_and_preview_row_cap() {
+        let dir = diff_fixture(
+            "cancel",
+            &[
+                ("left.csv", "id,v\n1,1\n2,2\n3,3\n"),
+                ("right.csv", "id,v\n1,1\n2,9\n3,3\n"),
+            ],
+        );
+        let cancelled = diff_tables(
+            &dir.join("left.csv"),
+            &dir.join("right.csv"),
+            &keyed_opts(&["id"]),
+            &dir,
+            [19, 20],
+            None,
+            &|| true,
+        )
+        .unwrap();
+        assert!(cancelled.cancelled);
+        assert_eq!(cancelled.left_rows, 0);
+
+        // 试用态只比前 2 行：第 3 行的改动不应出现，且界面能标注截断。
+        let capped = diff_tables(
+            &dir.join("left.csv"),
+            &dir.join("right.csv"),
+            &keyed_opts(&["id"]),
+            &dir,
+            [21, 22],
+            Some(2),
+            &|| false,
+        )
+        .unwrap();
+        assert!(capped.preview_limited);
+        assert_eq!(capped.left_rows, 2);
+        assert_eq!(capped.right_rows, 2);
+        assert_eq!(capped.modified, 1);
+        assert_eq!(capped.unchanged, 1);
+        assert_eq!(capped.added, 0, "截断之外的行不参与比对，也不被当成新增");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn export_diff_audit_round_trips_through_a_real_xlsx() {
+        let dir = diff_fixture(
+            "audit",
+            &[
+                ("left.csv", "sku,qty\nA,5\nB,1\n"),
+                ("right.csv", "sku,qty\nA,4\nC,7\n"),
+            ],
+        );
+        let report = diff_tables(
+            &dir.join("left.csv"),
+            &dir.join("right.csv"),
+            &keyed_opts(&["sku"]),
+            &dir,
+            [23, 24],
+            None,
+            &|| false,
+        )
+        .unwrap();
+        let dest = dir.join("audit.xlsx");
+        let out = export_diff_audit(&report, &dest).unwrap();
+        assert_eq!(out.detail_rows, 3);
+        assert!(out.bytes > 0);
+        assert!(!dest.with_extension("xlsx.tmp").exists());
+
+        let mut workbook = calamine::open_workbook_auto(&dest).unwrap();
+        assert_eq!(workbook.sheet_names(), vec!["Summary", "Changes"]);
+        let summary = workbook.worksheet_range("Summary").unwrap().unwrap();
+        let cell = |r: usize, c: usize| -> String {
+            match summary.get((r, c)) {
+                Some(Data::String(s)) => s.clone(),
+                Some(other) => other.to_string(),
+                None => String::new(),
+            }
+        };
+        let label_row = |want: &str| -> usize {
+            (0..summary.get_size().0).find(|&r| cell(r, 0) == want).unwrap()
+        };
+        assert_eq!(cell(label_row("Added"), 1), "1");
+        assert_eq!(cell(label_row("Removed"), 1), "1");
+        assert_eq!(cell(label_row("Modified"), 1), "1");
+        assert_eq!(cell(label_row("Key columns"), 1), "sku");
+
+        let changes = workbook.worksheet_range("Changes").unwrap().unwrap();
+        assert_eq!(cell_at(&changes, 0, 0), "status");
+        // status / key / left_row / right_row / sku / qty / changes
+        assert_eq!(cell_at(&changes, 0, 4), "sku");
+        assert_eq!(cell_at(&changes, 0, 6), "changes");
+        let kinds: Vec<String> = (1..changes.get_size().0)
+            .map(|r| cell_at(&changes, r, 0))
+            .collect();
+        assert_eq!(kinds, vec!["modified", "added", "removed"]);
+        let detail = cell_at(&changes, 1, 6);
+        assert!(detail.contains("qty: 5 → 4"), "实际：{detail}");
+        assert!(detail.contains("-20.0%"), "实际：{detail}");
+        // 主键列在前，值列全部按文本存，前导零与长编号不被 Excel 吃掉。
+        assert_eq!(cell_at(&changes, 1, 1), "A");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn cell_at(range: &calamine::Range<Data>, r: usize, c: usize) -> String {
+        match range.get((r, c)) {
+            Some(Data::String(s)) => s.clone(),
+            Some(other) => other.to_string(),
+            None => String::new(),
+        }
+    }
+
+    #[test]
+    fn recommend_diff_keys_prefers_unique_columns() {
+        let rows: String = (0..500)
+            .map(|i| format!("SKU-{i:04},row {i}\n"))
+            .collect();
+        let dir = diff_fixture(
+            "recommend",
+            &[
+                ("left.csv", &format!("sku,name\n{rows}")),
+                ("right.csv", &format!("sku,name\n{rows}")),
+            ],
+        );
+        let picks = recommend_diff_keys(&dir.join("left.csv"), &dir.join("right.csv"), &dir, [25, 26])
+            .unwrap();
+        assert_eq!(picks[0].column, "sku");
+        assert!((picks[0].uniqueness - 1.0).abs() < 1e-9);
+        assert!((picks[1].uniqueness - 1.0).abs() < 1e-9 || picks[1].column == "name");
+        assert_eq!(picks[0].sampled_rows, 500);
+        assert_eq!(picks[0].empty_values, 0);
         let _ = fs::remove_dir_all(&dir);
     }
 }

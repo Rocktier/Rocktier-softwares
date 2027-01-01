@@ -210,12 +210,16 @@ struct Session {
     view: RwLock<Option<ViewCache>>,
     view_cancel: AtomicBool,
     view_gen: AtomicU64,
+    diff_cancel: AtomicBool,
+    diff_gen: AtomicU64,
 }
 
 struct AppState {
     session: Mutex<Option<Arc<Session>>>,
     next_job: AtomicU64,
     cache_dir: PathBuf,
+    /// 最近一次 Diff 的完整报告留在 Rust 侧，前端只取概览与分页明细，导出也不再回传 JSON。
+    diff: Mutex<Option<engine::DiffReport>>,
 }
 
 #[derive(serde::Serialize)]
@@ -457,6 +461,8 @@ fn install_session(
         view: RwLock::new(None),
         view_cancel: AtomicBool::new(false),
         view_gen: AtomicU64::new(0),
+        diff_cancel: AtomicBool::new(false),
+        diff_gen: AtomicU64::new(0),
     });
 
     {
@@ -469,8 +475,14 @@ fn install_session(
             old.profile_gen.fetch_add(1, Ordering::SeqCst);
             old.view_cancel.store(true, Ordering::SeqCst);
             old.view_gen.fetch_add(1, Ordering::SeqCst);
+            old.diff_cancel.store(true, Ordering::SeqCst);
+            old.diff_gen.fetch_add(1, Ordering::SeqCst);
         }
         *guard = Some(session.clone());
+    }
+    // 换表后旧 Diff 明细与新数据无关，直接作废，避免误导出上一份审计件。
+    if let Ok(mut cached) = state.diff.lock() {
+        *cached = None;
     }
 
     if needs_scan {
@@ -1350,6 +1362,157 @@ async fn split_table_by_column(
     .map_err(|e| e.to_string())?
 }
 
+/* ── 双表 Diff ────────────────────────────────────────────────────── */
+
+/// Diff 引擎以文件为输入：视图未改动且有源文件时直接比原文件，否则把当前视图落成临时
+/// CSV。返回 `(path, 是否临时文件)`，临时文件由调用方在比对结束后删除。
+fn diff_left_path(
+    session: &Session,
+    transform: &engine::ViewTransform,
+    cache_dir: &Path,
+    job: u64,
+    max_rows: Option<u64>,
+) -> Result<(PathBuf, bool), String> {
+    if transform.is_identity() {
+        if let Some(origin) = &session.origin {
+            return Ok((origin.clone(), false));
+        }
+    }
+    let idx = session.index.read().unwrap_or_else(|e| e.into_inner()).clone();
+    let tmp = cache_dir.join(format!("diff-{job}-left.csv"));
+    if let Err(error) = engine::materialize_view_csv_file(
+        session.source.data(),
+        &idx,
+        session.source.delimiter,
+        transform,
+        &tmp,
+        max_rows,
+        &|| false,
+    ) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(error);
+    }
+    Ok((tmp, true))
+}
+
+#[tauri::command]
+async fn diff_tables(
+    state: tauri::State<'_, AppState>,
+    right: String,
+    options: engine::DiffOptions,
+    view: Option<engine::ViewTransform>,
+) -> Result<engine::DiffSummary, String> {
+    let session = current_session(state.inner())?;
+    let cache_dir = state.cache_dir.clone();
+    let left_job = state.next_job.fetch_add(1, Ordering::SeqCst) + 1;
+    let right_job = state.next_job.fetch_add(1, Ordering::SeqCst) + 1;
+    let right_path = PathBuf::from(&right);
+    let transform = view.unwrap_or_default();
+    // 试用态两侧都只比前 FREE_ROW_LIMIT 行，够看清差异，完整审计留在购买后。
+    let row_cap = if full_access() {
+        None
+    } else {
+        Some(engine::FREE_ROW_LIMIT)
+    };
+    let generation = session.diff_gen.fetch_add(1, Ordering::SeqCst) + 1;
+    session.diff_cancel.store(false, Ordering::SeqCst);
+    let report = tauri::async_runtime::spawn_blocking(move || -> Result<engine::DiffReport, String> {
+        let is_cancelled = || {
+            session.diff_cancel.load(Ordering::Relaxed)
+                || session.diff_gen.load(Ordering::SeqCst) != generation
+        };
+        let (left_path, temp) = diff_left_path(&session, &transform, &cache_dir, left_job, row_cap)?;
+        let result = engine::diff_tables(
+            &left_path,
+            &right_path,
+            &options,
+            &cache_dir,
+            [left_job, right_job],
+            row_cap,
+            &is_cancelled,
+        );
+        if temp {
+            let _ = std::fs::remove_file(&left_path);
+        }
+        result
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+
+    let summary = report.summary();
+    *state.diff.lock().map_err(|_| "DIFF_LOCK".to_string())? = Some(report);
+    Ok(summary)
+}
+
+#[tauri::command]
+fn get_diff_rows(
+    state: tauri::State<'_, AppState>,
+    start: u64,
+    count: usize,
+) -> Result<Vec<engine::DiffRow>, String> {
+    let guard = state.diff.lock().map_err(|_| "DIFF_LOCK".to_string())?;
+    let report = guard.as_ref().ok_or_else(|| "NO_DIFF".to_string())?;
+    Ok(report.page(start, count.min(500)))
+}
+
+#[tauri::command]
+async fn suggest_diff_keys(
+    state: tauri::State<'_, AppState>,
+    right: String,
+) -> Result<Vec<engine::DiffKeySuggestion>, String> {
+    let session = current_session(state.inner())?;
+    let cache_dir = state.cache_dir.clone();
+    let left_job = state.next_job.fetch_add(1, Ordering::SeqCst) + 1;
+    let right_job = state.next_job.fetch_add(1, Ordering::SeqCst) + 1;
+    let right_path = PathBuf::from(&right);
+    tauri::async_runtime::spawn_blocking(move || {
+        // 候选主键只看列的离散度，跟排序/筛选无关，因此固定取原始行、不限行数。
+        let (left_path, temp) = diff_left_path(
+            &session,
+            &engine::ViewTransform::default(),
+            &cache_dir,
+            left_job,
+            None,
+        )?;
+        let result = engine::recommend_diff_keys(&left_path, &right_path, &cache_dir, [left_job, right_job]);
+        if temp {
+            let _ = std::fs::remove_file(&left_path);
+        }
+        result
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn cancel_diff(state: tauri::State<'_, AppState>) -> Result<(), String> {
+    if let Ok(guard) = state.session.lock() {
+        if let Some(session) = guard.as_ref() {
+            session.diff_cancel.store(true, Ordering::SeqCst);
+            session.diff_gen.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn export_diff_audit(
+    state: tauri::State<'_, AppState>,
+    dest: String,
+) -> Result<engine::DiffExportResult, String> {
+    ensure_pro_allowed()?;
+    let report = state
+        .diff
+        .lock()
+        .map_err(|_| "DIFF_LOCK".to_string())?
+        .clone()
+        .ok_or_else(|| "NO_DIFF".to_string())?;
+    let dest_path = PathBuf::from(&dest);
+    tauri::async_runtime::spawn_blocking(move || engine::export_diff_audit(&report, &dest_path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 fn open_output_folder(app: tauri::AppHandle, path: String) -> Result<(), String> {
     app.opener()
@@ -1651,6 +1814,7 @@ pub fn run() {
                 session: Mutex::new(None),
                 next_job: AtomicU64::new(0),
                 cache_dir,
+                diff: Mutex::new(None),
             });
             if let Ok(dir) = app.path().app_data_dir() {
                 rocktier_core::diagnostics::install_panic_hook(dir.clone());
@@ -1690,6 +1854,11 @@ pub fn run() {
             cancel_view_transform,
             merge_tables,
             split_table_by_column,
+            diff_tables,
+            get_diff_rows,
+            suggest_diff_keys,
+            cancel_diff,
+            export_diff_audit,
             open_output_folder,
         ]);
 
