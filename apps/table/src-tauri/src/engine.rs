@@ -5461,7 +5461,7 @@ mod tests {
         .unwrap();
         assert_eq!(res.rows, 5);
         assert_eq!(res.sources, 3);
-        assert!(res.files.len() >= 1);
+        assert!(!res.files.is_empty());
         let range = read_sheet(&dest);
         let header: Vec<String> = (0..5)
             .map(|c| match range.get((0, c)) {
@@ -5501,7 +5501,7 @@ mod tests {
         assert_eq!(res.rows, 4);
         let text = fs::read_to_string(&csv_dest).unwrap();
         assert!(text.starts_with("id,name,code\n1,Alice,00123\n2,Bob,00456\n3,Paris,\n4,Berlin,\n"));
-        let expanded = expand_input_paths(&[dir.clone()]).unwrap();
+        let expanded = expand_input_paths(std::slice::from_ref(&dir)).unwrap();
         assert!(expanded.contains(&csv) && expanded.contains(&tsv) && expanded.contains(&xlsx));
         let _ = fs::remove_dir_all(&dir);
     }
