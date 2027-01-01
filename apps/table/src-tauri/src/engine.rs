@@ -2127,7 +2127,7 @@ impl ColumnStats {
     }
 }
 
-struct XlsxLayout {
+pub struct XlsxLayout {
     header: Vec<String>,
     columns: usize,
     pub modes: Vec<ColumnType>,
