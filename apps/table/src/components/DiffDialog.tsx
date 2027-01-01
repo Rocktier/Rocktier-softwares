@@ -191,7 +191,7 @@ export function DiffDialog({ lang, session, view, onClose, onDone, onNeedLicense
           <div className="export-section-title">{zh ? "跟谁比" : "Compare against"}</div>
           <p className="export-note">
             {zh
-              ? `当前表：${session ? baseName(session.name) : "—"}（${formatCount(session?.rows ?? 0)} 行）`
+              ? `当前表：${session ? baseName(session.name) : "—"}（${formatCount(session?.totalRows ?? 0)} 行）`
               : `Current table: ${session ? baseName(session.name) : "—"} (${formatCount(session?.totalRows ?? 0)} rows)`}
           </p>
           <div className="modal-actions">
