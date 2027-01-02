@@ -1,6 +1,6 @@
 [package]
 name = "rocktier-table"
-version = "1.0.2"
+version = "1.0.3"
 description = "Open huge CSV and TSV files instantly. 100% offline, one-time purchase."
 authors = ["Rocktier"]
 edition = "2021"
