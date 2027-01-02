@@ -217,3 +217,12 @@
 - **已过审上线（8 款最新版在架）**：Compressor Sub 2（12/28）、PDF Sub 7 `Rocktier PDF_1.3.8.0.msixbundle`、CAD Viewer Sub 10 `Rocktier CAD Viewer_0.2.27.0.msixbundle`、Write Sub 8 `Rocktier Write_1.5.9.0.msixbundle`、Journal Sub 6 `Rocktier Journal_0.2.27.0.msixbundle`、Markdown Sub 8 `Rocktier Markdown_1.0.36.0.msixbundle`、Pic2WebP Sub 9 `Rocktier Pic2WebP_1.10.13.0.msixbundle`（overview 均显示 `Congrats! Your product is now updated`，live submission 包版本已逐个核对）。
 - **已过审上线**：OCR Sub 9 = `1152921505702893945`（`Rocktier OCR_1.0.11.0.msixbundle`，34.20 MB，CI run `52775118176`；旧 1.0.9.0 随保存移除）→ 过审，live Sub 9 实查包版本 `Rocktier OCR_1.0.11.0.msixbundle`（至此 8 款最新版在架）。
 - **未动（首版仍 In certification）**：Table Sub 1；过审后再开新草稿清理 en-us 多余第 6 张 `store-tile-300.png` 并重排截图，同时上传最新 store MSIX（run `52765052445` 产物）。
+
+---
+
+## 2027-01-02 · 商店认证终态复核（Windows 执行方，ego-browser 实查）
+
+- **OCR Sub 11（`1152921505702911588`）已过审上线**：overview 显示「恭喜!你的产品现已更新 / 你的最新产品现已在 Microsoft Store 上架」，状态「在 Microsoft Store 中」（1/1 提交认证，<1 天过审）。OCR 最新版 1.0.12 在架。
+- **Table Sub 1（`9MXSPCFNXV8K` / `1152921505702865725`）仍 In certification**：提交 2026/12/28，流程停在「认证」（提交✓ 预处理✓）；今天 1/2 未到 1/4 支持工单阈值，未开工单。
+- **待办（Table 过审后）**：新草稿删 en-us 多余第 6 张 `store-tile-300.png`、重排截图、上传 `1.0.2.0` 商店包（run `53161383287`，artifact 8,200,136 B）。
+- 截图证据：`C:\RTAudit\win-regression\partner-center\2027-01-02-{ocr,table}-overview.png`（本机）。
