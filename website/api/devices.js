@@ -80,6 +80,55 @@ var MAX_DEVICES = 3;
    10 年比回执的实际寿命长，实践中等于不淘汰，但给了运维手工清理的余地。 */
 var DEVICE_TTL_SECONDS = 10 * 365 * 24 * 3600;
 
+/* ── 2027-01-02 加固：解绑不再是无限次 ──
+ *
+ * 旧实现里 releaseDevice() 没有任何时间与次数限制。配合「客户端永久离线
+ * 回执」，一张码可以「激活 3 台 → 解绑 1 台 → 再激活」无限循环，克隆出
+ * 任意多份永久授权；多人共用一张码时也会互相踢设备。三道限制：
+ *
+ *   1. 24 小时最小驻留：激活未满 24h 的设备不能自助解绑；
+ *   2. 自助解绑配额：每 30 天最多 1 次、累计最多 3 次，超出请邮件人工；
+ *   3. 福利码（txn_wx_* / txn_beta_*）禁止自助解绑，堵死泄露后裂变。
+ *
+ * 解绑历史记在 <env>:lic:rel:<txnId>，JSON 数组，元素为解绑时刻（秒）。
+ */
+var RELEASE_MIN_AGE_SECONDS = 24 * 3600;
+var RELEASE_WINDOW_SECONDS = 30 * 24 * 3600;
+var MAX_RELEASES_TOTAL = 3;
+var MAX_RELEASES_PER_WINDOW = 1;
+var NO_SELF_RELEASE_PREFIXES = ["txn_wx_", "txn_beta_"];
+
+function releasePolicy(txnId) {
+  var t = String(txnId || "");
+  for (var i = 0; i < NO_SELF_RELEASE_PREFIXES.length; i++) {
+    if (t.indexOf(NO_SELF_RELEASE_PREFIXES[i]) === 0) {
+      return { maxTotal: 0, maxPerWindow: 0, minAgeSeconds: RELEASE_MIN_AGE_SECONDS };
+    }
+  }
+  return {
+    maxTotal: MAX_RELEASES_TOTAL,
+    maxPerWindow: MAX_RELEASES_PER_WINDOW,
+    minAgeSeconds: RELEASE_MIN_AGE_SECONDS
+  };
+}
+
+/* 读取解绑历史。损坏或读不到当空数组 —— 不放行更多解绑，但也不崩。 */
+async function getReleases(txnId) {
+  var raw = await kvGet(envPrefix() + "lic:rel:" + txnId);
+  if (typeof raw !== "string" || !raw) return [];
+  try {
+    var arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    var out = [];
+    for (var i = 0; i < arr.length; i++) {
+      if (typeof arr[i] === "number" && arr[i] > 0) out.push(arr[i]);
+    }
+    return out;
+  } catch (e) {
+    return [];
+  }
+}
+
 /* 读取某张码已激活的设备列表。损坏或读不到一律当空列表 ——
    读不到时放行（当没绑定过），而不是拒绝所有激活。 */
 async function getActivations(txnId) {
@@ -164,6 +213,18 @@ async function releaseDevice(txnId, fp) {
   var list = await getActivations(txnId);
   if (!list.length) return { ok: false, reason: "none" };
 
+  var policy = releasePolicy(txnId);
+  if (policy.maxTotal <= 0) return { ok: false, reason: "no_self_release" };
+
+  var now = Math.floor(Date.now() / 1000);
+  var releases = await getReleases(txnId);
+  if (releases.length >= policy.maxTotal) return { ok: false, reason: "quota_total" };
+  var inWindow = 0;
+  for (var r = 0; r < releases.length; r++) {
+    if (releases[r] > now - RELEASE_WINDOW_SECONDS) inWindow++;
+  }
+  if (inWindow >= policy.maxPerWindow) return { ok: false, reason: "quota_window" };
+
   var idx = -1;
   if (fp) {
     for (var i = 0; i < list.length; i++) {
@@ -193,6 +254,10 @@ async function releaseDevice(txnId, fp) {
     idx = oldestIdx;
   }
 
+  if ((list[idx].at || 0) > now - policy.minAgeSeconds) {
+    return { ok: false, reason: "cooldown" };
+  }
+
   var removed = describeDevice(list[idx]);
   list.splice(idx, 1);
   var rc = await kvSet(
@@ -201,18 +266,38 @@ async function releaseDevice(txnId, fp) {
     DEVICE_TTL_SECONDS
   );
   if (!(rc >= 200 && rc < 300)) return { ok: false, reason: "storage" };
-  return { ok: true, removed: removed, remaining: list.length };
+
+  /* 设备已经解绑，历史记账写失败也不回滚（fail open），
+     只意味着这一次少记一笔配额。 */
+  releases.push(now);
+  await kvSet(
+    envPrefix() + "lic:rel:" + txnId,
+    JSON.stringify(releases),
+    DEVICE_TTL_SECONDS
+  );
+  return { ok: true, removed: removed, remaining: list.length, releasesUsed: releases.length };
 }
 
 /* 列出某张码当前的设备（自助管理页用）。 */
 async function listDevices(txnId) {
   var list = await getActivations(txnId);
-  return { devices: list.map(describeDevice), max: MAX_DEVICES };
+  var policy = releasePolicy(txnId);
+  return {
+    devices: list.map(describeDevice),
+    max: MAX_DEVICES,
+    selfRelease: policy.maxTotal > 0
+  };
 }
 
 module.exports = {
   MAX_DEVICES: MAX_DEVICES,
   DEVICE_TTL_SECONDS: DEVICE_TTL_SECONDS,
+  RELEASE_MIN_AGE_SECONDS: RELEASE_MIN_AGE_SECONDS,
+  RELEASE_WINDOW_SECONDS: RELEASE_WINDOW_SECONDS,
+  MAX_RELEASES_TOTAL: MAX_RELEASES_TOTAL,
+  MAX_RELEASES_PER_WINDOW: MAX_RELEASES_PER_WINDOW,
+  releasePolicy: releasePolicy,
+  getReleases: getReleases,
   getActivations: getActivations,
   alreadyActivated: alreadyActivated,
   describeDevice: describeDevice,

@@ -58,6 +58,27 @@ function json(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+/* 解绑被拒的四种原因。`reason` 透传给页面做本地化显示，
+   `error` 是兜底英文文案（旧客户端只认 error）。 */
+var RELEASE_DENIALS = {
+  no_self_release: {
+    status: 403,
+    error: "Promo codes cannot be released online. Email hello@rocktier.com to transfer a device."
+  },
+  cooldown: {
+    status: 403,
+    error: "This device was activated less than 24 hours ago and cannot be released yet."
+  },
+  quota_window: {
+    status: 403,
+    error: "A device was already released in the past 30 days. Email hello@rocktier.com to transfer."
+  },
+  quota_total: {
+    status: 403,
+    error: "This code has used all 3 self-service releases. Email hello@rocktier.com to transfer."
+  }
+};
+
 module.exports = async function (req, res) {
   setCors(res);
 
@@ -90,8 +111,10 @@ module.exports = async function (req, res) {
       /* "none" = 这张码一台都没激活过（也许还没激活过）。
          这不是错误 —— 用户看到的是「本来就没有需要解绑的设备」。 */
       if (r.reason === "none") {
-        return json(res, 200, { released: false, reason: "none", devices: [], max: devices.MAX_DEVICES });
+        return json(res, 200, { released: false, reason: "none", devices: [], max: devices.MAX_DEVICES, selfRelease: devices.releasePolicy(verified.txnId).maxTotal > 0 });
       }
+      var deny = RELEASE_DENIALS[r.reason];
+      if (deny) return json(res, deny.status, { error: deny.error, reason: r.reason });
       if (r.reason === "not_found") {
         return json(res, 404, { error: "device not found" });
       }
@@ -102,10 +125,11 @@ module.exports = async function (req, res) {
       released: true,
       removed: r.removed,
       devices: after.devices,
-      max: after.max
+      max: after.max,
+      selfRelease: after.selfRelease
     });
   }
 
   var list = await devices.listDevices(verified.txnId);
-  return json(res, 200, { devices: list.devices, max: list.max });
+  return json(res, 200, { devices: list.devices, max: list.max, selfRelease: list.selfRelease });
 };

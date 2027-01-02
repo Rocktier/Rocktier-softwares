@@ -315,40 +315,65 @@
 
   function devSay(text){ devState.textContent = text; }
 
-  function renderDevices(list, max){
+  function releaseErrorText(reason, fallback){
+    switch (reason) {
+      case "no_self_release":
+        return zh() ? "福利码不支持自助解绑，换机请发邮件到 hello@rocktier.com。" : "Promo codes cannot be released online. Email hello@rocktier.com to transfer a device.";
+      case "cooldown":
+        return zh() ? "这台设备激活还不到24小时，暂时不能解绑。" : "This device was activated less than 24 hours ago and cannot be released yet.";
+      case "quota_window":
+        return zh() ? "30天内只能自助解绑一次，换机请发邮件到 hello@rocktier.com。" : "Only one self-service release is allowed every 30 days. Email hello@rocktier.com to transfer.";
+      case "quota_total":
+        return zh() ? "这张码的自助解绑次数已用完，换机请发邮件到 hello@rocktier.com。" : "This code has used all 3 self-service releases. Email hello@rocktier.com to transfer.";
+      default:
+        return fallback || (zh() ? "解绑失败" : "Release failed");
+    }
+  }
+
+  function renderDevices(list, max, selfRelease){
     devList.textContent = "";
     if (!list || !list.length) {
       devSay(zh() ? "这张码还没有在任何电脑上激活过。" : "This code is not activated on any computer yet.");
       return;
     }
-    devSay(zh()
-      ? "已激活 " + list.length + " / " + max + " 台。旧的可以解绑，然后在新机器上激活。"
-      : "Activated on " + list.length + " of " + max + ". Release an old one, then activate on the new machine.");
+    if (selfRelease === false) {
+      devSay(zh()
+        ? "已激活 " + list.length + " / " + max + " 台。福利码不支持自助解绑，换机请发邮件到 hello@rocktier.com。"
+        : "Activated on " + list.length + " of " + max + ". Promo codes cannot be released online; email hello@rocktier.com to transfer a device.");
+    } else {
+      devSay(zh()
+        ? "已激活 " + list.length + " / " + max + " 台。旧的可以解绑，然后在新机器上激活。"
+        : "Activated on " + list.length + " of " + max + ". Release an old one, then activate on the new machine.");
+    }
     list.forEach(function(d, i){
       var li = document.createElement("li");
       li.className = "dev-item";
       var label = document.createElement("span");
       label.className = "dev-label";
       label.textContent = (d.os || "unknown") + (d.activated ? " · " + d.activated : "");
-      var btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "btn ghost";
-      btn.textContent = zh() ? "解绑" : "Release";
-      btn.addEventListener("click", function(){
-        devSay(zh() ? "解绑中…" : "Releasing…");
-        fetch("/api/devices-api", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code: devCode.value.trim(), action: "release", fingerprint: d.fp })
-        }).then(function(r){ return r.json().then(function(j){ return { ok: r.ok, j: j }; }); })
-          .then(function(res){
-            if (!res.ok) { devSay(res.j.error || "failed"); return; }
-            renderDevices(res.j.devices, res.j.max);
-          })
-          .catch(function(){ devSay(zh() ? "网络不可用" : "Network unavailable"); });
-      });
-      li.appendChild(label);
-      li.appendChild(btn);
+      if (selfRelease !== false) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn ghost";
+        btn.textContent = zh() ? "解绑" : "Release";
+        btn.addEventListener("click", function(){
+          devSay(zh() ? "解绑中…" : "Releasing…");
+          fetch("/api/devices-api", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ code: devCode.value.trim(), action: "release", fingerprint: d.fp })
+          }).then(function(r){ return r.json().then(function(j){ return { ok: r.ok, j: j }; }); })
+            .then(function(res){
+              if (!res.ok) { devSay(releaseErrorText(res.j.reason, res.j.error)); return; }
+              renderDevices(res.j.devices, res.j.max, res.j.selfRelease);
+            })
+            .catch(function(){ devSay(zh() ? "网络不可用" : "Network unavailable"); });
+        });
+        li.appendChild(label);
+        li.appendChild(btn);
+      } else {
+        li.appendChild(label);
+      }
       devList.appendChild(li);
     });
   }
@@ -364,7 +389,7 @@
     }).then(function(r){ return r.json().then(function(j){ return { ok: r.ok, j: j }; }); })
       .then(function(res){
         if (!res.ok) { devSay(res.j.error || "failed"); devList.textContent = ""; return; }
-        renderDevices(res.j.devices, res.j.max);
+        renderDevices(res.j.devices, res.j.max, res.j.selfRelease);
       })
       .catch(function(){ devSay(zh() ? "网络不可用" : "Network unavailable"); });
   });

@@ -175,6 +175,14 @@ console.log("\n  ── 端到端：先记账再从端点解绑 ──");
   for (let i = 1; i <= 3; i++) {
     await devicesMod.recordActivation("ch_ep_test", `ep-fp-${i}`, "Windows 11");
   }
+  /* 把激活时间拨到 25 小时前，绕开 24h 驻留期（该规则单独测） */
+  {
+    const key = "testenv:lic:dev:ch_ep_test";
+    const arr = JSON.parse(KV.get(key));
+    const old = Math.floor(Date.now() / 1000) - 25 * 3600;
+    for (const d of arr) d.at = old;
+    KV.set(key, JSON.stringify(arr));
+  }
   const listed = await call({ code: GOOD, action: "list" });
   check("能看到 3 台设备", listed.json().devices.length, 3);
   check("设备带可读信息", typeof listed.json().devices[0].os, "string");
@@ -189,6 +197,37 @@ console.log("\n  ── 端到端：先记账再从端点解绑 ──");
   const other = makeCode("PD", "ch_ep_other");
   const otherList = await call({ code: other, action: "list" });
   check("另一张码的设备列表不受影响", otherList.json().devices.length, 0);
+  check("普通码 list 标出可自助解绑", otherList.json().selfRelease, true);
+}
+
+console.log("\n  ── release：加固拒绝原因透传给页面 ──");
+{
+  const devicesMod = apiRequire("./devices.js");
+  /* 24h 驻留：刚激活立即解绑 → 403 + reason=cooldown */
+  const T1 = "ch_ep_cool";
+  await devicesMod.recordActivation(T1, "cool-fp", "Windows");
+  const c = await call({ code: makeCode("PD", T1), action: "release", fingerprint: "cool-fp" });
+  check("24h 内解绑返回 403", c.statusCode, 403);
+  check("原因 cooldown 透传", c.json().reason, "cooldown");
+  check("带兜底英文 error 文案", typeof c.json().error, "string");
+  check("被拒后设备仍在", (await call({ code: makeCode("PD", T1), action: "list" })).json().devices.length, 1);
+
+  /* 福利码：txn_wx_* 解绑 → 403 + reason=no_self_release，list 标 selfRelease=false */
+  const T2 = "txn_wx_270102_009";
+  await devicesMod.recordActivation(T2, "promo-fp", "Windows");
+  {
+    const key = "testenv:lic:dev:" + T2;
+    const arr = JSON.parse(KV.get(key));
+    const old = Math.floor(Date.now() / 1000) - 48 * 3600;
+    for (const d of arr) d.at = old;
+    KV.set(key, JSON.stringify(arr));
+  }
+  const p = await call({ code: makeCode("FL", T2), action: "release", fingerprint: "promo-fp" });
+  check("福利码解绑返回 403", p.statusCode, 403);
+  check("原因 no_self_release 透传", p.json().reason, "no_self_release");
+  const pl = await call({ code: makeCode("FL", T2), action: "list" });
+  check("福利码 list 标出 selfRelease=false", pl.json().selfRelease, false);
+  check("福利码设备不被移除", pl.json().devices.length, 1);
 }
 
 /* ── 已知盲区：写死字面量 ──

@@ -53,6 +53,24 @@ function check(name, actual, expected) {
 }
 const TXN = "ch_test_1";
 
+/* 把某张码的设备激活时间往前拨，用来绕开 24h 驻留期，专测后续规则。 */
+function backdateDevices(txn, secs) {
+  const key = "testenv:lic:dev:" + txn;
+  const arr = JSON.parse(KV.get(key));
+  const old = Math.floor(Date.now() / 1000) - secs;
+  for (const d of arr) d.at = old;
+  KV.set(key, JSON.stringify(arr));
+}
+/* 把某张码的解绑历史整体往前拨，用来模拟「过了 30 天窗口」。 */
+function backdateReleases(txn, secs) {
+  const key = "testenv:lic:rel:" + txn;
+  if (!KV.has(key)) return;
+  const arr = JSON.parse(KV.get(key));
+  const old = Math.floor(Date.now() / 1000) - secs;
+  for (let i = 0; i < arr.length; i++) arr[i] = old;
+  KV.set(key, JSON.stringify(arr));
+}
+
 console.log("\n  ── 上限：第 N+1 台必须被拒 ──");
 
 /* 逐台激活，直到超过上限 */
@@ -76,6 +94,7 @@ check("设备列表仍是 3 台", listAfterDup.length, D.MAX_DEVICES);
 
 /* ── 解绑：这是"重装系统后还能用"的实现路径 ── */
 console.log("\n  ── 解绑：腾出名额 ──");
+backdateDevices(TXN, 25 * 3600); /* 绕开 24h 驻留期，本节只测腾名额 */
 const rel = await D.releaseDevice(TXN, "fp-machine-2");
 check("解绑指定设备成功", rel.ok, true);
 check("被解绑的是目标设备", rel.removed.fp, "fp-machine-2");
@@ -88,11 +107,17 @@ check("并占用了一个名额", afterFree.counted, true);
 /* ── 指纹对不上时解绑最早的一台 ──
    场景：用户换了机器 / 指纹变了，手上没有原机器的指纹，但仍要恢复可用。 */
 console.log("\n  ── 指纹对不上 → 解绑最早的一台 ──");
-const before = await D.getActivations(TXN);
-const oldestFp = before.slice().sort((a, b) => (a.at || 0) - (b.at || 0))[0].fp;
-const relNoFp = await D.releaseDevice(TXN, "fp-does-not-exist");
-check("无匹配指纹也能解绑", relNoFp.ok, true);
-check("解绑的是最早激活的那台", relNoFp.removed.fp, oldestFp);
+{
+  const TF = "ch_test_fallback";
+  await D.recordActivation(TF, "fp-fb-1", "Windows 11");
+  await D.recordActivation(TF, "fp-fb-2", "Windows 11");
+  backdateDevices(TF, 25 * 3600);
+  const before = await D.getActivations(TF);
+  const oldestFp = before.slice().sort((a, b) => (a.at || 0) - (b.at || 0))[0].fp;
+  const relNoFp = await D.releaseDevice(TF, "fp-does-not-exist");
+  check("无匹配指纹也能解绑", relNoFp.ok, true);
+  check("解绑的是最早激活的那台", relNoFp.removed.fp, oldestFp);
+}
 
 /* ── 空指纹：取不到指纹时不计数、不拦激活 ──
    指纹取不到无法区分设备，计数只会误伤付费用户。 */
@@ -154,6 +179,68 @@ console.log("\n  ── KV 写失败时的方向 ──");
 console.log("\n  ── 零设备时解绑 ──");
 const relNone = await D.releaseDevice("ch_never_activated", "fp-x");
 check("未激活过的码解绑返回 none", relNone.reason, "none");
+
+/* ── 24 小时最小驻留：刚激活的设备不能马上解绑 ──
+   否则「激活 → 立即解绑 → 再激活」可以秒刷新名额，配额形同虚设。 */
+console.log("\n  ── 24 小时最小驻留 ──");
+{
+  const T = "ch_guard_cool";
+  await D.recordActivation(T, "fp-cool-1", "Windows");
+  const blocked = await D.releaseDevice(T, "fp-cool-1");
+  check("刚激活即解绑被拒", blocked.ok, false);
+  check("原因 cooldown", blocked.reason, "cooldown");
+  check("设备未被移除", (await D.getActivations(T)).length, 1);
+  backdateDevices(T, 24 * 3600 + 60);
+  const ok = await D.releaseDevice(T, "fp-cool-1");
+  check("满 24 小时后可解绑", ok.ok, true);
+}
+
+/* ── 解绑配额：30 天最多 1 次、终身最多 3 次 ──
+   配合永久离线回执，配额是「一张码最多克隆出几份授权」的最后闸门。 */
+console.log("\n  ── 解绑配额：30 天 1 次 / 终身 3 次 ──");
+{
+  const T = "ch_guard_quota";
+  for (let i = 1; i <= 3; i++) await D.recordActivation(T, `fp-q-${i}`, "Windows");
+  backdateDevices(T, 25 * 3600);
+  const r1 = await D.releaseDevice(T, "fp-q-1");
+  check("第 1 次解绑成功", r1.ok, true);
+  check("解绑记录已写入", (await D.getReleases(T)).length, 1);
+  const r2 = await D.releaseDevice(T, "fp-q-2");
+  check("30 天内第 2 次被拒", r2.ok, false);
+  check("原因 quota_window", r2.reason, "quota_window");
+  backdateReleases(T, 31 * 24 * 3600);
+  const r3 = await D.releaseDevice(T, "fp-q-2");
+  check("过 30 天窗口后可再解绑", r3.ok, true);
+  check("累计已用 2 次", (await D.getReleases(T)).length, 2);
+  await D.recordActivation(T, "fp-q-4", "Windows");
+  backdateDevices(T, 25 * 3600);
+  backdateReleases(T, 31 * 24 * 3600);
+  const r4 = await D.releaseDevice(T, "fp-q-3");
+  check("第 3 次解绑成功", r4.ok, true);
+  const r5 = await D.releaseDevice(T, "fp-q-4");
+  check("第 4 次被终身上限拦下", r5.ok, false);
+  check("原因 quota_total", r5.reason, "quota_total");
+  check("终身上限不因窗口重置而清零", (await D.getReleases(T)).length, 3);
+}
+
+/* ── 福利码禁止自助解绑 ──
+   txn_wx_*（公众号福利码）与 txn_beta_*（内测码）一旦泄露，若允许解绑就能
+   无限裂变；换机需求走邮件人工。 */
+console.log("\n  ── 福利码禁止自助解绑 ──");
+{
+  for (const T of ["txn_wx_270102_001", "txn_beta_20260101_001"]) {
+    await D.recordActivation(T, "fp-promo-1", "Windows");
+    backdateDevices(T, 48 * 3600);
+    const r = await D.releaseDevice(T, "fp-promo-1");
+    check(`${T} 解绑被拒`, r.ok, false);
+    check(`${T} 原因 no_self_release`, r.reason, "no_self_release");
+    check(`${T} 设备仍在`, (await D.getActivations(T)).length, 1);
+  }
+  const promo = await D.listDevices("txn_wx_270102_001");
+  check("listDevices 标出不可自助解绑", promo.selfRelease, false);
+  const normal = await D.listDevices(TXN2);
+  check("普通码标出可自助解绑", normal.selfRelease, true);
+}
 
 console.log(`\n  ${fail === 0 ? "✅" : "❌"} ${pass} passed, ${fail} failed\n`);
 globalThis.fetch = realFetch;
