@@ -163,6 +163,37 @@ export function storeReceipt(signed: string): Promise<LicenseInfo> {
   return invoke<LicenseInfo>("store_receipt", { signed });
 }
 
+/** 用激活码向服务端换取签名回执，再交给 Rust 验签保存。
+    激活码只在服务端校验（本地验码需要把密钥打进二进制）。 */
+export async function activate(code: string): Promise<LicenseInfo> {
+  let payload: { receipt?: string; error?: string };
+  try {
+    let fingerprint = "";
+    try {
+      fingerprint = await invoke<string>("report_machine_fingerprint");
+    } catch {
+      // 指纹取不到时服务端不计数也不拦激活。
+    }
+    const res = await fetch("https://rocktier.com/api/activate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        code: code.trim(),
+        fingerprint,
+        os: (typeof navigator !== "undefined" && navigator.platform) || "",
+      }),
+    });
+    payload = (await res.json()) as { receipt?: string; error?: string };
+    if (!res.ok || !payload.receipt) {
+      throw new Error(payload.error || `activation failed (${res.status})`);
+    }
+  } catch (e) {
+    const raw = e instanceof Error && e.message ? e.message : "";
+    throw new Error(raw && !/fetch|load failed|network/i.test(raw) ? raw : "offline");
+  }
+  return storeReceipt(payload.receipt);
+}
+
 export function clearReceipt(): Promise<LicenseInfo> {
   return invoke<LicenseInfo>("clear_receipt");
 }

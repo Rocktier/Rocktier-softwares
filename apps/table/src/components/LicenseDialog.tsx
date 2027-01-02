@@ -13,7 +13,7 @@ interface LicenseDialogProps {
 
 export function LicenseDialog({ lang, info, onClose, onLicense }: LicenseDialogProps) {
   const zh = lang === "zh";
-  const [receipt, setReceipt] = useState("");
+  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const flags = licenseFlags(info);
@@ -55,7 +55,7 @@ export function LicenseDialog({ lang, info, onClose, onLicense }: LicenseDialogP
       case "deviceLimit":
         return zh ? "已达到设备数量上限。" : "This license has reached its device limit.";
       default:
-        return zh ? "激活失败，请检查激活凭据是否完整。" : "Activation failed. Check that the license text is complete.";
+        return zh ? "激活失败，请检查激活码是否完整。" : "Activation failed. Check that the code is complete.";
     }
   };
 
@@ -73,10 +73,10 @@ export function LicenseDialog({ lang, info, onClose, onLicense }: LicenseDialogP
     }
   };
 
-  const submitReceipt = () => {
-    const signed = receipt.trim();
-    if (!signed) return;
-    void run(() => api.storeReceipt(signed));
+  const submitCode = () => {
+    const value = code.trim();
+    if (!value) return;
+    void run(() => api.activate(value));
   };
 
   return (
@@ -137,19 +137,19 @@ export function LicenseDialog({ lang, info, onClose, onLicense }: LicenseDialogP
                 </div>
                 {flags.canActivate ? (
                   <div className="license-activate">
-                    <label className="license-label" htmlFor="license-receipt">
-                      {zh ? "粘贴购买后收到的激活凭据" : "Paste the license receipt from your purchase"}
+                    <label className="license-label" htmlFor="license-code">
+                      {zh ? "输入激活码" : "Enter your activation code"}
                     </label>
                     <textarea
-                      id="license-receipt"
+                      id="license-code"
                       className="license-input"
-                      rows={3}
-                      value={receipt}
+                      rows={2}
+                      value={code}
                       spellCheck={false}
-                      placeholder={zh ? "在此粘贴许可证文本…" : "Paste your license text here…"}
-                      onChange={(e) => setReceipt(e.target.value)}
+                      placeholder={zh ? "在此粘贴 RKT 激活码…" : "Paste your RKT activation code here…"}
+                      onChange={(e) => setCode(e.target.value)}
                     />
-                    <button type="button" className="btn" disabled={busy || !receipt.trim()} onClick={submitReceipt}>
+                    <button type="button" className="btn" disabled={busy || !code.trim()} onClick={submitCode}>
                       {zh ? "激活" : "Activate"}
                     </button>
                   </div>

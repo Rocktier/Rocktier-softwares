@@ -45,11 +45,12 @@ test("tauri config identity, CSP and window contract", async () => {
   const connectHosts = connectSrc.trim().replace(/^connect-src\s+/, "").split(/\s+/);
   for (const token of connectHosts) {
     assert.ok(
-      ["'self'", "ipc:", "http://ipc.localhost"].includes(token),
+      ["'self'", "ipc:", "http://ipc.localhost", "https://rocktier.com"].includes(token),
       `unexpected connect-src token: ${token}`,
     );
   }
-  assert.deepEqual(connectHosts, ["'self'", "ipc:", "http://ipc.localhost"]);
+  /* https://rocktier.com 是 /api/activate 激活与 /api/revalidate 吊销复检的唯一外联目标。 */
+  assert.deepEqual(connectHosts, ["'self'", "ipc:", "http://ipc.localhost", "https://rocktier.com"]);
   assert.equal(conf.plugins.updater, undefined);
   assert.deepEqual(Object.keys(conf.plugins), ["dialog"]);
   assert.equal(conf.bundle.fileAssociations, undefined);
@@ -103,10 +104,18 @@ test("renderer source makes no network calls", async () => {
   const files = await sourceFiles("src", [".ts", ".tsx"]);
   assert.ok(files.length > 0);
   for (const file of files) {
+    if (file.endsWith("src/services/api.ts")) continue;
     const text = await read(file);
     for (const pattern of [/\bfetch\s*\(/, /XMLHttpRequest/, /WebSocket/, /EventSource/]) {
       assert.equal(pattern.test(text), false, `${file} matches ${pattern}`);
     }
+  }
+  const apiSource = await read("src/services/api.ts");
+  const fetchTargets = [...apiSource.matchAll(/\bfetch\s*\(\s*["'`]([^"'`]+)["'`]/g)].map((m) => m[1]);
+  assert.deepEqual(fetchTargets, ["https://rocktier.com/api/activate"]);
+  assert.equal((apiSource.match(/\bfetch\s*\(/g) || []).length, 1);
+  for (const pattern of [/XMLHttpRequest/, /WebSocket/, /EventSource/]) {
+    assert.equal(pattern.test(apiSource), false, `src/services/api.ts matches ${pattern}`);
   }
   const app = await read("src/App.tsx");
   assert.match(app, /onMenuAction/);
