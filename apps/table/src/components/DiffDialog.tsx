@@ -460,7 +460,12 @@ function DiffRowView({ row }: { row: DiffRow }) {
               →
             </span>
             <span className="diff-new">{cell.new}</span>
-            {cell.delta !== null && <span className="diff-delta">{formatSigned(cell.delta)}</span>}
+            {cell.delta !== null && (
+              <span className="diff-delta">
+                {formatSigned(cell.delta)}
+                {cell.pctChange !== null && ` (${formatSigned(cell.pctChange, 1)}%)`}
+              </span>
+            )}
           </td>
         );
       })}

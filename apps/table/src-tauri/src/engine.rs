@@ -4664,6 +4664,44 @@ fn project(row: &[String], cols: &[usize]) -> Vec<String> {
         .collect()
 }
 
+/// 数值归一：把 `1250.50` 与 `1250.5` 这类同值不同写的纯数字折叠成同一文本。
+/// 只接受 `is_plain_number`（排除前导零编号、超 15 位有效数字与科学计数法），
+/// 非纯数字返回 `None`，编号/日期等文本列不会被误合并。
+fn canonical_number(value: &str) -> Option<String> {
+    let text = value.trim();
+    if !is_plain_number(text) {
+        return None;
+    }
+    let (negative, body) = match text.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, text),
+    };
+    let (int_part, frac_part) = match body.split_once('.') {
+        Some((int_part, frac_part)) => (int_part, frac_part),
+        None => (body, ""),
+    };
+    let frac = frac_part.trim_end_matches('0');
+    let is_zero = int_part == "0" && frac.is_empty();
+    let mut out = String::with_capacity(text.len());
+    if negative && !is_zero {
+        out.push('-');
+    }
+    out.push_str(int_part);
+    if !frac.is_empty() {
+        out.push('.');
+        out.push_str(frac);
+    }
+    Some(out)
+}
+
+/// 比对 / 指纹 / 主键匹配用的规范文本：纯数字按数值归一，其余只去首尾空白。
+fn canonical_for_compare(value: &str) -> std::borrow::Cow<'_, str> {
+    match canonical_number(value) {
+        Some(normalized) => std::borrow::Cow::Owned(normalized),
+        None => std::borrow::Cow::Borrowed(value.trim()),
+    }
+}
+
 fn join_key(cells: &[String], positions: &[usize], ignore_case: bool) -> String {
     let mut out = String::new();
     for (i, &p) in positions.iter().enumerate() {
@@ -4671,12 +4709,24 @@ fn join_key(cells: &[String], positions: &[usize], ignore_case: bool) -> String 
             out.push('\u{1f}');
         }
         let raw = cells.get(p).map(String::as_str).unwrap_or("");
-        let piece = raw.trim();
+        let piece = canonical_for_compare(raw);
         if ignore_case {
             out.push_str(&piece.to_ascii_lowercase());
         } else {
-            out.push_str(piece);
+            out.push_str(&piece);
         }
+    }
+    out
+}
+
+/// 展示用主键：保留原始大小写与数字写法，不受「忽略大小写」开关影响。
+fn join_key_display(cells: &[String], positions: &[usize]) -> String {
+    let mut out = String::new();
+    for (i, &p) in positions.iter().enumerate() {
+        if i > 0 {
+            out.push('\u{1f}');
+        }
+        out.push_str(cells.get(p).map(String::as_str).unwrap_or("").trim());
     }
     out
 }
@@ -4686,7 +4736,8 @@ fn join_key(cells: &[String], positions: &[usize], ignore_case: bool) -> String 
 fn fingerprint(cells: &[String], ignore_case: bool) -> u64 {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for value in cells {
-        for &byte in value.trim().as_bytes() {
+        let piece = canonical_for_compare(value);
+        for &byte in piece.as_bytes() {
             let b = if ignore_case {
                 byte.to_ascii_lowercase()
             } else {
@@ -4724,10 +4775,12 @@ fn diff_cells(
     for (i, name) in names.iter().enumerate() {
         let a = old.get(i).map(String::as_str).unwrap_or("");
         let b = fresh.get(i).map(String::as_str).unwrap_or("");
+        let a_norm = canonical_for_compare(a);
+        let b_norm = canonical_for_compare(b);
         let same = if ignore_case {
-            a.trim().eq_ignore_ascii_case(b.trim())
+            a_norm.eq_ignore_ascii_case(b_norm.as_ref())
         } else {
-            a.trim() == b.trim()
+            a_norm == b_norm
         };
         if same {
             continue;
@@ -4928,11 +4981,12 @@ pub fn diff_tables(
                     }
                     None => {
                         report.added += 1;
+                        let display_key = join_key_display(&cells, &key_positions);
                         push_row(
                             &mut report,
                             DiffRow {
                                 kind: DiffKind::Added,
-                                key,
+                                key: display_key,
                                 left_row: None,
                                 right_row: Some(right_ordinal),
                                 values: cells,
@@ -4961,7 +5015,7 @@ pub fn diff_tables(
                 }
                 let cells = project(&row, &left_cols);
                 if !matched[ordinal as usize] {
-                    let key = join_key(&cells, &key_positions, opts.ignore_case);
+                    let key = join_key_display(&cells, &key_positions);
                     report.removed += 1;
                     push_row(
                         &mut report,
@@ -4975,7 +5029,7 @@ pub fn diff_tables(
                         },
                     );
                 } else if let Some((right_row, right_cells)) = pending.get(&ordinal) {
-                    let key = join_key(&cells, &key_positions, opts.ignore_case);
+                    let key = join_key_display(&cells, &key_positions);
                     let detail = diff_cells(&cells, right_cells, &layout.names, opts.ignore_case);
                     accumulate_totals(&mut report, &detail);
                     push_row(
@@ -5128,6 +5182,12 @@ pub struct DiffExportResult {
     pub detail_rows: usize,
 }
 
+/// Summary 页的值：计数写成真数值单元格（可在 Excel 里直接求和/筛选），文件名等保持文本。
+enum SummaryValue {
+    Text(String),
+    Number(f64),
+}
+
 /// 审计件：摘要页 + 带增删改底色的明细页，一次写成、原子替换。
 pub fn export_diff_audit(report: &DiffReport, dest: &Path) -> Result<DiffExportResult, String> {
     let mut workbook = Workbook::new();
@@ -5144,38 +5204,63 @@ pub fn export_diff_audit(report: &DiffReport, dest: &Path) -> Result<DiffExportR
         summary
             .set_name("Summary")
             .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
-        let lines: Vec<(&str, String)> = vec![
-            ("Left file", report.left_name.clone()),
-            ("Right file", report.right_name.clone()),
+        let lines: Vec<(&str, SummaryValue)> = vec![
+            ("Left file", SummaryValue::Text(report.left_name.clone())),
+            ("Right file", SummaryValue::Text(report.right_name.clone())),
             (
                 "Mode",
-                match report.mode {
-                    DiffMode::Keyed => "keyed (order independent)",
-                    DiffMode::RowOrder => "row order",
-                }
-                .to_string(),
+                SummaryValue::Text(
+                    match report.mode {
+                        DiffMode::Keyed => "keyed (order independent)",
+                        DiffMode::RowOrder => "row order",
+                    }
+                    .to_string(),
+                ),
             ),
-            ("Key columns", report.key_columns.join(" + ")),
-            ("Compared columns", report.columns.len().to_string()),
-            ("Left rows", report.left_rows.to_string()),
-            ("Right rows", report.right_rows.to_string()),
-            ("Added", report.added.to_string()),
-            ("Removed", report.removed.to_string()),
-            ("Modified", report.modified.to_string()),
-            ("Unchanged", report.unchanged.to_string()),
-            ("Duplicate keys (left)", report.duplicate_keys_left.to_string()),
-            ("Duplicate keys (right)", report.duplicate_keys_right.to_string()),
-            ("Columns only in left", report.columns_only_left.join(", ")),
-            ("Columns only in right", report.columns_only_right.join(", ")),
+            (
+                "Key columns",
+                SummaryValue::Text(report.key_columns.join(" + ")),
+            ),
+            (
+                "Compared columns",
+                SummaryValue::Number(report.columns.len() as f64),
+            ),
+            ("Left rows", SummaryValue::Number(report.left_rows as f64)),
+            ("Right rows", SummaryValue::Number(report.right_rows as f64)),
+            ("Added", SummaryValue::Number(report.added as f64)),
+            ("Removed", SummaryValue::Number(report.removed as f64)),
+            ("Modified", SummaryValue::Number(report.modified as f64)),
+            ("Unchanged", SummaryValue::Number(report.unchanged as f64)),
+            (
+                "Duplicate keys (left)",
+                SummaryValue::Number(report.duplicate_keys_left as f64),
+            ),
+            (
+                "Duplicate keys (right)",
+                SummaryValue::Number(report.duplicate_keys_right as f64),
+            ),
+            (
+                "Columns only in left",
+                SummaryValue::Text(report.columns_only_left.join(", ")),
+            ),
+            (
+                "Columns only in right",
+                SummaryValue::Text(report.columns_only_right.join(", ")),
+            ),
         ];
         for (i, (label, value)) in lines.iter().enumerate() {
             let row = i as u32;
             summary
                 .write_string_with_format(row, 0, *label, &head)
                 .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
-            summary
-                .write_string(row, 1, value.as_str())
-                .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?;
+            match value {
+                SummaryValue::Text(text) => summary
+                    .write_string(row, 1, text.as_str())
+                    .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?,
+                SummaryValue::Number(number) => summary
+                    .write_number(row, 1, *number)
+                    .map_err(|e| format!("XLSX_WRITE_ERROR: {e}"))?,
+            };
         }
         if report.details_truncated {
             let row = lines.len() as u32 + 1;
@@ -6761,6 +6846,105 @@ mod tests {
     }
 
     #[test]
+    fn canonical_number_folds_trailing_zeros_but_keeps_text_ids() {
+        assert_eq!(canonical_number("1250.50").as_deref(), Some("1250.5"));
+        assert_eq!(canonical_number("-0.00").as_deref(), Some("0"));
+        assert_eq!(canonical_number("1000.00").as_deref(), Some("1000"));
+        assert_eq!(canonical_number("75").as_deref(), Some("75"));
+        assert_eq!(canonical_number("00123"), None);
+        assert_eq!(canonical_number("12345678901234567890"), None);
+        assert_eq!(canonical_number("SKU-001"), None);
+    }
+
+    #[test]
+    fn diff_treats_formatted_numbers_as_equal_across_csv_and_xlsx() {
+        // CSV 原文 1250.50 / 75.00 / 1000.00，xlsx 底层同值浮点：跨格式比对不得误报改动。
+        let dir = diff_fixture(
+            "numeric-format",
+            &[(
+                "left.csv",
+                "id,amount,qty\nA,1250.50,75.00\nB,1000.00,-0.50\nC,12.30,4\n",
+            )],
+        );
+        let xlsx = dir.join("right.xlsx");
+        let mut workbook = Workbook::new();
+        {
+            let ws = workbook.add_worksheet();
+            ws.write_string(0, 0, "id").unwrap();
+            ws.write_string(0, 1, "amount").unwrap();
+            ws.write_string(0, 2, "qty").unwrap();
+            ws.write_string(1, 0, "B").unwrap();
+            ws.write_number(1, 1, 1000.0).unwrap();
+            ws.write_number(1, 2, -0.5).unwrap();
+            ws.write_string(2, 0, "A").unwrap();
+            ws.write_number(2, 1, 1250.5).unwrap();
+            ws.write_number(2, 2, 75.0).unwrap();
+            ws.write_string(3, 0, "C").unwrap();
+            ws.write_number(3, 1, 12.3).unwrap();
+            ws.write_number(3, 2, 4.0).unwrap();
+        }
+        workbook.save(&xlsx).unwrap();
+
+        let report = diff_tables(
+            &dir.join("left.csv"),
+            &xlsx,
+            &keyed_opts(&["id"]),
+            &dir,
+            [31, 32],
+            None,
+            &|| false,
+        )
+        .unwrap();
+        assert_eq!(report.modified, 0);
+        assert_eq!(report.unchanged, 3);
+        assert!(report.rows.is_empty());
+        assert!(report.numeric_totals.is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn diff_key_display_keeps_original_case_with_ignore_case() {
+        let dir = diff_fixture(
+            "key-case",
+            &[
+                ("left.csv", "sku,amount\nAbC,1\nDeF,2\nGhI,3\n"),
+                ("right.csv", "sku,amount\nabc,1\ndef,5\nxyz,7\n"),
+            ],
+        );
+        let opts = DiffOptions {
+            mode: DiffMode::Keyed,
+            key_columns: vec!["sku".to_string()],
+            ignore_case: true,
+        };
+        let report = diff_tables(
+            &dir.join("left.csv"),
+            &dir.join("right.csv"),
+            &opts,
+            &dir,
+            [33, 34],
+            None,
+            &|| false,
+        )
+        .unwrap();
+        assert_eq!(
+            (report.unchanged, report.modified, report.added, report.removed),
+            (1, 1, 1, 1)
+        );
+        let key_of = |kind: DiffKind| -> String {
+            report
+                .rows
+                .iter()
+                .find(|row| row.kind == kind)
+                .map(|row| row.key.clone())
+                .unwrap()
+        };
+        assert_eq!(key_of(DiffKind::Modified), "DeF");
+        assert_eq!(key_of(DiffKind::Removed), "GhI");
+        assert_eq!(key_of(DiffKind::Added), "xyz");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn diff_row_order_mode_and_ignore_case() {
         let dir = diff_fixture(
             "row-order",
@@ -6963,6 +7147,10 @@ mod tests {
         assert_eq!(cell(label_row("Removed"), 1), "1");
         assert_eq!(cell(label_row("Modified"), 1), "1");
         assert_eq!(cell(label_row("Key columns"), 1), "sku");
+        assert!(
+            matches!(summary.get((label_row("Added"), 1)), Some(Data::Float(_))),
+            "Summary 计数应写成数值单元格，便于在 Excel 里直接统计"
+        );
 
         let changes = workbook.worksheet_range("Changes").unwrap();
         assert_eq!(cell_at(&changes, 0, 0), "status");
